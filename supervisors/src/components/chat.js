@@ -60,10 +60,10 @@ export function initChat(navEl) {
             </button>
           </div>
         </div>
-        <div class="chat-filter-bar" id="chat-filter-bar" style="display:flex;gap:6px;padding:8px 14px;background:var(--color-surface, #fff);border-bottom:1px solid var(--border-default, #e2e8f0);">
-          <button type="button" class="chat-tab-btn chat-tab-btn--active" data-filter="all" style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:none;cursor:pointer;background:var(--color-primary, #005930);color:#fff;">All</button>
-          <button type="button" class="chat-tab-btn" data-filter="company" style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:none;cursor:pointer;background:var(--color-surface, #f1f5f9);color:var(--text-secondary, #64748b);">Companies</button>
-          <button type="button" class="chat-tab-btn" data-filter="student" style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:none;cursor:pointer;background:var(--color-surface, #f1f5f9);color:var(--text-secondary, #64748b);">Trainees</button>
+        <div class="chat-filter-bar" id="chat-filter-bar" style="display:flex;gap:6px;padding:8px 14px;background:var(--bg-surface, #f8fafc);border-bottom:1px solid var(--border-default, #e2e8f0);">
+          <button type="button" class="chat-tab-btn chat-tab-btn--active" data-filter="all" style="font-size:11px;font-weight:600;padding:4px 11px;border-radius:99px;border:none;cursor:pointer;background:var(--color-primary, #005930);color:#fff;">All</button>
+          <button type="button" class="chat-tab-btn" data-filter="company" style="font-size:11px;font-weight:600;padding:4px 11px;border-radius:99px;border:none;cursor:pointer;background:var(--bg-muted, #f1f5f9);color:var(--text-secondary, #64748b);">Companies</button>
+          <button type="button" class="chat-tab-btn" data-filter="student" style="font-size:11px;font-weight:600;padding:4px 11px;border-radius:99px;border:none;cursor:pointer;background:var(--bg-muted, #f1f5f9);color:var(--text-secondary, #64748b);">Trainees</button>
         </div>
         <div class="chat-panel__body" id="chat-conv-list">
           <div class="chat-empty-state">
@@ -142,10 +142,17 @@ export function initChat(navEl) {
   // Toggle panel open/close
   chatBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('hireme:close-popovers', { detail: { except: 'chat' } }));
     panelOpen = !panelOpen;
     panel.classList.toggle('chat-panel--open', panelOpen);
     if (panelOpen) loadConversations();
     else stopPolling();
+  });
+
+  window.addEventListener('hireme:close-popovers', (e) => {
+    if (e.detail?.except !== 'chat' && panelOpen) {
+      closeChat();
+    }
   });
 
   document.addEventListener('click', (e) => {
@@ -164,7 +171,7 @@ export function initChat(navEl) {
       panel.querySelectorAll('.chat-tab-btn').forEach(b => {
         const isActive = b.dataset.filter === activeFilter;
         b.classList.toggle('chat-tab-btn--active', isActive);
-        b.style.background = isActive ? 'var(--color-primary, #005930)' : 'var(--color-surface, #f1f5f9)';
+        b.style.background = isActive ? 'var(--color-primary, #005930)' : 'var(--bg-muted, #f1f5f9)';
         b.style.color = isActive ? '#fff' : 'var(--text-secondary, #64748b)';
       });
       renderConversationList();

@@ -8,6 +8,7 @@ import { icon } from '../components/icons.js';
 import { apiGet, apiPost, apiPut, apiDelete, apiCache } from '../api/client.js';
 import { getState } from '../store.js';
 import { getSuggestedCriteria, RESPONSE_TYPE_LABELS } from '../utils/evaluation-question-bank.js';
+import { showConfirmDialog } from '../components/ui-feedback.js';
 
 export default function evaluationsPage(container) {
   const user = getState('user');
@@ -117,11 +118,13 @@ export default function evaluationsPage(container) {
       .eval-nav-pills {
         display: inline-flex;
         align-items: center;
-        background: #EBF1ED;
+        background: var(--bg-secondary);
         padding: 4px;
         border-radius: 10px;
         gap: 4px;
-        border: 1px solid rgba(0,89,48,0.12);
+        border: 1px solid var(--border-default);
+        max-width: 100%;
+        overflow-x: auto;
       }
       .eval-nav-pill {
         display: inline-flex;
@@ -137,15 +140,16 @@ export default function evaluationsPage(container) {
         cursor: pointer;
         transition: all 0.15s ease;
         user-select: none;
+        white-space: nowrap;
       }
       .eval-nav-pill:hover {
         color: var(--text-primary);
       }
       .eval-nav-pill--active {
-        background: #ffffff;
+        background: var(--bg-elevated);
         color: var(--color-primary);
         font-weight: 600;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
       }
       .eval-nav-pill__badge {
         display: inline-flex;
@@ -155,7 +159,7 @@ export default function evaluationsPage(container) {
         font-size: 0.72rem;
         font-weight: 700;
         border-radius: 99px;
-        background: rgba(0,0,0,0.06);
+        background: var(--bg-muted);
         color: inherit;
       }
       .eval-nav-pill--active .eval-nav-pill__badge {
@@ -166,11 +170,11 @@ export default function evaluationsPage(container) {
       /* ── Interactive Workflow Pipeline Bar ── */
       .eval-pipeline-strip {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 12px;
       }
       .eval-pipeline-card {
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 12px;
         padding: 14px 16px;
@@ -179,16 +183,16 @@ export default function evaluationsPage(container) {
         cursor: pointer;
         position: relative;
         transition: all 0.18s ease;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-xs);
       }
       .eval-pipeline-card:hover {
         border-color: var(--border-strong);
         transform: translateY(-1px);
-        box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+        box-shadow: var(--shadow-sm);
       }
       .eval-pipeline-card--active {
         border-color: var(--color-primary);
-        background: #F8FAF9;
+        background: var(--color-primary-bg);
         box-shadow: 0 0 0 1.5px var(--color-primary), 0 4px 12px rgba(0,89,48,0.08);
       }
       .eval-pipeline-card__header {
@@ -265,7 +269,7 @@ export default function evaluationsPage(container) {
         justify-content: space-between;
         gap: 12px;
         flex-wrap: wrap;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 10px;
         padding: 10px 14px;
@@ -273,24 +277,25 @@ export default function evaluationsPage(container) {
       .eval-command-search {
         position: relative;
         flex: 1;
-        min-width: 240px;
+        min-width: min(100%, 220px);
         max-width: 380px;
       }
       .eval-command-search input {
         width: 100%;
+        box-sizing: border-box;
         padding: 8px 12px 8px 34px;
         font-size: 0.84rem;
         border: 1px solid var(--border-default);
         border-radius: 7px;
-        background: #FAFBFD;
+        background: var(--bg-surface);
         color: var(--text-primary);
         transition: all 0.15s ease;
       }
       .eval-command-search input:focus {
         outline: none;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border-color: var(--color-primary);
-        box-shadow: 0 0 0 3px rgba(0,89,48,0.08);
+        box-shadow: 0 0 0 3px var(--color-primary-bg);
       }
       .eval-command-search__icon {
         position: absolute;
@@ -311,14 +316,14 @@ export default function evaluationsPage(container) {
         padding: 7px 11px;
         border-radius: 7px;
         border: 1px solid var(--border-default);
-        background: #ffffff;
+        background: var(--bg-elevated);
         color: var(--text-primary);
         font-weight: 500;
         cursor: pointer;
       }
       .eval-view-toggle {
         display: inline-flex;
-        background: #F1F4F8;
+        background: var(--bg-muted);
         border-radius: 7px;
         padding: 2px;
         border: 1px solid var(--border-default);
@@ -336,9 +341,9 @@ export default function evaluationsPage(container) {
         transition: all 0.12s ease;
       }
       .eval-view-toggle__btn--active {
-        background: #ffffff;
+        background: var(--bg-elevated);
         color: var(--color-primary);
-        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.08);
       }
 
       /* ── Floating / Docked Batch Bar ── */
@@ -346,6 +351,8 @@ export default function evaluationsPage(container) {
         display: none;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
         background: #005930;
         color: #ffffff;
         border-radius: 10px;
@@ -366,24 +373,34 @@ export default function evaluationsPage(container) {
         gap: 18px;
         align-items: flex-start;
         position: relative;
+        width: 100%;
+        min-width: 0;
       }
       .eval-master-pane {
-        flex: 1;
+        flex: 1 1 auto;
+        width: 100%;
+        max-width: 100%;
         min-width: 0;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 12px;
         overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-xs);
+      }
+      #eval-view-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
       }
       .eval-dossier-pane {
         width: 370px;
         flex-shrink: 0;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 12px;
         overflow: hidden;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+        box-shadow: var(--shadow-md);
         display: none;
         flex-direction: column;
         position: sticky;
@@ -405,10 +422,11 @@ export default function evaluationsPage(container) {
           left: 0;
           right: 0;
           top: auto;
-          max-height: 85vh;
+          max-height: 85dvh;
           border-radius: 18px 18px 0 0;
-          z-index: 999;
-          box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+          z-index: 1050;
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+          box-shadow: 0 -10px 30px rgba(0,0,0,0.28);
         }
       }
 
@@ -419,7 +437,7 @@ export default function evaluationsPage(container) {
         font-size: 0.85rem;
       }
       .eval-table th {
-        background: #FAFBFD;
+        background: var(--bg-surface);
         padding: 11px 14px;
         text-align: left;
         font-size: 0.7rem;
@@ -432,7 +450,7 @@ export default function evaluationsPage(container) {
       }
       .eval-table td {
         padding: 12px 14px;
-        border-bottom: 1px solid #F3F5F9;
+        border-bottom: 1px solid var(--border-subtle);
         color: var(--text-primary);
         vertical-align: middle;
       }
@@ -441,7 +459,7 @@ export default function evaluationsPage(container) {
         cursor: pointer;
       }
       .eval-table tbody tr:hover {
-        background-color: #F8FAF9;
+        background-color: var(--bg-hover);
       }
       .eval-table tbody tr.is-selected {
         background-color: rgba(0,89,48,0.038);
@@ -537,12 +555,12 @@ export default function evaluationsPage(container) {
       /* ── Cards View Grid ── */
       .eval-cards-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
         gap: 14px;
         padding: 16px;
       }
       .eval-trainee-card {
-        background: #ffffff;
+        background: var(--bg-surface);
         border: 1px solid var(--border-default);
         border-radius: 10px;
         padding: 14px;
@@ -554,19 +572,19 @@ export default function evaluationsPage(container) {
         position: relative;
       }
       .eval-trainee-card:hover {
-        border-color: rgba(0,89,48,0.35);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+        border-color: rgba(0,89,48,0.45);
+        box-shadow: var(--shadow-sm);
       }
       .eval-trainee-card.is-active-inspected {
         border-color: var(--color-primary);
         box-shadow: 0 0 0 1.5px var(--color-primary);
-        background: #FAFBFD;
+        background: var(--color-primary-bg);
       }
 
       /* ── Live Appraisal Dossier Drawer ── */
       .eval-dossier__header {
         padding: 14px 18px;
-        background: #FAFBFD;
+        background: var(--bg-surface);
         border-bottom: 1px solid var(--border-default);
         display: flex;
         align-items: center;
@@ -607,14 +625,14 @@ export default function evaluationsPage(container) {
         gap: 8px;
       }
       .eval-dossier__metric-box {
-        background: #FAFBFD;
+        background: var(--bg-surface);
         border: 1px solid var(--border-default);
         border-radius: 8px;
         padding: 10px;
       }
       .eval-dossier__score-highlight {
-        background: #F0F7F4;
-        border: 1px solid rgba(0,89,48,0.25);
+        background: var(--color-primary-bg);
+        border: 1px solid rgba(0,89,48,0.28);
         border-radius: 10px;
         padding: 14px;
         text-align: center;
@@ -622,15 +640,15 @@ export default function evaluationsPage(container) {
 
       /* ── Form Studio & Rubrics Architect (Tab 2) ── */
       .eval-architect-frame {
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 12px;
         overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        box-shadow: var(--shadow-xs);
       }
       .eval-architect-topbar {
         padding: 16px 20px;
-        background: #FAFBFD;
+        background: var(--bg-surface);
         border-bottom: 1px solid var(--border-default);
         display: flex;
         align-items: center;
@@ -648,14 +666,14 @@ export default function evaluationsPage(container) {
         overflow-x: auto;
         padding-bottom: 8px;
         margin-bottom: 16px;
-        border-bottom: 1px solid #F1F4F9;
+        border-bottom: 1px solid var(--border-subtle);
       }
       .eval-cat-pill {
         padding: 5px 12px;
         border-radius: 99px;
         font-size: 0.76rem;
         font-weight: 600;
-        background: #FAFBFD;
+        background: var(--bg-surface);
         border: 1px solid var(--border-default);
         color: var(--text-secondary);
         cursor: pointer;
@@ -672,7 +690,7 @@ export default function evaluationsPage(container) {
         border-color: var(--color-primary);
       }
       .eval-criterion-row {
-        background: #ffffff;
+        background: var(--bg-surface);
         border: 1px solid var(--border-default);
         border-radius: 8px;
         padding: 12px 16px;
@@ -684,8 +702,8 @@ export default function evaluationsPage(container) {
         transition: all 0.15s ease;
       }
       .eval-criterion-row:hover {
-        border-color: rgba(0,89,48,0.3);
-        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        border-color: rgba(0,89,48,0.35);
+        box-shadow: var(--shadow-xs);
       }
 
 
@@ -696,7 +714,7 @@ export default function evaluationsPage(container) {
         justify-content: space-between;
         padding: 14px 20px;
         border-top: 1px solid var(--border-default);
-        background: #FAFBFD;
+        background: var(--bg-surface);
         flex-wrap: wrap;
         gap: 12px;
       }
@@ -713,6 +731,7 @@ export default function evaluationsPage(container) {
         display: flex;
         align-items: center;
         gap: 5px;
+        flex-wrap: wrap;
       }
       .eval-pg-btn {
         min-width: 32px;
@@ -720,7 +739,7 @@ export default function evaluationsPage(container) {
         padding: 0 8px;
         border: 1px solid var(--border-default);
         border-radius: 6px;
-        background: #ffffff;
+        background: var(--bg-elevated);
         color: var(--text-secondary);
         font-size: 0.82rem;
         font-weight: 600;
@@ -773,7 +792,7 @@ export default function evaluationsPage(container) {
         margin-bottom: 16px;
       }
       .eval-suggest-prompt {
-        background: #F8FAFC;
+        background: var(--bg-surface);
         border: 1px dashed var(--border-strong);
         border-radius: 10px;
         padding: 13px 15px;
@@ -803,19 +822,19 @@ export default function evaluationsPage(container) {
         font-weight: 600;
         padding: 3px 9px;
         border-radius: 99px;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         color: var(--text-tertiary);
         transition: all 0.15s ease;
       }
       .eval-suggest-step--done {
-        background: rgba(0, 89, 48, 0.08);
-        border-color: rgba(0, 89, 48, 0.28);
+        background: rgba(0, 89, 48, 0.12);
+        border-color: rgba(0, 89, 48, 0.32);
         color: var(--color-primary);
       }
       .eval-suggest-box {
-        background: #F6FAF8;
-        border: 1px solid rgba(0, 89, 48, 0.2);
+        background: var(--color-primary-bg);
+        border: 1px solid rgba(0, 89, 48, 0.24);
         border-radius: 10px;
         overflow: hidden;
         animation: evalSuggestIn 0.18s ease-out;
@@ -826,8 +845,8 @@ export default function evaluationsPage(container) {
       }
       .eval-suggest-box__header {
         padding: 10px 14px;
-        background: rgba(0, 89, 48, 0.06);
-        border-bottom: 1px solid rgba(0, 89, 48, 0.12);
+        background: rgba(0, 89, 48, 0.08);
+        border-bottom: 1px solid rgba(0, 89, 48, 0.14);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -846,8 +865,8 @@ export default function evaluationsPage(container) {
         font-size: 0.7rem;
         font-weight: 600;
         color: var(--text-secondary);
-        background: #ffffff;
-        border: 1px solid rgba(0, 89, 48, 0.16);
+        background: var(--bg-elevated);
+        border: 1px solid rgba(0, 89, 48, 0.2);
         padding: 2px 8px;
         border-radius: 99px;
       }
@@ -862,7 +881,7 @@ export default function evaluationsPage(container) {
       .eval-suggest-card {
         width: 100%;
         text-align: left;
-        background: #ffffff;
+        background: var(--bg-elevated);
         border: 1px solid var(--border-default);
         border-radius: 8px;
         padding: 9px 11px;
@@ -875,13 +894,13 @@ export default function evaluationsPage(container) {
       }
       .eval-suggest-card:hover {
         border-color: var(--color-primary);
-        background: #FAFDFB;
+        background: var(--bg-hover);
         box-shadow: 0 2px 6px rgba(0, 89, 48, 0.08);
       }
       .eval-suggest-card--selected {
         border-color: var(--color-primary);
-        background: rgba(0, 89, 48, 0.06);
-        box-shadow: 0 0 0 2px rgba(0, 89, 48, 0.14);
+        background: rgba(0, 89, 48, 0.08);
+        box-shadow: 0 0 0 2px rgba(0, 89, 48, 0.16);
       }
       .eval-suggest-card--exists {
         opacity: 0.78;
@@ -890,7 +909,7 @@ export default function evaluationsPage(container) {
         width: 22px;
         height: 22px;
         border-radius: 6px;
-        background: #F1F4F8;
+        background: var(--bg-muted);
         color: var(--text-secondary);
         font-size: 0.7rem;
         font-weight: 700;
@@ -923,7 +942,7 @@ export default function evaluationsPage(container) {
       }
       .eval-suggest-opt-pill {
         font-size: 0.67rem;
-        background: #F1F4F8;
+        background: var(--bg-muted);
         color: var(--text-secondary);
         padding: 1px 6px;
         border-radius: 4px;
@@ -2339,7 +2358,12 @@ export default function evaluationsPage(container) {
     canvas.querySelectorAll('.btn-delete-crit').forEach(btn => {
       btn.addEventListener('click', async () => {
         const qId = btn.getAttribute('data-id');
-        if (!confirm('Are you sure you want to remove this criterion from this evaluation rubric?')) return;
+        if (!(await showConfirmDialog({
+          title: 'Remove Criterion',
+          message: 'Are you sure you want to remove this criterion from this evaluation rubric?',
+          confirmText: 'Remove',
+          variant: 'danger',
+        }))) return;
         try {
           const res = await apiDelete(`/supervisor/evaluations/template/question/${qId}`);
           if (res?.success) {
@@ -2458,10 +2482,10 @@ export default function evaluationsPage(container) {
     }
 
     const html = `
-      <div class="modal" style="width:95vw;max-width:540px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:#FAFBFD;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div class="modal" style="width:95vw;max-width:540px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--bg-elevated);box-shadow:var(--shadow-2xl);">
+        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:var(--bg-surface);padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:36px;height:36px;border-radius:8px;background:rgba(0,89,48,0.08);color:var(--color-primary);display:flex;align-items:center;justify-content:center;">
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(0,89,48,0.1);color:var(--color-primary);display:flex;align-items:center;justify-content:center;">
               ${icon('send', 18)}
             </div>
             <div>
@@ -2473,7 +2497,7 @@ export default function evaluationsPage(container) {
         </div>
         <div class="modal__body" style="padding:22px 24px;flex:1;min-height:0;overflow-y:auto;">
           <!-- Trainee Summary Chip -->
-          <div style="background:#FAFBFD;border:1px solid var(--border-default);border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;">
+          <div style="background:var(--bg-surface);border:1px solid var(--border-default);border-radius:8px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;">
             <div>
               <div style="font-weight:700;color:var(--text-primary);font-size:0.92rem;">${name}</div>
               <div style="font-size:0.75rem;color:var(--text-secondary);display:flex;align-items:center;gap:4px;margin-top:2px;">
@@ -2545,7 +2569,7 @@ export default function evaluationsPage(container) {
             </select>
           </div>
 
-          <div id="send-tpl-preview-box" style="background:#F0F7F4;border-radius:8px;padding:14px;border:1px solid rgba(0,89,48,0.2);margin-bottom:12px;">
+          <div id="send-tpl-preview-box" style="background:var(--color-primary-bg);border-radius:8px;padding:14px;border:1px solid rgba(0,89,48,0.24);margin-bottom:12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
               <strong id="send-tpl-preview-title" style="font-size:0.88rem;color:var(--color-primary);">...</strong>
               <span id="send-tpl-preview-badge" class="badge badge--info" style="font-size:0.7rem;"></span>
@@ -2557,7 +2581,7 @@ export default function evaluationsPage(container) {
             The designated employer representative will receive an instant portal notification directing them to evaluate the trainee for this month.
           </p>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="confirm-send-btn" style="gap:6px;">
             ${icon('send', 14)} Confirm & Dispatch
@@ -2681,7 +2705,7 @@ export default function evaluationsPage(container) {
             This decision will be officially logged in the student's academic OJT audit trail and both the student and admin will be notified.
           </p>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="confirm-waive-btn" style="background:#6B21A8;border-color:#6B21A8;gap:6px;">
             ${icon('checkCircle', 14)} Confirm Waiver
@@ -2755,10 +2779,10 @@ export default function evaluationsPage(container) {
     }
 
     const html = `
-      <div class="modal" style="width:95vw;max-width:580px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:#FAFBFD;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div class="modal" style="width:95vw;max-width:580px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--bg-elevated);box-shadow:var(--shadow-2xl);">
+        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:var(--bg-surface);padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:36px;height:36px;border-radius:8px;background:rgba(0,89,48,0.08);color:var(--color-primary);display:flex;align-items:center;justify-content:center;">
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(0,89,48,0.1);color:var(--color-primary);display:flex;align-items:center;justify-content:center;">
               ${icon('send', 18)}
             </div>
             <div>
@@ -2772,9 +2796,9 @@ export default function evaluationsPage(container) {
           <label class="form-label" style="font-weight:700;font-size:0.82rem;margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-secondary);">
             Selected Trainees (${selectedIds.length})
           </label>
-          <div style="background:#FAFBFD;border:1px solid var(--border-default);border-radius:8px;padding:8px;max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:16px;">
+          <div style="background:var(--bg-surface);border:1px solid var(--border-default);border-radius:8px;padding:8px;max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:16px;">
             ${selectedTrainees.map(t => `
-              <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem;padding:5px 8px;background:#ffffff;border:1px solid var(--border-default);border-radius:6px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem;padding:5px 8px;background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:6px;">
                 <span style="font-weight:600;color:var(--text-primary);">${t.name}</span>
                 <span style="color:var(--color-primary);font-size:0.75rem;font-weight:500;">${t.company}</span>
               </div>
@@ -2833,7 +2857,7 @@ export default function evaluationsPage(container) {
             All selected host companies will receive monthly evaluation requests standardized on this selected form.
           </p>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="confirm-batch-btn" style="gap:6px;">
             ${icon('send', 14)} Dispatch to All (${selectedIds.length})
@@ -2960,7 +2984,7 @@ export default function evaluationsPage(container) {
             <span class="text-xs text-secondary" style="margin-top:4px;display:block;">Cloning allows you to quickly adjust existing institutional criteria.</span>
           </div>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="save-new-tpl-btn" style="gap:6px;">
             ${icon('checkCircle', 15)} Create Form
@@ -3042,7 +3066,7 @@ export default function evaluationsPage(container) {
             <textarea class="form-textarea" id="edit-tpl-desc" rows="4" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;resize:vertical;">${currentTemplate.description || ''}</textarea>
           </div>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="save-edit-tpl-btn" style="gap:6px;">
             ${icon('checkCircle', 15)} Save Changes
@@ -3093,7 +3117,7 @@ export default function evaluationsPage(container) {
   }
 
   // Delete Template Action
-  function openDeleteTemplateModal() {
+  async function openDeleteTemplateModal() {
     if (!currentTemplate) return;
 
     if (templatesList.length <= 1) {
@@ -3101,7 +3125,12 @@ export default function evaluationsPage(container) {
       return;
     }
 
-    if (!confirm(`Are you sure you want to delete or archive the form "${currentTemplate.title}"?`)) {
+    if (!(await showConfirmDialog({
+      title: 'Delete Evaluation Form',
+      message: `Are you sure you want to delete or archive the form "${currentTemplate.title}"?`,
+      confirmText: 'Delete Form',
+      variant: 'danger',
+    }))) {
       return;
     }
 
@@ -3169,8 +3198,8 @@ export default function evaluationsPage(container) {
     );
 
     const html = `
-      <div class="modal" style="width:95vw;max-width:650px;max-height:90vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:#FAFBFD;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+      <div class="modal" style="width:95vw;max-width:650px;max-height:90vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:var(--bg-elevated);box-shadow:var(--shadow-2xl);">
+        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:var(--bg-surface);padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
           <div>
             <span class="badge badge--info" style="font-size:0.68rem;margin-bottom:4px;padding:2px 8px;">Adding to: ${escapeHtml(currentTemplate?.title || 'Active Form')}</span>
             <h3 class="modal__title" style="margin:0;font-size:1.05rem;font-weight:700;">Add Evaluation Criterion</h3>
@@ -3187,7 +3216,7 @@ export default function evaluationsPage(container) {
                   ${icon('plus', 11)} Custom
                 </button>
               </div>
-              <select class="form-select" id="q-category-select" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;cursor:pointer;">
+              <select class="form-select" id="q-category-select" style="width:100%;padding:9px 32px 9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.84rem;font-weight:600;background:var(--bg-elevated);cursor:pointer;">
                 <option value="" ${!initialCategory ? 'selected' : ''}>Select a category...</option>
                 <optgroup label="Preset & Form Categories">
                   ${categories.map(c => `<option value="${escapeHtml(c)}" ${c === initialCategory ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
@@ -3200,7 +3229,7 @@ export default function evaluationsPage(container) {
 
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label" for="q-type" style="font-weight:700;font-size:0.83rem;margin-bottom:6px;display:block;">2. Response Type</label>
-              <select class="form-select" id="q-type" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;cursor:pointer;">
+              <select class="form-select" id="q-type" style="width:100%;padding:9px 32px 9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.84rem;font-weight:600;background:var(--bg-elevated);cursor:pointer;">
                 <option value="" selected>Select response type...</option>
                 <option value="rating">1 to 5 Rating Scale</option>
                 <option value="multiple_choice">Multiple Choice (Select One)</option>
@@ -3230,7 +3259,7 @@ export default function evaluationsPage(container) {
             <textarea class="form-textarea" id="q-text" rows="3" placeholder="Pick a suggested default question above or write your own competency statement..." style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;resize:vertical;font-size:0.86rem;"></textarea>
           </div>
 
-          <div id="q-mcq-options-wrap" style="display:none;background:#FAFBFD;padding:14px;border:1px solid var(--border-default);border-radius:8px;margin-bottom:16px;">
+          <div id="q-mcq-options-wrap" style="display:none;background:var(--bg-surface);padding:14px;border:1px solid var(--border-default);border-radius:8px;margin-bottom:16px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
               <label class="form-label" for="q-mcq-options" style="font-weight:700;font-size:0.82rem;margin:0;">Multiple Choice Options (one per line)</label>
               <span class="text-xs text-tertiary">Auto-filled when choosing a preset</span>
@@ -3243,7 +3272,7 @@ export default function evaluationsPage(container) {
             <label for="q-required" style="font-size:0.85rem;font-weight:600;cursor:pointer;">Mandatory question for submission</label>
           </div>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="save-q-btn" style="gap:6px;">
             ${icon('checkCircle', 15)} Save Criterion
@@ -3619,7 +3648,7 @@ export default function evaluationsPage(container) {
             <label for="edit-q-required" style="font-size:0.85rem;font-weight:600;cursor:pointer;">Mandatory question for submission</label>
           </div>
         </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:#FAFBFD;flex-shrink:0;">
+        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
           <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
           <button class="btn btn--primary" id="save-edit-q" style="gap:6px;">
             ${icon('checkCircle', 15)} Update Criterion

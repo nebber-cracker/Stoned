@@ -4,6 +4,7 @@
 
 import { icon } from './icons.js';
 import { apiGet, apiPost, apiPut, apiDelete } from '../api/client.js';
+import { showConfirmDialog } from './ui-feedback.js';
 
 export function getReqItemName(it) {
   if (!it) return '';
@@ -163,15 +164,15 @@ export function openAssignRequirementsModal({
                 Target Student Scope
               </label>
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
-                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'selected' ? '#005930' : '#e2e8f0'};border-radius:8px;background:${currentScope === 'selected' ? 'rgba(0,89,48,0.06)' : '#fff'};cursor:pointer;font-size:0.8rem;">
+                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'selected' ? 'var(--color-primary)' : 'var(--border-default)'};border-radius:8px;background:${currentScope === 'selected' ? 'var(--color-primary-bg)' : 'var(--bg-elevated)'};color:var(--text-primary);cursor:pointer;font-size:0.8rem;">
                   <input type="radio" name="scope" value="selected" ${currentScope === 'selected' ? 'checked' : ''} ${selectedStudents.length === 0 ? 'disabled' : ''} />
                   <span><strong>Selected</strong> (${selectedStudents.length})</span>
                 </label>
-                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'filtered' ? '#005930' : '#e2e8f0'};border-radius:8px;background:${currentScope === 'filtered' ? 'rgba(0,89,48,0.06)' : '#fff'};cursor:pointer;font-size:0.8rem;">
+                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'filtered' ? 'var(--color-primary)' : 'var(--border-default)'};border-radius:8px;background:${currentScope === 'filtered' ? 'var(--color-primary-bg)' : 'var(--bg-elevated)'};color:var(--text-primary);cursor:pointer;font-size:0.8rem;">
                   <input type="radio" name="scope" value="filtered" ${currentScope === 'filtered' ? 'checked' : ''} />
                   <span><strong>Filtered</strong> (${filteredStudents.length > 0 ? filteredStudents.length : allStudents.length})</span>
                 </label>
-                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'all' ? '#005930' : '#e2e8f0'};border-radius:8px;background:${currentScope === 'all' ? 'rgba(0,89,48,0.06)' : '#fff'};cursor:pointer;font-size:0.8rem;">
+                <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${currentScope === 'all' ? 'var(--color-primary)' : 'var(--border-default)'};border-radius:8px;background:${currentScope === 'all' ? 'var(--color-primary-bg)' : 'var(--bg-elevated)'};color:var(--text-primary);cursor:pointer;font-size:0.8rem;">
                   <input type="radio" name="scope" value="all" ${currentScope === 'all' ? 'checked' : ''} />
                   <span><strong>All Section</strong> (${allStudents.length})</span>
                 </label>
@@ -206,14 +207,14 @@ export function openAssignRequirementsModal({
                 <button type="button" id="sup-tmpl-delete-btn" class="btn btn--ghost btn--xs" style="display:${selectedTemplateId ? 'inline-flex' : 'none'};color:#dc2626;font-size:0.72rem;padding:3px 8px;gap:4px;" title="Delete this template">
                   ${icon('x', 12)} Delete
                 </button>
-                <button type="button" id="sup-tmpl-new-toggle-btn" class="btn btn--outline btn--xs" style="font-size:0.72rem;padding:4px 10px;gap:4px;color:#005930;border-color:rgba(0,89,48,0.3);background:#fff;font-weight:600;">
+                <button type="button" id="sup-tmpl-new-toggle-btn" class="btn btn--outline btn--xs" style="font-size:0.72rem;padding:4px 10px;gap:4px;color:var(--color-primary);border-color:rgba(0,89,48,0.35);background:var(--bg-elevated);font-weight:600;">
                   ${icon('plus', 12)} Save as New Template
                 </button>
               </div>
             </div>
 
             <div style="display:flex;align-items:center;gap:8px;">
-              <select id="sup-req-template-select" class="form-select" style="flex:1;padding:7px 12px;font-size:0.84rem;border-radius:8px;border:1px solid var(--border-default, #cbd5e1);background:#fff;">
+              <select id="sup-req-template-select" class="form-select" style="flex:1;padding:7px 32px 7px 12px;font-size:0.84rem;border-radius:8px;border:1px solid var(--border-default);background:var(--bg-elevated);">
                 <option value="">-- Custom Packet (No Template) --</option>
                 ${savedTemplates.map(t => `
                   <option value="${t.id}" ${String(selectedTemplateId) === String(t.id) ? 'selected' : ''}>
@@ -224,8 +225,8 @@ export function openAssignRequirementsModal({
             </div>
 
             <!-- Inline Save New Template Box -->
-            <div id="sup-tmpl-save-box" style="display:${showSaveTemplateDialog ? 'flex' : 'none'};margin-top:10px;padding:10px 12px;background:#ffffff;border:1px solid #bbf7d0;border-radius:8px;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
-              <input type="text" id="sup-tmpl-name-input" placeholder="Template Name (e.g. BSIT Pre-Deployment 2026)..." style="flex:1;padding:6px 10px;font-size:0.8rem;border:1px solid #cbd5e1;border-radius:6px;" />
+            <div id="sup-tmpl-save-box" style="display:${showSaveTemplateDialog ? 'flex' : 'none'};flex-wrap:wrap;margin-top:10px;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:8px;align-items:center;gap:8px;box-shadow:var(--shadow-xs);">
+              <input type="text" id="sup-tmpl-name-input" class="form-input" placeholder="Template Name (e.g. BSIT Pre-Deployment 2026)..." style="flex:1;min-width:180px;padding:6px 10px;font-size:0.8rem;" />
               <button type="button" id="sup-tmpl-save-confirm" class="btn btn--primary btn--xs" style="background:#005930;border-color:#005930;color:#fff;padding:6px 12px;font-size:0.75rem;font-weight:600;white-space:nowrap;">
                 Save Template
               </button>
@@ -249,7 +250,7 @@ export function openAssignRequirementsModal({
               Unified Section / Batch Google Drive Folder Link <span style="color:#dc2626;">*</span>
             </label>
             <div style="position:relative;">
-              <input type="url" id="sup-req-master-drive" class="form-input" placeholder="https://drive.google.com/drive/folders/..." value="${escapeHtml(customMasterDrive)}" style="width:100%;padding:8px 12px;font-size:0.84rem;border-radius:8px;border:1px solid var(--border-default, #cbd5e1);background:#fff;" required />
+              <input type="url" id="sup-req-master-drive" class="form-input" placeholder="https://drive.google.com/drive/folders/..." value="${escapeHtml(customMasterDrive)}" style="width:100%;padding:8px 12px;font-size:0.84rem;border-radius:8px;border:1px solid var(--border-default);background:var(--bg-elevated);" required />
             </div>
             <p style="font-size:0.72rem;color:#0284c7;margin:4px 0 0;line-height:1.4;">
               Students will open this folder and create their personal trainee subfolder inside it. (Folder access should be <strong>"Anyone with link can edit"</strong>).
@@ -257,31 +258,31 @@ export function openAssignRequirementsModal({
           </div>
 
           <!-- Dynamic Requirements Choices Bank -->
-          <div style="background:#ffffff;border:1px solid var(--border-default, #e2e8f0);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div>
-                <div style="font-size:0.76rem;font-weight:700;color:var(--text-primary, #1e293b);text-transform:uppercase;letter-spacing:0.03em;display:flex;align-items:center;gap:6px;">
+                <div style="font-size:0.76rem;font-weight:700;color:var(--text-primary);text-transform:uppercase;letter-spacing:0.03em;display:flex;align-items:center;gap:6px;">
                   ${icon('grid', 14)} <span>Requirement Choices Bank</span>
                 </div>
-                <div style="font-size:0.71rem;color:var(--text-secondary, #64748b);margin-top:2px;">
+                <div style="font-size:0.71rem;color:var(--text-secondary);margin-top:2px;">
                   Click any requirement to dynamically add or remove it from your packet.
                 </div>
               </div>
               
               <!-- Search inside catalog -->
-              <div style="position:relative;min-width:180px;max-width:240px;flex:1;">
-                <input type="text" id="sup-req-search" placeholder="Search choices..." value="${escapeHtml(catalogSearch)}" style="width:100%;padding:5px 8px 5px 26px;font-size:0.76rem;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;" />
-                <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none;display:flex;">
+              <div style="position:relative;min-width:160px;max-width:240px;flex:1;">
+                <input type="text" id="sup-req-search" class="form-input" placeholder="Search choices..." value="${escapeHtml(catalogSearch)}" style="width:100%;padding:5px 24px 5px 26px;font-size:0.76rem;border-radius:6px;" />
+                <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--text-tertiary);pointer-events:none;display:flex;">
                   ${icon('search', 12)}
                 </span>
-                <button type="button" id="sup-req-search-clear" style="display:${catalogSearch ? 'flex' : 'none'};position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;cursor:pointer;padding:2px;">
+                <button type="button" id="sup-req-search-clear" style="display:${catalogSearch ? 'flex' : 'none'};position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-tertiary);cursor:pointer;padding:2px;">
                   ${icon('x', 12)}
                 </button>
               </div>
             </div>
 
             <!-- Category Filter Pills -->
-            <div id="sup-category-pills" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">
+            <div id="sup-category-pills" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--border-subtle);padding-bottom:8px;">
               <!-- Injected by renderCategories() -->
             </div>
 
@@ -292,13 +293,13 @@ export function openAssignRequirementsModal({
           </div>
 
           <!-- Add Specific / Custom Requirement -->
-          <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:12px 14px;">
-            <label style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-primary, #1e293b);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.03em;">
+          <div style="background:var(--bg-surface);border:1px dashed var(--border-strong);border-radius:10px;padding:12px 14px;">
+            <label style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.03em;">
               Add Specific / Personalized Requirement
             </label>
-            <div style="display:flex;gap:6px;margin-top:4px;">
-              <input type="text" id="sup-req-new-item" placeholder="Type a specific document (e.g. Drug Test Result, SSS E-1, Confidentiality Agreement)..." style="flex:1;padding:7px 10px;font-size:0.8rem;border-radius:6px;border:1px solid #cbd5e1;background:#fff;" />
-              <button type="button" id="sup-req-add-item-btn" class="btn btn--outline btn--sm" style="font-size:0.75rem;padding:0 12px;gap:5px;color:#005930;border-color:rgba(0,89,48,0.4);font-weight:600;white-space:nowrap;background:#fff;">
+            <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+              <input type="text" id="sup-req-new-item" class="form-input" placeholder="Type a specific document (e.g. Drug Test Result, SSS E-1)..." style="flex:1;min-width:180px;padding:7px 10px;font-size:0.8rem;" />
+              <button type="button" id="sup-req-add-item-btn" class="btn btn--outline btn--sm" style="font-size:0.75rem;padding:7px 12px;gap:5px;color:var(--color-primary);border-color:rgba(0,89,48,0.4);font-weight:600;white-space:nowrap;background:var(--bg-elevated);">
                 ${icon('plus', 12)} Add to Packet
               </button>
             </div>
@@ -325,8 +326,8 @@ export function openAssignRequirementsModal({
             <label style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-primary, #1e293b);margin-bottom:6px;">
               Submission Deadline (Due Date)
             </label>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <input type="date" id="sup-req-due" value="${customDueDate}" style="padding:6px 10px;font-size:0.84rem;border-radius:6px;border:1px solid #cbd5e1;background:#fff;" />
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="date" id="sup-req-due" class="form-input" value="${customDueDate}" style="width:auto;min-width:155px;padding:6px 10px;font-size:0.84rem;" />
               <div style="display:flex;gap:4px;">
                 <button type="button" class="btn btn--ghost btn--xs quick-due" data-days="7" style="font-size:0.7rem;padding:3px 7px;">+7d</button>
                 <button type="button" class="btn btn--ghost btn--xs quick-due" data-days="14" style="font-size:0.7rem;padding:3px 7px;">+14d</button>
@@ -337,10 +338,10 @@ export function openAssignRequirementsModal({
 
           <!-- Instructions / Remarks -->
           <div>
-            <label style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-primary, #1e293b);margin-bottom:6px;">
+            <label style="display:block;font-size:0.76rem;font-weight:700;color:var(--text-primary);margin-bottom:6px;">
               Instructions / Notes for Trainees
             </label>
-            <textarea id="sup-req-notes" rows="2" style="width:100%;padding:8px 10px;font-size:0.82rem;border-radius:8px;border:1px solid #cbd5e1;resize:vertical;" placeholder="Optional guidelines for trainees...">${escapeHtml(customNotes)}</textarea>
+            <textarea id="sup-req-notes" class="form-textarea" rows="2" style="padding:8px 10px;font-size:0.82rem;min-height:68px;" placeholder="Optional guidelines for trainees...">${escapeHtml(customNotes)}</textarea>
           </div>
 
           <!-- Notification preview alert -->
@@ -724,7 +725,11 @@ export function openAssignRequirementsModal({
       updateTemplateBtn.onclick = async () => {
         const curTmpl = savedTemplates.find(t => String(t.id) === String(selectedTemplateId));
         if (!curTmpl) return;
-        if (!confirm(`Save current requirements into template "${curTmpl.name}"?`)) return;
+        if (!(await showConfirmDialog({
+          title: 'Update Requirement Template',
+          message: `Save current requirements into template "${curTmpl.name}"?`,
+          confirmText: 'Update Template',
+        }))) return;
 
         updateTemplateBtn.disabled = true;
         errEl.style.display = 'none';
@@ -761,7 +766,12 @@ export function openAssignRequirementsModal({
       deleteTemplateBtn.onclick = async () => {
         const curTmpl = savedTemplates.find(t => String(t.id) === String(selectedTemplateId));
         if (!curTmpl) return;
-        if (!confirm(`Delete template "${curTmpl.name}"? This cannot be undone.`)) return;
+        if (!(await showConfirmDialog({
+          title: 'Delete Requirement Template',
+          message: `Delete template "${curTmpl.name}"? This cannot be undone.`,
+          confirmText: 'Delete Template',
+          variant: 'danger',
+        }))) return;
 
         deleteTemplateBtn.disabled = true;
         errEl.style.display = 'none';
@@ -966,194 +976,194 @@ export function openReviewRequirementsModal({
             <div style="width:42px;height:42px;border-radius:10px;background:rgba(0,89,48,0.12);color:#005930;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               ${icon('clipboardCheck', 22)}
             </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3 style="margin:0;font-size:1.1rem;font-weight:700;color:#0f172a;">Review OJT Requirements</h3>
-                <span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:99px;background:${statusBg};color:${statusColor};border:1px solid ${statusBorder};">
-                  ${statusLabel}
-                </span>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h3 style="margin:0;font-size:1.1rem;font-weight:700;color:var(--text-primary);">Review OJT Requirements</h3>
+                  <span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:99px;background:${statusBg};color:${statusColor};border:1px solid ${statusBorder};">
+                    ${statusLabel}
+                  </span>
+                </div>
+                <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-secondary);">
+                  Trainee: <strong>${escapeHtml(studentName)}</strong> &middot; Packet: ${escapeHtml(activeReq.title || 'Pre-Deployment OJT')}
+                </p>
               </div>
-              <p style="margin:2px 0 0;font-size:0.8rem;color:#64748b;">
-                Trainee: <strong>${escapeHtml(studentName)}</strong> &middot; Packet: ${escapeHtml(activeReq.title || 'Pre-Deployment OJT')}
-              </p>
             </div>
+            <button type="button" id="sup-rev-close" style="background:none;border:none;cursor:pointer;color:var(--text-secondary);padding:4px;" aria-label="Close">
+              ${icon('x', 18)}
+            </button>
           </div>
-          <button type="button" id="sup-rev-close" style="background:none;border:none;cursor:pointer;color:#64748b;padding:4px;" aria-label="Close">
-            ${icon('x', 18)}
-          </button>
-        </div>
 
-        <!-- Body Scroll -->
-        <div style="padding:18px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;flex:1;">
-          
-          <!-- Dual Drive Links Row -->
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:10px;">
-            <!-- Master Unified Drive -->
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:0.68rem;font-weight:700;color:#0284c7;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:4px;">
-                  ${icon('folder', 12)} Master Class Drive
+          <!-- Body Scroll -->
+          <div style="padding:18px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;flex:1;">
+            
+            <!-- Dual Drive Links Row -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+              <!-- Master Unified Drive -->
+              <div style="background:var(--bg-surface);border:1px solid var(--border-default);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:0.68rem;font-weight:700;color:#0284c7;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:4px;">
+                    ${icon('folder', 12)} Master Class Drive
+                  </div>
+                  ${unifiedDriveUrl ? `
+                    <a href="${unifiedDriveUrl}" target="_blank" rel="noopener" style="font-size:0.78rem;color:var(--text-primary);font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${unifiedDriveUrl}">
+                      ${unifiedDriveUrl}
+                    </a>
+                  ` : `<span style="font-size:0.75rem;color:var(--text-tertiary);">No master drive link configured</span>`}
                 </div>
                 ${unifiedDriveUrl ? `
-                  <a href="${unifiedDriveUrl}" target="_blank" rel="noopener" style="font-size:0.78rem;color:#0f172a;font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${unifiedDriveUrl}">
-                    ${unifiedDriveUrl}
+                  <a href="${unifiedDriveUrl}" target="_blank" rel="noopener" class="btn btn--outline btn--sm" style="font-size:0.72rem;padding:4px 8px;gap:4px;white-space:nowrap;color:#0284c7;border-color:#bae6fd;">
+                    ${icon('externalLink', 11)} Open
                   </a>
-                ` : `<span style="font-size:0.75rem;color:#94a3b8;">No master drive link configured</span>`}
+                ` : ''}
               </div>
-              ${unifiedDriveUrl ? `
-                <a href="${unifiedDriveUrl}" target="_blank" rel="noopener" class="btn btn--outline btn--sm" style="font-size:0.72rem;padding:4px 8px;gap:4px;white-space:nowrap;color:#0284c7;border-color:#bae6fd;">
-                  ${icon('externalLink', 11)} Open
-                </a>
-              ` : ''}
-            </div>
 
-            <!-- Student Subfolder -->
-            <div style="background:rgba(0,89,48,0.04);border:1px solid rgba(0,89,48,0.2);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:0.68rem;font-weight:700;color:#005930;text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:4px;">
-                  ${icon('folderOpen', 12)} Student Subfolder Link
+              <!-- Student Subfolder -->
+              <div style="background:rgba(0,89,48,0.06);border:1px solid rgba(0,89,48,0.22);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:0.68rem;font-weight:700;color:var(--color-primary);text-transform:uppercase;letter-spacing:0.04em;display:flex;align-items:center;gap:4px;">
+                    ${icon('folderOpen', 12)} Student Subfolder Link
+                  </div>
+                  ${studentDriveUrl ? `
+                    <a href="${studentDriveUrl}" target="_blank" rel="noopener" style="font-size:0.78rem;color:var(--color-primary);font-weight:700;text-decoration:underline;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${studentDriveUrl}">
+                      ${studentDriveUrl}
+                    </a>
+                  ` : `<span style="font-size:0.75rem;color:#D97706;">Folder link not submitted yet</span>`}
                 </div>
                 ${studentDriveUrl ? `
-                  <a href="${studentDriveUrl}" target="_blank" rel="noopener" style="font-size:0.78rem;color:#005930;font-weight:700;text-decoration:underline;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${studentDriveUrl}">
-                    ${studentDriveUrl}
+                  <a href="${studentDriveUrl}" target="_blank" rel="noopener" class="btn btn--sm" style="background:#005930;color:#fff;font-size:0.72rem;padding:4px 10px;gap:4px;white-space:nowrap;border:none;">
+                    ${icon('externalLink', 11)} Open Folder
                   </a>
-                ` : `<span style="font-size:0.75rem;color:#b45309;">Folder link not submitted yet</span>`}
-              </div>
-              ${studentDriveUrl ? `
-                <a href="${studentDriveUrl}" target="_blank" rel="noopener" class="btn btn--sm" style="background:#005930;color:#fff;font-size:0.72rem;padding:4px 10px;gap:4px;white-space:nowrap;border:none;">
-                  ${icon('externalLink', 11)} Open Folder
-                </a>
-              ` : ''}
-            </div>
-          </div>
-
-          <!-- Progress & Batch Action Bar -->
-          <div style="background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-default, #e2e8f0);border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-            <div>
-              <div style="font-size:0.84rem;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px;">
-                <span>Verified Requirements:</span>
-                <span style="color:#005930;font-size:0.95rem;">${approvedCount}</span> / <span>${totalItems}</span>
-              </div>
-              <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">
-                ${approvedCount === totalItems && totalItems > 0
-                  ? 'All checklist items verified. Student is cleared to apply!'
-                  : `${totalItems - approvedCount} item${totalItems - approvedCount !== 1 ? 's' : ''} still require approval before placement.`
-                }
+                ` : ''}
               </div>
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" id="sup-toggle-add-item-btn" class="btn btn--outline btn--sm" style="font-size:0.75rem;padding:5px 10px;gap:5px;">
-                ${icon('plus', 12)} Add Requirement
+            <!-- Progress & Batch Action Bar -->
+            <div style="background:var(--bg-surface);border:1px solid var(--border-default);border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div>
+                <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
+                  <span>Verified Requirements:</span>
+                  <span style="color:var(--color-primary);font-size:0.95rem;">${approvedCount}</span> / <span>${totalItems}</span>
+                </div>
+                <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;">
+                  ${approvedCount === totalItems && totalItems > 0
+                    ? 'All checklist items verified. Student is cleared to apply!'
+                    : `${totalItems - approvedCount} item${totalItems - approvedCount !== 1 ? 's' : ''} still require approval before placement.`
+                  }
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="sup-toggle-add-item-btn" class="btn btn--outline btn--sm" style="font-size:0.75rem;padding:5px 10px;gap:5px;">
+                  ${icon('plus', 12)} Add Requirement
+                </button>
+                <button type="button" id="sup-batch-approve-btn" class="btn btn--primary btn--sm" style="background:#005930;border-color:#005930;color:#fff;font-size:0.75rem;padding:5px 12px;gap:5px;font-weight:700;">
+                  ${icon('checkCircle', 13)} Batch Approve All
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Add Item Box (Hidden unless toggled) -->
+            <div id="sup-add-item-box" style="display:none;flex-wrap:wrap;background:var(--bg-elevated);border:1px dashed var(--border-strong);border-radius:10px;padding:12px;gap:8px;align-items:center;">
+              <input type="text" id="sup-new-item-name" class="form-input" placeholder="Document title (e.g. Drug Test Result, SSS E-1)..." style="flex:1;min-width:180px;padding:6px 10px;font-size:0.82rem;" />
+              <button type="button" id="sup-confirm-add-item-btn" class="btn btn--primary btn--sm" style="font-size:0.75rem;padding:6px 12px;background:#005930;color:#fff;">
+                Add Document
               </button>
-              <button type="button" id="sup-batch-approve-btn" class="btn btn--primary btn--sm" style="background:#005930;border-color:#005930;color:#fff;font-size:0.75rem;padding:5px 12px;gap:5px;font-weight:700;">
-                ${icon('checkCircle', 13)} Batch Approve All
+              <button type="button" id="sup-cancel-add-item-btn" class="btn btn--ghost btn--sm" style="font-size:0.75rem;padding:6px 8px;">
+                Cancel
               </button>
             </div>
-          </div>
 
-          <!-- Dynamic Add Item Box (Hidden unless toggled) -->
-          <div id="sup-add-item-box" style="display:none;background:#ffffff;border:1px dashed #cbd5e1;border-radius:10px;padding:12px;gap:8px;align-items:center;">
-            <input type="text" id="sup-new-item-name" placeholder="Document title (e.g. Drug Test Result, SSS E-1)..." style="flex:1;padding:6px 10px;font-size:0.82rem;border:1px solid #cbd5e1;border-radius:6px;" />
-            <button type="button" id="sup-confirm-add-item-btn" class="btn btn--primary btn--sm" style="font-size:0.75rem;padding:6px 12px;background:#005930;color:#fff;">
-              Add Document
-            </button>
-            <button type="button" id="sup-cancel-add-item-btn" class="btn btn--ghost btn--sm" style="font-size:0.75rem;padding:6px 8px;">
-              Cancel
-            </button>
-          </div>
+            <!-- Checklist Items Granular List -->
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;">
+                Document Checklist &amp; Granular Verification
+              </div>
 
-          <!-- Checklist Items Granular List -->
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <div style="font-size:0.74rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">
-              Document Checklist &amp; Granular Verification
-            </div>
+              ${items.map((it, idx) => {
+                const itName = getReqItemName(it);
+                const itStatus = it.status || 'pending';
+                const itRemarks = it.remarks || '';
+                const isApproved = itStatus === 'approved';
+                const isRevision = itStatus === 'needs_revision';
 
-            ${items.map((it, idx) => {
-              const itName = getReqItemName(it);
-              const itStatus = it.status || 'pending';
-              const itRemarks = it.remarks || '';
-              const isApproved = itStatus === 'approved';
-              const isRevision = itStatus === 'needs_revision';
-
-              return `
-                <div class="sup-req-item-row" data-id="${escapeHtml(it.id)}" style="background:#ffffff;border:1px solid ${isApproved ? '#bbf7d0' : isRevision ? '#fecaca' : '#e2e8f0'};border-radius:10px;padding:10px 14px;box-shadow:0 1px 3px rgba(0,0,0,0.02);transition:all 0.15s ease;">
-                  
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px;">
-                      <span style="width:24px;height:24px;border-radius:6px;background:${isApproved ? 'rgba(16,185,129,0.12)' : isRevision ? 'rgba(239,68,68,0.12)' : 'rgba(0,89,48,0.08)'};color:${isApproved ? '#059669' : isRevision ? '#dc2626' : '#005930'};display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0;">
-                        ${isApproved ? icon('check', 13) : (idx + 1)}
-                      </span>
-                      <div>
-                        <strong style="font-size:0.84rem;color:#0f172a;line-height:1.3;display:block;">${escapeHtml(itName)}</strong>
-                        <span style="font-size:0.68rem;padding:1px 6px;border-radius:4px;background:${isApproved ? '#dcfce7;color:#15803d;border:1px solid #86efac;' : isRevision ? '#fee2e2;color:#b91c1c;border:1px solid #fca5a5;' : '#fef3c7;color:#92400e;border:1px solid #fcd34d;'};font-weight:700;display:inline-flex;align-items:center;gap:3px;margin-top:2px;">
-                          ${isApproved ? `${icon('check', 10)} Approved` : isRevision ? `${icon('alertTriangle', 10)} Revision Needed` : `${icon('clock', 10)} Pending Review`}
+                return `
+                  <div class="sup-req-item-row" data-id="${escapeHtml(it.id)}" style="background:var(--bg-elevated);border:1px solid ${isApproved ? 'rgba(16,185,129,0.4)' : isRevision ? 'rgba(239,68,68,0.4)' : 'var(--border-default)'};border-radius:10px;padding:10px 14px;box-shadow:var(--shadow-xs);transition:all 0.15s ease;">
+                    
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:180px;">
+                        <span style="width:24px;height:24px;border-radius:6px;background:${isApproved ? 'rgba(16,185,129,0.12)' : isRevision ? 'rgba(239,68,68,0.12)' : 'rgba(0,89,48,0.08)'};color:${isApproved ? '#059669' : isRevision ? '#dc2626' : 'var(--color-primary)'};display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0;">
+                          ${isApproved ? icon('check', 13) : (idx + 1)}
                         </span>
+                        <div>
+                          <strong style="font-size:0.84rem;color:var(--text-primary);line-height:1.3;display:block;">${escapeHtml(itName)}</strong>
+                          <span style="font-size:0.68rem;padding:1px 6px;border-radius:4px;background:${isApproved ? '#dcfce7;color:#15803d;border:1px solid #86efac;' : isRevision ? '#fee2e2;color:#b91c1c;border:1px solid #fca5a5;' : '#fef3c7;color:#92400e;border:1px solid #fcd34d;'};font-weight:700;display:inline-flex;align-items:center;gap:3px;margin-top:2px;">
+                            ${isApproved ? `${icon('check', 10)} Approved` : isRevision ? `${icon('alertTriangle', 10)} Revision Needed` : `${icon('clock', 10)} Pending Review`}
+                          </span>
+                        </div>
+                      </div>
+
+                      <!-- Actions -->
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        ${!isApproved ? `
+                          <button type="button" class="btn btn--sm btn-approve-single" data-id="${escapeHtml(it.id)}" style="background:#005930;color:#fff;border-color:#005930;font-size:0.74rem;padding:4px 10px;gap:4px;font-weight:600;" title="Approve this requirement">
+                            ${icon('check', 12)} Approve
+                          </button>
+                        ` : `
+                          <span style="font-size:0.75rem;color:#10B981;font-weight:700;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:rgba(16,185,129,0.1);border-radius:6px;border:1px solid rgba(16,185,129,0.28);">
+                            ${icon('checkCircle', 13)} Verified
+                          </span>
+                        `}
+
+                        <button type="button" class="btn btn--outline btn--sm btn-toggle-revision" data-id="${escapeHtml(it.id)}" style="color:#EF4444;border-color:rgba(220,38,38,0.35);font-size:0.74rem;padding:4px 9px;gap:4px;" title="Request changes or add feedback">
+                          ${icon('alertTriangle', 11)} ${isRevision ? 'Edit Feedback' : 'Request Changes'}
+                        </button>
+
+                        <button type="button" class="btn btn--ghost btn--xs btn-delete-item" data-id="${escapeHtml(it.id)}" data-name="${escapeHtml(itName)}" style="color:var(--text-tertiary);padding:4px 6px;" title="Remove this requirement">
+                          ${icon('x', 14)}
+                        </button>
                       </div>
                     </div>
 
-                    <!-- Actions -->
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      ${!isApproved ? `
-                        <button type="button" class="btn btn--sm btn-approve-single" data-id="${escapeHtml(it.id)}" style="background:#005930;color:#fff;border-color:#005930;font-size:0.74rem;padding:4px 10px;gap:4px;font-weight:600;" title="Approve this requirement">
-                          ${icon('check', 12)} Approve
-                        </button>
-                      ` : `
-                        <span style="font-size:0.75rem;color:#15803d;font-weight:700;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0;">
-                          ${icon('checkCircle', 13)} Verified
-                        </span>
-                      `}
+                    <!-- Feedback Note if in revision -->
+                    ${isRevision && itRemarks ? `
+                      <div style="margin-top:8px;padding:8px 10px;background:rgba(239,68,68,0.08);border-left:3px solid #ef4444;border-radius:6px;font-size:0.76rem;color:#EF4444;line-height:1.45;">
+                        <strong>Supervisor Note:</strong> "${escapeHtml(itRemarks)}"
+                      </div>
+                    ` : ''}
 
-                      <button type="button" class="btn btn--outline btn--sm btn-toggle-revision" data-id="${escapeHtml(it.id)}" style="color:#dc2626;border-color:rgba(220,38,38,0.3);font-size:0.74rem;padding:4px 9px;gap:4px;" title="Request changes or add feedback">
-                        ${icon('alertTriangle', 11)} ${isRevision ? 'Edit Feedback' : 'Request Changes'}
-                      </button>
-
-                      <button type="button" class="btn btn--ghost btn--xs btn-delete-item" data-id="${escapeHtml(it.id)}" data-name="${escapeHtml(itName)}" style="color:#94a3b8;padding:4px 6px;" title="Remove this requirement">
-                        ${icon('x', 14)}
-                      </button>
+                    <!-- Inline Revision Drawer (Hidden by default) -->
+                    <div class="revision-drawer" data-id="${escapeHtml(it.id)}" style="display:none;margin-top:8px;padding:8px 10px;background:var(--bg-surface);border:1px solid var(--border-default);border-radius:8px;">
+                      <label style="display:block;font-size:0.72rem;font-weight:700;color:#EF4444;margin-bottom:4px;">
+                        Feedback for Student (What needs to be corrected?):
+                      </label>
+                      <textarea class="revision-remarks-input form-textarea" rows="2" style="padding:6px 8px;font-size:0.78rem;min-height:60px;" placeholder="e.g. Incomplete notarization on page 2, missing signature...">${escapeHtml(itRemarks)}</textarea>
+                      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">
+                        <button type="button" class="btn btn--ghost btn--xs cancel-revision-btn" data-id="${escapeHtml(it.id)}" style="font-size:0.72rem;">Cancel</button>
+                        <button type="button" class="btn btn--primary btn--xs submit-revision-btn" data-id="${escapeHtml(it.id)}" style="background:#dc2626;border-color:#dc2626;color:#fff;font-size:0.72rem;padding:4px 10px;">Send Feedback</button>
+                      </div>
                     </div>
+
                   </div>
+                `;
+              }).join('')}
+            </div>
 
-                  <!-- Feedback Note if in revision -->
-                  ${isRevision && itRemarks ? `
-                    <div style="margin-top:8px;padding:8px 10px;background:#fef2f2;border-left:3px solid #ef4444;border-radius:6px;font-size:0.76rem;color:#991b1b;line-height:1.45;">
-                      <strong>Supervisor Note:</strong> "${escapeHtml(itRemarks)}"
-                    </div>
-                  ` : ''}
-
-                  <!-- Inline Revision Drawer (Hidden by default) -->
-                  <div class="revision-drawer" data-id="${escapeHtml(it.id)}" style="display:none;margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
-                    <label style="display:block;font-size:0.72rem;font-weight:700;color:#dc2626;margin-bottom:4px;">
-                      Feedback for Student (What needs to be corrected?):
-                    </label>
-                    <textarea class="revision-remarks-input" rows="2" style="width:100%;padding:6px;font-size:0.78rem;border:1px solid #cbd5e1;border-radius:6px;" placeholder="e.g. Incomplete notarization on page 2, missing signature...">${escapeHtml(itRemarks)}</textarea>
-                    <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;">
-                      <button type="button" class="btn btn--ghost btn--xs cancel-revision-btn" data-id="${escapeHtml(it.id)}" style="font-size:0.72rem;">Cancel</button>
-                      <button type="button" class="btn btn--primary btn--xs submit-revision-btn" data-id="${escapeHtml(it.id)}" style="background:#dc2626;border-color:#dc2626;color:#fff;font-size:0.72rem;padding:4px 10px;">Send Feedback</button>
-                    </div>
-                  </div>
-
-                </div>
-              `;
-            }).join('')}
+            <p id="sup-rev-error" style="color:#dc2626;font-size:0.78rem;margin:0;display:none;"></p>
           </div>
 
-          <p id="sup-rev-error" style="color:#dc2626;font-size:0.78rem;margin:0;display:none;"></p>
-        </div>
-
-        <!-- Footer -->
-        <div style="padding:12px 20px;border-top:1px solid var(--border-default, #e2e8f0);display:flex;justify-content:space-between;align-items:center;background:#fafafa;">
-          <div>
-            ${typeof onReassign === 'function' ? `
-              <button type="button" id="sup-rev-reassign-btn" class="btn btn--ghost btn--sm" style="color:#64748b;font-size:0.75rem;padding:5px 8px;">
-                ${icon('edit', 12)} Reassign Packet
-              </button>
-            ` : ''}
+          <!-- Footer -->
+          <div style="padding:12px 20px;border-top:1px solid var(--border-default);display:flex;justify-content:space-between;align-items:center;background:var(--bg-surface);flex-wrap:wrap;gap:8px;">
+            <div>
+              ${typeof onReassign === 'function' ? `
+                <button type="button" id="sup-rev-reassign-btn" class="btn btn--ghost btn--sm" style="color:var(--text-secondary);font-size:0.75rem;padding:5px 8px;">
+                  ${icon('edit', 12)} Reassign Packet
+                </button>
+              ` : ''}
+            </div>
+            <button type="button" id="sup-rev-done-btn" class="btn btn--outline btn--sm" style="padding:6px 16px;">
+              Done &amp; Close
+            </button>
           </div>
-          <button type="button" id="sup-rev-done-btn" class="btn btn--outline btn--sm" style="padding:6px 16px;">
-            Done &amp; Close
-          </button>
-        </div>
 
       </div>
     `;
@@ -1347,7 +1357,12 @@ export function openReviewRequirementsModal({
       btn.onclick = async () => {
         const itemId = btn.dataset.id;
         const itemName = btn.dataset.name || 'this requirement';
-        if (!confirm(`Remove "${itemName}" from this student's requirements checklist?`)) return;
+        if (!(await showConfirmDialog({
+          title: 'Remove Requirement',
+          message: `Remove "${itemName}" from this student's requirements checklist?`,
+          confirmText: 'Remove Item',
+          variant: 'danger',
+        }))) return;
 
         btn.disabled = true;
         try {

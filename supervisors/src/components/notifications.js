@@ -5,7 +5,9 @@
 import { icon } from './icons.js';
 import { apiCache } from '../api/client.js';
 
-const API_BASE = 'http://localhost:8000/api';
+const isLocalHost = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const API_BASE = isLocalHost ? 'http://localhost:8000/api' : '/api';
 
 function getToken() {
   return localStorage.getItem('hireme_token');
@@ -116,6 +118,7 @@ function escapeHtml(str = '') {
 
 /* ── Synthesized Audio Cue ── */
 function playNotifChime() {
+  if (localStorage.getItem('sv-notif-sound') === 'false') return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -155,6 +158,10 @@ function ensureToastContainer() {
 }
 
 function showToast(notif, onOpenAction) {
+  if (localStorage.getItem('sv-notif-toast') === 'false') {
+    playNotifChime();
+    return;
+  }
   const container = ensureToastContainer();
   playNotifChime();
 
@@ -208,44 +215,101 @@ function injectStyles() {
   s.textContent = `
     .notif-panel {
       position: absolute;
-      top: calc(100% + 8px);
+      top: calc(100% + 10px);
       right: 0;
-      width: 360px;
-      max-height: 480px;
-      background: var(--bg-card, #fff);
-      border: 1px solid var(--border-light, #e5e7eb);
-      border-radius: 14px;
-      box-shadow: 0 12px 36px rgba(0,0,0,.15);
+      width: 376px;
+      max-width: calc(100vw - 20px);
+      max-height: min(520px, calc(100dvh - 96px));
+      background: var(--bg-elevated, #fff);
+      border: 1px solid var(--border-default, #e5e7eb);
+      border-radius: 16px;
+      box-shadow: var(--shadow-xl, 0 12px 36px rgba(0,0,0,.18));
       z-index: 9999;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      animation: notif-in .15s ease;
+      animation: notif-in .16s ease;
+    }
+    @media (max-width: 520px) {
+      .notif-panel {
+        position: fixed;
+        top: calc(var(--navbar-height, 64px) + 8px);
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-width: none;
+        max-height: calc(100dvh - var(--navbar-height, 64px) - 82px);
+      }
     }
     @keyframes notif-in { from { opacity:0; transform:translateY(-6px) } }
     .notif-panel__head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px 10px;
-      border-bottom: 1px solid var(--border-light, #e5e7eb);
+      gap: 8px;
+      padding: 13px 16px 11px;
+      border-bottom: 1px solid var(--border-default, #e5e7eb);
       font-weight: 700;
       font-size: .92rem;
       color: var(--text-primary, #111);
       flex-shrink: 0;
     }
+    .notif-panel__head-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .notif-panel__count-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--color-primary-bg, rgba(0,89,48,0.1));
+      color: var(--color-primary, #005930);
+    }
+    .notif-panel__tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--bg-surface, #f8fafc);
+      border-bottom: 1px solid var(--border-default, #e5e7eb);
+      flex-shrink: 0;
+    }
+    .notif-tab-btn {
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border-default, #e5e7eb);
+      background: var(--bg-elevated, #fff);
+      color: var(--text-secondary, #6b7280);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .notif-tab-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .notif-tab-btn.is-active {
+      background: var(--color-primary, #005930);
+      border-color: var(--color-primary, #005930);
+      color: #ffffff;
+    }
     .notif-panel__mark-all {
-      font-size: .75rem;
-      font-weight: 500;
+      font-size: .74rem;
+      font-weight: 600;
       color: var(--color-primary, #005930);
       background: none;
       border: none;
       cursor: pointer;
-      padding: 3px 8px;
+      padding: 4px 8px;
       border-radius: 6px;
       transition: background 0.15s;
+      white-space: nowrap;
     }
-    .notif-panel__mark-all:hover { background: rgba(0,89,48,.08); }
+    .notif-panel__mark-all:hover { background: var(--color-primary-bg, rgba(0,89,48,.08)); }
     .notif-panel__list {
       overflow-y: auto;
       flex: 1;
@@ -255,15 +319,15 @@ function injectStyles() {
       gap: 12px;
       padding: 12px 16px;
       cursor: pointer;
-      border-bottom: 1px solid var(--border-light, #f3f4f6);
+      border-bottom: 1px solid var(--border-subtle, #f3f4f6);
       transition: background .12s;
     }
     .notif-item:hover { background: var(--bg-hover, rgba(0,0,0,.03)); }
-    .notif-item--unread { background: rgba(0,89,48,.04); }
-    .notif-item--unread:hover { background: rgba(0,89,48,.08); }
+    .notif-item--unread { background: var(--color-primary-bg, rgba(0,89,48,.05)); }
+    .notif-item--unread:hover { background: var(--color-primary-bg-strong, rgba(0,89,48,.1)); }
     .notif-icon {
       width: 36px; height: 36px;
-      border-radius: 50%;
+      border-radius: 10px;
       display: flex; align-items: center; justify-content: center;
       flex-shrink: 0;
     }
@@ -276,7 +340,7 @@ function injectStyles() {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .notif-msg {
-      font-size: .78rem;
+      font-size: .77rem;
       color: var(--text-secondary, #6b7280);
       line-height: 1.4;
       display: -webkit-box;
@@ -285,13 +349,13 @@ function injectStyles() {
       overflow: hidden;
     }
     .notif-time {
-      font-size: .7rem;
-      color: var(--text-muted, #9ca3af);
-      margin-top: 3px;
+      font-size: .69rem;
+      color: var(--text-tertiary, #9ca3af);
+      margin-top: 4px;
     }
     .notif-unread-dot {
-      width: 7px; height: 7px;
-      background: #005930;
+      width: 8px; height: 8px;
+      background: var(--color-primary, #005930);
       border-radius: 50%;
       align-self: center;
       flex-shrink: 0;
@@ -300,7 +364,11 @@ function injectStyles() {
       text-align: center;
       padding: 36px 16px;
       color: var(--text-secondary, #6b7280);
-      font-size: .85rem;
+      font-size: .84rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
     }
     .notif-badge {
       position: absolute;
@@ -314,7 +382,7 @@ function injectStyles() {
       display: flex; align-items: center; justify-content: center;
       padding: 0 4px;
       pointer-events: none;
-      box-shadow: 0 0 0 2px var(--bg-card, #fff);
+      box-shadow: 0 0 0 2px var(--bg-elevated, #fff);
       transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
     .notif-badge-pulse {
@@ -329,28 +397,35 @@ function injectStyles() {
     /* ── Floating Toasts ── */
     #hireme-toast-container {
       position: fixed;
-      top: 24px;
-      right: 24px;
+      top: calc(var(--navbar-height, 64px) + 14px);
+      right: 18px;
       z-index: 100000;
       display: flex;
       flex-direction: column;
       gap: 10px;
       pointer-events: none;
-      max-width: 380px;
-      width: calc(100vw - 36px);
+      width: min(380px, calc(100vw - 24px));
+    }
+    @media (max-width: 520px) {
+      #hireme-toast-container {
+        top: calc(var(--navbar-height, 64px) + 8px);
+        left: 12px;
+        right: 12px;
+        width: auto;
+      }
     }
     .hireme-toast {
       pointer-events: auto;
       display: flex;
       align-items: flex-start;
       gap: 12px;
-      padding: 14px 16px;
-      background: rgba(255, 255, 255, 0.98);
+      padding: 13px 15px;
+      background: var(--bg-elevated, rgba(255, 255, 255, 0.98));
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border-light, #e2e8f0);
+      border: 1px solid var(--border-default, #e2e8f0);
       border-radius: 12px;
-      box-shadow: 0 10px 28px -4px rgba(0,0,0,0.14), 0 4px 12px -2px rgba(0,0,0,0.06);
+      box-shadow: var(--shadow-xl, 0 10px 28px -4px rgba(0,0,0,0.16));
       cursor: pointer;
       opacity: 0;
       transform: translateY(-16px) scale(0.96);
@@ -375,14 +450,14 @@ function injectStyles() {
       min-width: 0;
     }
     .hireme-toast__title {
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 700;
       color: var(--text-primary, #0f172a);
       margin-bottom: 2px;
       line-height: 1.3;
     }
     .hireme-toast__msg {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--text-secondary, #475569);
       line-height: 1.4;
       display: -webkit-box;
@@ -393,7 +468,7 @@ function injectStyles() {
     .hireme-toast__close {
       background: none;
       border: none;
-      color: var(--text-muted, #94a3b8);
+      color: var(--text-tertiary, #94a3b8);
       cursor: pointer;
       padding: 4px;
       border-radius: 6px;
@@ -405,8 +480,8 @@ function injectStyles() {
       transition: color 0.15s, background 0.15s;
     }
     .hireme-toast__close:hover {
-      color: #0f172a;
-      background: rgba(0,0,0,0.06);
+      color: var(--text-primary);
+      background: var(--bg-hover, rgba(0,0,0,0.06));
     }
   `;
   document.head.appendChild(s);
@@ -615,20 +690,29 @@ export function initNotifications(triggerBtn) {
     });
   }
 
+  let allNotifications = [];
+  let activeNotifFilter = 'all';
+
   async function openPanel() {
     if (panel) { closePanel(); return; }
 
+    activeNotifFilter = 'all';
     panel = document.createElement('div');
     panel.className = 'notif-panel';
     panel.innerHTML = `
       <div class="notif-panel__head">
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div class="notif-panel__head-left">
           ${icon('bell', 15)} <span>Notifications</span>
+          <span class="notif-panel__count-pill" id="notif-unread-pill" style="display:none;">0 unread</span>
         </div>
         <button class="notif-panel__mark-all" id="notif-mark-all">Mark all read</button>
       </div>
+      <div class="notif-panel__tabs">
+        <button type="button" class="notif-tab-btn is-active" data-notif-filter="all">All</button>
+        <button type="button" class="notif-tab-btn" data-notif-filter="unread">Unread</button>
+      </div>
       <div class="notif-panel__list" id="notif-list">
-        <div class="notif-empty">${icon('clock', 18)}<br>Loading…</div>
+        <div class="notif-empty">${icon('clock', 18)}<span>Loading…</span></div>
       </div>
     `;
 
@@ -636,11 +720,21 @@ export function initNotifications(triggerBtn) {
     wrap.style.position = 'relative';
     wrap.appendChild(panel);
 
+    panel.querySelectorAll('.notif-tab-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        activeNotifFilter = btn.dataset.notifFilter;
+        panel.querySelectorAll('.notif-tab-btn').forEach(b => b.classList.toggle('is-active', b.dataset.notifFilter === activeNotifFilter));
+        renderList(allNotifications);
+      });
+    });
+
     panel.querySelector('#notif-mark-all').addEventListener('click', async (e) => {
       e.stopPropagation();
       await apiNotif('PATCH', '/notifications/read-all');
       badge.style.display = 'none';
-      renderList([]);
+      allNotifications = allNotifications.map(n => ({ ...n, is_read: true }));
+      renderList(allNotifications);
       syncNotifications();
       notifChannel?.postMessage({ type: 'NOTIF_READ' });
       loadNotifications();
@@ -660,20 +754,34 @@ export function initNotifications(triggerBtn) {
 
   async function loadNotifications() {
     const res = await apiNotif('GET', '/notifications');
-    const list = res?.data ?? [];
-    renderList(list);
+    allNotifications = res?.data ?? [];
+    renderList(allNotifications);
   }
 
   function renderList(list) {
     const listEl = panel?.querySelector('#notif-list');
+    const unreadPill = panel?.querySelector('#notif-unread-pill');
     if (!listEl) return;
 
-    if (!list.length) {
-      listEl.innerHTML = `<div class="notif-empty">${icon('bellOff', 22)}<br>No notifications yet.</div>`;
+    const unreadCount = list.filter(n => !n.is_read).length;
+    if (unreadPill) {
+      if (unreadCount > 0) {
+        unreadPill.textContent = `${unreadCount} unread`;
+        unreadPill.style.display = 'inline-flex';
+      } else {
+        unreadPill.style.display = 'none';
+      }
+    }
+
+    const filtered = activeNotifFilter === 'unread' ? list.filter(n => !n.is_read) : list;
+
+    if (!filtered.length) {
+      const emptyMsg = activeNotifFilter === 'unread' ? 'You are all caught up!' : 'No notifications yet.';
+      listEl.innerHTML = `<div class="notif-empty">${icon(activeNotifFilter === 'unread' ? 'checkCircle' : 'bellOff', 22)}<span>${emptyMsg}</span></div>`;
       return;
     }
 
-    listEl.innerHTML = list.map(n => {
+    listEl.innerHTML = filtered.map(n => {
       const c = cfg(n.type);
       const rawRoute = n.data?.route || n.data?.action_url || c.defaultRoute || '';
       const actionUrl = normalizeSupervisorRoute(rawRoute, n.type, n.data || {});
@@ -695,7 +803,14 @@ export function initNotifications(triggerBtn) {
 
   triggerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('hireme:close-popovers', { detail: { except: 'notif' } }));
     openPanel();
+  });
+
+  window.addEventListener('hireme:close-popovers', (e) => {
+    if (e.detail?.except !== 'notif') {
+      closePanel();
+    }
   });
 
   syncNotifications();

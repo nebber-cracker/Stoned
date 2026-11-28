@@ -61,7 +61,7 @@ export function openReviewPullOutModal({ trainee, onReviewed }) {
 
         <!-- Student & Placement Summary -->
         <div style="background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:10px;padding:14px 16px;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.82rem;">
+          <div class="sup-modal-grid-2" style="font-size:0.82rem;">
             <div>
               <span class="text-tertiary" style="font-size:0.74rem;display:block;">Host Training Establishment</span>
               <strong style="color:var(--text-primary);">${trainee.company || '—'}</strong>
@@ -92,14 +92,14 @@ export function openReviewPullOutModal({ trainee, onReviewed }) {
         <!-- Official Student Uploaded Letter -->
         <div>
           <label style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px;color:var(--text-primary);">Student's Official Pull-Out Request Letter</label>
-          <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="background:rgba(217,119,6,0.08);border:1px solid rgba(217,119,6,0.32);border-radius:8px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:34px;height:34px;border-radius:8px;background:#FEF3C7;color:#D97706;display:flex;align-items:center;justify-content:center;">
+              <div style="width:34px;height:34px;border-radius:8px;background:rgba(217,119,6,0.16);color:#D97706;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 ${icon('fileText', 18)}
               </div>
               <div>
-                <strong style="font-size:0.84rem;color:#78350F;display:block;">${po.student_letter_name || 'Pull_Out_Request_Letter.pdf'}</strong>
-                <span style="font-size:0.72rem;color:#92400E;">Uploaded by student as official justification document</span>
+                <strong style="font-size:0.84rem;color:var(--text-primary);display:block;">${po.student_letter_name || 'Pull_Out_Request_Letter.pdf'}</strong>
+                <span style="font-size:0.72rem;color:var(--text-secondary);">Uploaded by student as official justification document</span>
               </div>
             </div>
             ${po.student_letter_url ? `
@@ -125,7 +125,7 @@ export function openReviewPullOutModal({ trainee, onReviewed }) {
             <label style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px;color:var(--text-primary);">
               Coordinator Recommendation Remarks <span style="font-size:0.74rem;font-weight:400;color:var(--text-tertiary);">(Forwarded to Program Chair &amp; Dean)</span>
             </label>
-            <textarea id="po-coord-remarks" class="input" rows="3" style="width:100%;resize:vertical;font-family:inherit;font-size:0.83rem;" placeholder="State your academic findings and justification to recommend this pull-out to the Program Chair and Dean..."></textarea>
+            <textarea id="po-coord-remarks" class="form-textarea" rows="3" style="font-size:0.83rem;" placeholder="State your academic findings and justification to recommend this pull-out to the Program Chair and Dean..."></textarea>
           </div>
 
           <!-- Protocol note -->

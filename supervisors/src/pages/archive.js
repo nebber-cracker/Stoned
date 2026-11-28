@@ -6,6 +6,7 @@
 import { icon } from '../components/icons.js';
 import { apiGet, storageUrl } from '../api/client.js';
 import { getState } from '../store.js';
+import { showToast } from '../components/ui-feedback.js';
 
 const PER_PAGE_GRID = 9;
 const PER_PAGE_LEDGER = 12;
@@ -43,6 +44,8 @@ export default function archivePage(container) {
       flex-direction: column;
       gap: 22px;
       padding-bottom: 48px;
+      max-width: 100%;
+      min-width: 0;
       animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -56,6 +59,15 @@ export default function archivePage(container) {
       box-shadow: 0 10px 28px rgba(0, 89, 48, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    @media (max-width: 640px) {
+      .vault-hero {
+        padding: 20px 18px;
+        border-radius: 14px;
+      }
+      .vault-hero__title {
+        font-size: 1.38rem !important;
+      }
     }
 
     .vault-hero::after {
@@ -223,7 +235,7 @@ export default function archivePage(container) {
 
     .tracer-progress-bar {
       height: 9px;
-      background: #E2E8F0;
+      background: var(--bg-muted);
       border-radius: 99px;
       display: flex;
       overflow: hidden;
@@ -241,6 +253,7 @@ export default function archivePage(container) {
       align-items: center;
       gap: 10px;
       overflow-x: auto;
+      max-width: 100%;
       padding: 4px 2px 10px;
       scrollbar-width: thin;
     }
@@ -308,7 +321,8 @@ export default function archivePage(container) {
 
     .vault-search-box {
       flex: 1;
-      min-width: 280px;
+      min-width: min(100%, 220px);
+      width: 100%;
       position: relative;
       display: flex;
       align-items: center;
@@ -368,15 +382,15 @@ export default function archivePage(container) {
     }
 
     .vault-chip.is-active {
-      background: #E8F5EE;
-      color: #005930;
-      border-color: #A7F3D0;
+      background: var(--color-primary-bg);
+      color: var(--color-primary);
+      border-color: rgba(0, 89, 48, 0.35);
     }
 
     /* 5. Yearbook Hall of Fame Grid */
     .vault-card-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
       gap: 20px;
     }
 
@@ -547,8 +561,8 @@ export default function archivePage(container) {
     }
 
     .vault-ledger-table th {
-      background: #F8FAFC;
-      color: #475569;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
       font-weight: 700;
       text-transform: uppercase;
       font-size: 0.72rem;
@@ -1511,7 +1525,7 @@ export default function archivePage(container) {
   // ── 9. Export CSV Functionality ───────────────────────────────────────────
   function exportCsv() {
     if (filteredGraduates.length === 0) {
-      alert('No archived records available for export.');
+      showToast('No archived records available for export.', 'warning');
       return;
     }
 

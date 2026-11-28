@@ -55,7 +55,7 @@ export function openReviewEmergencyModal({ trainee, onReviewed }) {
 
         <!-- Student & Placement Summary -->
         <div style="background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:10px;padding:14px 16px;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.82rem;">
+          <div class="sup-modal-grid-2" style="font-size:0.82rem;">
             <div>
               <span class="text-tertiary" style="font-size:0.74rem;display:block;">Host Company</span>
               <strong style="color:var(--text-primary);">${trainee.company || '—'}</strong>
@@ -145,7 +145,7 @@ export function openReviewEmergencyModal({ trainee, onReviewed }) {
         <form id="rev-emer-form" style="display:flex;flex-direction:column;gap:14px;padding-top:8px;border-top:1px solid var(--border-default);">
           <div>
             <label style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-primary);">Academic Action Decision <span style="color:#ef4444;">*</span></label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="sup-modal-grid-2">
               <label style="border:1.5px solid var(--border-default);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;align-items:flex-start;gap:8px;" id="lbl-act-approve">
                 <input type="radio" name="action" value="approve" ${(isPending && !hasFitToWork) ? 'checked' : ''} style="accent-color:var(--color-primary);margin-top:2px;">
                 <div>
@@ -188,15 +188,15 @@ export function openReviewEmergencyModal({ trainee, onReviewed }) {
 
           <!-- Credited Hours & Academic Verdict (Only for permanent withdrawal approval) -->
           <div id="withdrawal-academic-fields" style="${em.type === 'permanent_withdrawal' && isPending ? 'display:block;' : 'display:none;'}background:rgba(239,68,68,0.03);border:1px dashed rgba(239,68,68,0.3);padding:14px;border-radius:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="sup-modal-grid-2">
               <div>
                 <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:5px;color:var(--text-primary);">Credited Hours to Award</label>
-                <input type="number" step="0.5" name="credited_hours" class="input" style="width:100%;height:36px;" value="${renderedSnapshot}" min="0" max="${requiredSnapshot}">
+                <input type="number" step="0.5" name="credited_hours" class="form-input" style="width:100%;height:38px;" value="${renderedSnapshot}" min="0" max="${requiredSnapshot}">
                 <span style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px;display:block;">Certified hours credited to academic record</span>
               </div>
               <div>
                 <label style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:5px;color:var(--text-primary);">Academic Verdict Grade</label>
-                <select name="academic_verdict" class="input" style="width:100%;height:36px;">
+                <select name="academic_verdict" class="form-select" style="width:100%;height:38px;">
                   <option value="incomplete_inc" selected>Incomplete (INC) - 1 Year to Complete</option>
                   <option value="credited_partial">Credited Partial Hours Rendered</option>
                   <option value="credited_full">Credited Full Course (Exceptional)</option>
@@ -210,11 +210,11 @@ export function openReviewEmergencyModal({ trainee, onReviewed }) {
           <!-- Coordinator Remarks / Instructions -->
           <div>
             <label style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:5px;color:var(--text-primary);">Coordinator Remarks / Advice for Student &amp; Company</label>
-            <textarea name="coordinator_remarks" class="input" rows="3" style="width:100%;resize:vertical;font-family:inherit;" placeholder="Add remarks, medical follow-up guidelines, or scheduled meeting dates...">${em.coordinator_remarks || ''}</textarea>
+            <textarea name="coordinator_remarks" class="form-textarea" rows="3" placeholder="Add remarks, medical follow-up guidelines, or scheduled meeting dates...">${em.coordinator_remarks || ''}</textarea>
           </div>
 
           <!-- Submit Buttons -->
-          <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn--outline" id="rev-emer-cancel">Cancel</button>
             <button type="submit" class="btn btn--primary" id="rev-emer-submit" style="gap:6px;">
               ${icon('check', 14)} Confirm Decision

@@ -13,6 +13,7 @@ import { openReviewPullOutModal } from '../components/review-pullout-modal.js';
 import { openScheduleRequestModal } from '../components/schedule-request-modal.js';
 import { openSupervisorHoursModal, openEditSupervisorHourModal, openDeleteSupervisorHourConfirm } from '../components/supervisor-hours-modal.js';
 import { openDtrPrintModal } from '@shared/dtr-print-modal.js';
+import { showToast } from '../components/ui-feedback.js';
 
 const REAL = v => v && v !== '—' && v !== '';
 const fmtHrs = v => {
@@ -118,23 +119,7 @@ function initials(name = '') {
   return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 }
 
-/* ── Toast Notification Helper ── */
-function showToast(msg, type = 'success') {
-  const existing = document.getElementById('tr2-toast-msg');
-  if (existing) existing.remove();
-
-  const toast = document.createElement('div');
-  toast.id = 'tr2-toast-msg';
-  const bg = type === 'error' ? '#DC2626' : type === 'warning' ? '#D97706' : type === 'info' ? '#2563EB' : '#005930';
-  toast.style.cssText = `position:fixed;bottom:24px;right:24px;background:${bg};color:#ffffff;padding:14px 22px;border-radius:12px;font-size:0.9rem;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,0.22);z-index:999999;display:flex;align-items:center;gap:12px;animation:modalIn 0.2s ease;max-width:440px;line-height:1.4;`;
-  toast.innerHTML = `<span>${type === 'error' ? icon('alertTriangle', 20) : icon('check', 20)}</span><span>${escapeHtml(msg)}</span>`;
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transition = 'opacity 0.25s ease';
-    setTimeout(() => toast.remove(), 250);
-  }, 4000);
-}
+/* ── Toast Notification Helper (delegates to unified feedback) ── */
 
 /* ── Student Approval Modal ── */
 function openStudentApprovalModal({ student, onApproved, apiEndpoint = `/supervisor/trainees/${student.id}/approve` }) {
@@ -406,16 +391,16 @@ export default function traineesPage(container) {
         <button class="tr2-refresh-btn" id="trainee-refresh-btn" title="Refresh Trainee List">
           ${icon('refreshCw', 15)} <span>Refresh Data</span>
         </button>
-        <button class="btn btn--outline btn--sm" onclick="location.hash='/map'" style="gap:7px;font-size:0.85rem;font-weight:600;padding:8px 14px;">
+        <button class="btn btn--outline btn--sm" onclick="location.hash='/map'">
           ${icon('map', 15)} <span>Trainee Map</span>
         </button>
-        <button class="btn btn--outline btn--sm" id="batch-add-hours-btn" style="gap:7px;font-size:0.85rem;font-weight:600;padding:8px 14px;border-color:#BAE6FD;background:#F0F9FF;color:#0369A1;" title="Batch credit supervisor hours (seminars, events, orientations) to active trainees">
+        <button class="btn btn--outline btn--sm tr2-btn-sky" id="batch-add-hours-btn" title="Batch credit supervisor hours (seminars, events, orientations) to active trainees">
           ${icon('award', 15)} <span>Batch Add Hours</span>
         </button>
-        <button class="btn btn--outline btn--sm" id="batch-assign-packet-btn" style="gap:7px;font-size:0.85rem;font-weight:600;padding:8px 14px;border-color:#A7F3D0;background:#ECFDF5;color:#005930;" title="Batch assign OJT requirements packet to multiple or all students in one click">
+        <button class="btn btn--outline btn--sm tr2-btn-emerald" id="batch-assign-packet-btn" title="Batch assign OJT requirements packet to multiple or all students in one click">
           ${icon('clipboardCheck', 15)} <span>Batch Packet</span>
         </button>
-        <button class="btn btn--primary btn--sm" id="batch-register-btn" style="gap:7px;font-size:0.85rem;font-weight:600;padding:8px 16px;">
+        <button class="btn btn--primary btn--sm" id="batch-register-btn">
           ${icon('upload', 15)} <span>Batch Register</span>
         </button>
       </div>

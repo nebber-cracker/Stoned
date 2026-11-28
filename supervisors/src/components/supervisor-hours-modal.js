@@ -190,13 +190,13 @@ export function openSupervisorHoursModal({
                 </div>
               </div>
 
-              <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;">
-                <input type="text" id="sh-filter-search" placeholder="Search name, ID, company…" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.8rem;color:var(--text-primary);box-sizing:border-box;" />
-                <select id="sh-filter-section" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.8rem;color:var(--text-primary);">
+              <div class="sup-modal-grid-3">
+                <input type="text" id="sh-filter-search" class="form-input" placeholder="Search name, ID, company…" style="padding:7px 10px;font-size:0.8rem;" />
+                <select id="sh-filter-section" class="form-select" style="padding:7px 28px 7px 10px;font-size:0.8rem;">
                   <option value="">All Sections</option>
                   ${distinctSections.map(s => `<option value="${esc(s)}">Section ${esc(s)}</option>`).join('')}
                 </select>
-                <select id="sh-filter-company" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.8rem;color:var(--text-primary);">
+                <select id="sh-filter-company" class="form-select" style="padding:7px 28px 7px 10px;font-size:0.8rem;">
                   <option value="">All Companies</option>
                   ${distinctCompanies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
                 </select>
@@ -214,7 +214,7 @@ export function openSupervisorHoursModal({
         `}
 
         <!-- Form Fields -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="sup-modal-grid-2">
           <div>
             <label for="sh-hours" style="display:block;font-size:0.8rem;font-weight:700;color:var(--text-primary);margin-bottom:5px;">
               Hours to Credit <span style="color:#EF4444;">*</span>
@@ -610,7 +610,7 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
       </div>
 
       <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="sup-modal-grid-2">
           <div>
             <label for="she-hours" style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Hours <span style="color:#EF4444;">*</span></label>
             <input type="number" id="she-hours" min="0.25" max="${maxAllowed}" step="0.25" value="${entryHrs}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.86rem;font-weight:700;color:var(--text-primary);box-sizing:border-box;" />

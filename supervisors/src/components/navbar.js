@@ -8,6 +8,7 @@ import { navigate } from '../router.js';
 import { clearAuth, apiUpload, storageUrl } from '../api/client.js';
 import { initNotifications } from './notifications.js';
 import { initChat } from './chat.js';
+import { showToast, openSettingsModal } from './ui-feedback.js';
 
 export function createNavbar() {
   const user = getState('user') || {};
@@ -152,7 +153,14 @@ export function createNavbar() {
 
   profileTrigger.addEventListener('click', (e) => {
     e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('hireme:close-popovers', { detail: { except: 'profile' } }));
     profileDropdown.classList.toggle('profile-dropdown--open');
+  });
+
+  window.addEventListener('hireme:close-popovers', (e) => {
+    if (e.detail?.except !== 'profile') {
+      profileDropdown.classList.remove('profile-dropdown--open');
+    }
   });
 
   document.addEventListener('click', () => {
@@ -165,7 +173,7 @@ export function createNavbar() {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      alert('Photo file size is too large. Maximum allowed size is 5 MB.');
+      showToast('Photo file size is too large. Maximum allowed size is 5 MB.', 'warning');
       return;
     }
 
@@ -194,12 +202,12 @@ export function createNavbar() {
         document.querySelectorAll('.sidebar-user__avatar').forEach(el => { el.innerHTML = newImg; });
 
         profileDropdown.classList.remove('profile-dropdown--open');
-        alert('Profile photo updated successfully!');
+        showToast('Profile photo updated successfully!', 'success');
       } else {
-        alert(res?.message || 'Failed to update profile photo.');
+        showToast(res?.message || 'Failed to update profile photo.', 'error');
       }
     } catch (err) {
-      alert('Error uploading profile photo. Please try again.');
+      showToast('Error uploading profile photo. Please try again.', 'error');
     } finally {
       if (triggerBtn) triggerBtn.style.opacity = '';
       e.target.value = '';
@@ -210,6 +218,11 @@ export function createNavbar() {
     const item = e.target.closest('[data-action]');
     if (!item) return;
     const action = item.getAttribute('data-action');
+    if (action === 'settings') {
+      profileDropdown.classList.remove('profile-dropdown--open');
+      openSettingsModal();
+      return;
+    }
     if (action === 'logout') {
       const token = localStorage.getItem('hireme_token');
       fetch('/api/auth/logout', {

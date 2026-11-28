@@ -1727,26 +1727,26 @@ function showBatchEndorsementModal(selectedIds, slot, students, body, bd, allInt
         <!-- Modal Body (Scrollable) -->
         <div class="modal__body" style="flex:1;overflow-y:auto;padding:20px 24px;background:#f1f5f9;">
           <!-- Editor Customization Controls (Shared for Cohort) -->
-          <div style="background:#ffffff;border:1px solid var(--border-default);border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-              <span style="font-size:0.78rem;font-weight:700;color:#005930;text-transform:uppercase;letter-spacing:0.05em;display:inline-flex;align-items:center;gap:6px;">
+          <div style="background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:var(--shadow-xs);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:6px;">
+              <span style="font-size:0.78rem;font-weight:700;color:var(--color-primary);text-transform:uppercase;letter-spacing:0.05em;display:inline-flex;align-items:center;gap:6px;">
                 ${icon('edit3', 13)} Cohort Endorsement Details (Applied to All ${selectedRecords.length} Letters)
               </span>
               <span style="font-size:0.72rem;color:var(--text-tertiary);">Each student receives their official memorandum with personal ref code</span>
             </div>
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-bottom:12px;">
               <div>
                 <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                   Addressee / Recipient (Company Contact)
                 </label>
-                <input type="text" id="el-input-contact" value="${escHtml(contactName)}" class="form-input" style="width:100%;font-size:0.84rem;padding:7px 10px;border-radius:6px;border:1px solid #cbd5e1;" />
+                <input type="text" id="el-input-contact" value="${escHtml(contactName)}" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
               </div>
               <div>
                 <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                   Special Coordinator Remarks / Instructions (Optional)
                 </label>
-                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for 600 hours standard OJT. Orientation completed." value="" class="form-input" style="width:100%;font-size:0.84rem;padding:7px 10px;border-radius:6px;border:1px solid #cbd5e1;" />
+                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for 600 hours standard OJT. Orientation completed." value="" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
               </div>
             </div>
 
@@ -1754,18 +1754,18 @@ function showBatchEndorsementModal(selectedIds, slot, students, body, bd, allInt
               <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                 Introductory Endorsement Statement
               </label>
-              <textarea id="el-input-body" rows="2" class="form-input" style="width:100%;font-size:0.82rem;padding:8px 10px;border-radius:6px;border:1px solid #cbd5e1;resize:vertical;">${escHtml(defaultBody)}</textarea>
+              <textarea id="el-input-body" rows="2" class="form-textarea" style="font-size:0.82rem;padding:8px 10px;min-height:64px;">${escHtml(defaultBody)}</textarea>
             </div>
           </div>
 
           <!-- Official Stationery Paper Container (Real-Time Preview) -->
-          <div id="el-letter-paper" style="background:#ffffff;border:1.5px solid #cbd5e1;border-radius:8px;padding:32px 36px;box-shadow:0 4px 20px rgba(0,0,0,0.06);font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;color:#1e293b;position:relative;">
+          <div id="el-letter-paper" class="el-letter-paper">
             <!-- Top University Accent Bar -->
             <div style="height:4px;background:#005930;border-radius:2px 2px 0 0;margin:-32px -36px 20px -36px;"></div>
             <div style="height:2px;background:#D97706;margin:-20px -36px 24px -36px;"></div>
 
             <!-- Letterhead -->
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:2px solid #005930;padding-bottom:14px;margin-bottom:18px;">
+            <div class="el-letter-flex" style="border-bottom:2px solid #005930;padding-bottom:14px;margin-bottom:18px;">
               <div>
                 <h2 style="margin:0;font-size:1.18rem;font-weight:800;color:#005930;letter-spacing:-0.01em;">CARLOS HILADO MEMORIAL STATE UNIVERSITY</h2>
                 <p style="margin:2px 0 0;font-size:0.83rem;color:#475569;font-weight:600;">Center for Internationalization and External Relations (CIER)</p>
@@ -1863,14 +1863,14 @@ function showBatchEndorsementModal(selectedIds, slot, students, body, bd, allInt
         </div>
 
         <!-- Footer -->
-        <div class="modal__footer" style="border-top:1px solid var(--border-default);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);flex-shrink:0;">
-          <button type="button" class="btn btn--outline" id="el-batch-print" style="gap:6px;font-size:0.82rem;">
+        <div class="modal__footer" style="border-top:1px solid var(--border-default);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);flex-shrink:0;flex-wrap:wrap;gap:10px;">
+          <button type="button" class="btn btn--outline btn--sm" id="el-batch-print" style="gap:6px;">
             ${icon('printer', 14)} Print Current Preview
           </button>
 
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button class="btn btn--outline" id="el-batch-cancel">Cancel</button>
-            <button class="btn btn--primary" id="el-batch-submit" style="background:#005930;border-color:#005930;color:#fff;gap:6px;font-weight:700;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn--outline btn--sm" id="el-batch-cancel">Cancel</button>
+            <button class="btn btn--primary btn--sm" id="el-batch-submit" style="background:#005930;border-color:#005930;color:#fff;gap:6px;font-weight:700;">
               ${icon('send', 14)} Send ${selectedRecords.length} Endorsement Letters
             </button>
           </div>
@@ -2090,12 +2090,12 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
       </div>
 
       <!-- Mode Selector Tabs -->
-      <div style="background:#f8fafc;padding:10px 24px;border-bottom:1px solid var(--border-default);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;flex-shrink:0;">
-        <div style="display:flex;align-items:center;gap:6px;">
+      <div style="background:var(--bg-surface);padding:10px 24px;border-bottom:1px solid var(--border-default);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn--sm" id="el-tab-template" style="background:#005930;color:#ffffff;border-color:#005930;font-weight:700;display:inline-flex;align-items:center;gap:6px;border-radius:8px;">
             ${icon('sparkles', 13)} Official Dynamic Template
           </button>
-          <button type="button" class="btn btn--sm btn--outline" id="el-tab-upload" style="color:var(--text-secondary);border-color:var(--border-default);background:#ffffff;font-weight:600;display:inline-flex;align-items:center;gap:6px;border-radius:8px;">
+          <button type="button" class="btn btn--sm btn--outline" id="el-tab-upload" style="color:var(--text-secondary);border-color:var(--border-default);background:var(--bg-elevated);font-weight:600;display:inline-flex;align-items:center;gap:6px;border-radius:8px;">
             ${icon('upload', 13)} Upload Custom File
           </button>
         </div>
@@ -2107,30 +2107,30 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
       </div>
 
       <!-- Modal Body (Scrollable) -->
-      <div class="modal__body" style="flex:1;overflow-y:auto;padding:20px 24px;background:#f1f5f9;">
+      <div class="modal__body" style="flex:1;overflow-y:auto;padding:20px 24px;background:var(--bg-surface);">
         <!-- PANE 1: Dynamic Template & Real-time Live Letter -->
         <div id="el-pane-template">
           <!-- Editor Customization Controls (Collapsible / Compact) -->
-          <div style="background:#ffffff;border:1px solid var(--border-default);border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-              <span style="font-size:0.78rem;font-weight:700;color:#005930;text-transform:uppercase;letter-spacing:0.05em;display:inline-flex;align-items:center;gap:6px;">
+          <div style="background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:10px;padding:16px;margin-bottom:18px;box-shadow:var(--shadow-xs);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:6px;">
+              <span style="font-size:0.78rem;font-weight:700;color:var(--color-primary);text-transform:uppercase;letter-spacing:0.05em;display:inline-flex;align-items:center;gap:6px;">
                 ${icon('edit3', 13)} Template Customization Controls (Editable)
               </span>
               <span style="font-size:0.72rem;color:var(--text-tertiary);">Adjust text below to update the preview in real-time</span>
             </div>
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-bottom:12px;">
               <div>
                 <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                   Addressee / Recipient (Company Contact)
                 </label>
-                <input type="text" id="el-input-contact" value="${escHtml(contactName)}" class="form-input" style="width:100%;font-size:0.84rem;padding:7px 10px;border-radius:6px;border:1px solid #cbd5e1;" />
+                <input type="text" id="el-input-contact" value="${escHtml(contactName)}" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
               </div>
               <div>
                 <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                   Special Coordinator Remarks / Instructions (Optional)
                 </label>
-                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for hybrid schedule. Trainee has completed occupational safety orientation." value="${escHtml(record?.coordinator_note || '')}" class="form-input" style="width:100%;font-size:0.84rem;padding:7px 10px;border-radius:6px;border:1px solid #cbd5e1;" />
+                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for hybrid schedule. Trainee has completed occupational safety orientation." value="${escHtml(record?.coordinator_note || '')}" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
               </div>
             </div>
 
@@ -2138,18 +2138,18 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
               <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                 Introductory Endorsement Statement
               </label>
-              <textarea id="el-input-body" rows="2" class="form-input" style="width:100%;font-size:0.82rem;padding:8px 10px;border-radius:6px;border:1px solid #cbd5e1;resize:vertical;">${escHtml(defaultBody)}</textarea>
+              <textarea id="el-input-body" rows="2" class="form-textarea" style="font-size:0.82rem;padding:8px 10px;min-height:64px;">${escHtml(defaultBody)}</textarea>
             </div>
           </div>
 
           <!-- Official Stationery Paper Container -->
-          <div id="el-letter-paper" style="background:#ffffff;border:1.5px solid #cbd5e1;border-radius:8px;padding:32px 36px;box-shadow:0 4px 20px rgba(0,0,0,0.06);font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;color:#1e293b;position:relative;">
+          <div id="el-letter-paper" class="el-letter-paper">
             <!-- Top University Accent Bar -->
             <div style="height:4px;background:#005930;border-radius:2px 2px 0 0;margin:-32px -36px 20px -36px;"></div>
             <div style="height:2px;background:#D97706;margin:-20px -36px 24px -36px;"></div>
 
             <!-- Letterhead -->
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:2px solid #005930;padding-bottom:14px;margin-bottom:18px;">
+            <div class="el-letter-flex" style="border-bottom:2px solid #005930;padding-bottom:14px;margin-bottom:18px;">
               <div>
                 <h2 style="margin:0;font-size:1.18rem;font-weight:800;color:#005930;letter-spacing:-0.01em;">CARLOS HILADO MEMORIAL STATE UNIVERSITY</h2>
                 <p style="margin:2px 0 0;font-size:0.83rem;color:#475569;font-weight:600;">Center for Internationalization and External Relations (CIER)</p>
@@ -2273,14 +2273,14 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
       </div>
 
       <!-- Footer -->
-      <div class="modal__footer" style="border-top:1px solid var(--border-default);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);flex-shrink:0;">
-        <button type="button" class="btn btn--outline" id="el-print-btn" style="gap:6px;font-size:0.82rem;">
+      <div class="modal__footer" style="border-top:1px solid var(--border-default);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);flex-shrink:0;flex-wrap:wrap;gap:10px;">
+        <button type="button" class="btn btn--outline btn--sm" id="el-print-btn" style="gap:6px;">
           ${icon('printer', 14)} Print Official Letter
         </button>
 
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button class="btn btn--outline" id="el-cancel">Cancel</button>
-          <button class="btn btn--primary" id="el-submit" style="background:#005930;border-color:#005930;color:#fff;gap:6px;font-weight:700;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn--outline btn--sm" id="el-cancel">Cancel</button>
+          <button class="btn btn--primary btn--sm" id="el-submit" style="background:#005930;border-color:#005930;color:#fff;gap:6px;font-weight:700;">
             ${icon('send', 14)} Send Endorsement Letter
           </button>
         </div>
@@ -2307,7 +2307,7 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
     tabTemplate.style.background = '#005930';
     tabTemplate.style.color = '#ffffff';
     tabTemplate.style.borderColor = '#005930';
-    tabUpload.style.background = '#ffffff';
+    tabUpload.style.background = 'var(--bg-elevated)';
     tabUpload.style.color = 'var(--text-secondary)';
     tabUpload.style.borderColor = 'var(--border-default)';
     paneTemplate.style.display = 'block';
@@ -2320,7 +2320,7 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
     tabUpload.style.background = '#005930';
     tabUpload.style.color = '#ffffff';
     tabUpload.style.borderColor = '#005930';
-    tabTemplate.style.background = '#ffffff';
+    tabTemplate.style.background = 'var(--bg-elevated)';
     tabTemplate.style.color = 'var(--text-secondary)';
     tabTemplate.style.borderColor = 'var(--border-default)';
     paneUpload.style.display = 'block';

@@ -44,20 +44,29 @@
   --bg-secondary: #E0F0E9;
   --bg-tertiary: #C8E5D5;
   --bg-elevated: var(--color-white);
+  --bg-card: var(--color-white);
+  --bg-surface: #F8FAFC;
+  --bg-hover: rgba(0, 89, 48, 0.05);
+  --bg-muted: #F1F5F9;
+  --color-surface: var(--color-white);
   --bg-overlay: rgba(26, 26, 46, 0.45);
 
   --text-primary: var(--color-gray-900);
   --text-secondary: var(--color-gray-500);
   --text-tertiary: var(--color-gray-400);
+  --text-muted: var(--color-gray-400);
   --text-inverse: var(--color-white);
   --text-accent: var(--color-primary);
 
   --border-default: #E2E5F1;
+  --border-light: #E8EBF4;
+  --border-subtle: #EEF1F7;
   --border-strong: #CED2E2;
   --border-accent: var(--color-primary);
 
   --font-heading: 'Poppins', sans-serif;
   --font-body: 'Poppins', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -93,6 +102,7 @@
   --space-20: 5rem;
   --space-24: 6rem;
 
+  --radius-xs: 0.375rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
@@ -131,16 +141,24 @@
   --bg-primary: #0F0F1A;
   --bg-secondary: #161625;
   --bg-tertiary: #1E1E30;
-  --bg-elevated: #22223A;
-  --bg-overlay: rgba(0, 0, 0, 0.6);
+  --bg-elevated: #1F2136;
+  --bg-card: #1F2136;
+  --bg-surface: #181A2C;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-muted: #262840;
+  --color-surface: #1F2136;
+  --bg-overlay: rgba(0, 0, 0, 0.65);
 
   --text-primary: #E8E8F0;
-  --text-secondary: #9CA3BF;
-  --text-tertiary: #5C6080;
+  --text-secondary: #A6ADCA;
+  --text-tertiary: #757C9D;
+  --text-muted: #757C9D;
   --text-inverse: #0F0F1A;
 
-  --border-default: #2A2A42;
-  --border-strong: #3A3A58;
+  --border-default: #2A2D46;
+  --border-light: #252840;
+  --border-subtle: #23263D;
+  --border-strong: #3C4062;
 
   --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);

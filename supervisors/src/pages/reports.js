@@ -9,6 +9,7 @@ import { icon } from '../components/icons.js';
 import { apiGet } from '../api/client.js';
 import { getState } from '../store.js';
 import { mockData } from '../api/mock-data.js';
+import { showToast } from '../components/ui-feedback.js';
 
 const PALETTE = ['#005930', '#059669', '#0284C7', '#D97706', '#7C3AED', '#0D9488', '#4F46E5', '#E11D48'];
 
@@ -99,7 +100,7 @@ function downloadBlob(content, filename) {
 function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
   const { trainees = [], kpi = {}, locationStats = {}, hoursBuckets = [], companyDist = {} } = data;
   if (!trainees.length) {
-    alert('No trainee cohort records available to export.');
+    showToast('No trainee cohort records available to export.', 'warning');
     return;
   }
 
@@ -215,7 +216,7 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
 function exportAttendanceAuditCsv(data, supervisorName, supervisorDept) {
   const { recentLogs = [] } = data;
   if (!recentLogs.length) {
-    alert('No attendance ledger records available to export.');
+    showToast('No attendance ledger records available to export.', 'warning');
     return;
   }
 
@@ -1449,6 +1450,8 @@ function injectStyles() {
     flex-direction: column;
     gap: 22px;
     padding-bottom: var(--space-12);
+    max-width: 100%;
+    min-width: 0;
   }
 
   /* ── Header ── */
@@ -1494,7 +1497,8 @@ function injectStyles() {
   .an-header__title-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-bottom: 2px;
   }
   .an-header__title {
@@ -1542,6 +1546,7 @@ function injectStyles() {
     align-items: center;
     gap: 8px;
     position: relative;
+    flex-wrap: wrap;
   }
   .an-btn-action {
     display: inline-flex;
@@ -1663,6 +1668,9 @@ function injectStyles() {
     border-bottom: 1px solid var(--border-default);
     padding-bottom: 12px;
     margin-top: 2px;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .an-segmented {
     display: inline-flex;
@@ -1709,6 +1717,13 @@ function injectStyles() {
     display: flex;
     flex-direction: column;
     gap: 22px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .an-layout-row > *,
+  .an-card {
+    min-width: 0;
+    max-width: 100%;
   }
   .an-fade-enter {
     animation: an-fade-in 0.22s cubic-bezier(0.4, 0, 0.2, 1) both;
@@ -2225,7 +2240,7 @@ function injectStyles() {
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     padding: 6px 12px;
-    min-width: 260px;
+    min-width: min(100%, 220px);
     max-width: 380px;
     flex: 1;
   }
@@ -2852,14 +2867,23 @@ function injectStyles() {
     .an-layout-row--3col { grid-template-columns: 1fr; }
   }
   @media (max-width: 768px) {
-    .an-hero-grid { grid-template-columns: 1fr; }
+    .an-hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .an-header { flex-direction: column; align-items: flex-start; }
     .an-header__actions { width: 100%; justify-content: flex-start; }
+    .an-dropdown-menu { left: 0; right: auto; width: min(290px, calc(100vw - 32px)); }
     .an-loc-content { flex-direction: column; align-items: flex-start; }
     .an-velocity-legend { display: none; }
+    .an-chart-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .an-chart-columns { min-width: 460px; }
+    .an-bracket-row, .an-dist-row { grid-template-columns: minmax(65px, 95px) 1fr auto; gap: 8px; }
+    .an-modal-info-grid { grid-template-columns: 1fr; }
     .an-modal-kpis { grid-template-columns: 1fr 1fr; }
-    .an-official-sheet { padding: 20px; }
+    .an-official-sheet { padding: 20px 14px; overflow-x: auto; }
+    .an-sheet-meta-grid { grid-template-columns: 1fr; }
     .an-sheet-sigs { grid-template-columns: 1fr; gap: 20px; }
+  }
+  @media (max-width: 430px) {
+    .an-hero-grid { grid-template-columns: 1fr; }
   }
 
   /* ── Official High-Precision Print Stylesheet ── */
