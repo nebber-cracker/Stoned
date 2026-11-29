@@ -417,7 +417,7 @@ async function renderBrowsingState(container, empStatus = null) {
               </div>
               <div class="ojt-hero-banner__divider" style="width:1px;background:rgba(255,255,255,0.15);"></div>
               <div>
-                <p style="font-size:1.35rem;font-weight:800;color:#FFB547;margin:0;line-height:1;">${allSlots.filter(s => s.status === 'open').length}</p>
+                <p style="font-size:1.35rem;font-weight:800;color:#FFB547;margin:0;line-height:1;">${allSlots.filter(s => s.status !== 'closed' && s.slotsRemaining > 0).length}</p>
                 <p style="font-size:0.64rem;color:rgba(255,255,255,0.65);margin:2px 0 0;text-transform:uppercase;letter-spacing:0.05em;">Open Now</p>
               </div>
               <div class="ojt-hero-banner__divider" style="width:1px;background:rgba(255,255,255,0.15);"></div>

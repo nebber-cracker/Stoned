@@ -71,7 +71,7 @@
 
   /* OJT Slots Grid: auto-fit down to single column on narrow widths */
   .ojt-slots-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)) !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)) !important;
     gap: 16px !important;
   }
 

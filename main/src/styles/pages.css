@@ -9779,9 +9779,15 @@
    ========================================================================== */
 .ojt-slots-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   gap: 20px;
   width: 100%;
+}
+
+@media (min-width: 1700px) {
+  .ojt-slots-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  }
 }
 
 .ojt-card__header {
@@ -9792,6 +9798,13 @@
 .ojt-card__header-main {
   flex: 1 1 170px;
   min-width: 0;
+}
+
+.ojt-card__company {
+  white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  line-height: 1.35;
 }
 
 .ojt-card__badges {
