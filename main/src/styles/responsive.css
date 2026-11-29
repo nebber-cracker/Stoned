@@ -1576,8 +1576,13 @@
     padding: 16px 12px !important;
   }
 
+  .ojt-tracker-header-actions {
+    width: 100% !important;
+  }
+
   .ojt-deployment-card__actions .btn {
-    flex: 1 1 100% !important;
+    flex: 1 1 calc(50% - 4px) !important;
+    min-width: 0 !important;
   }
 
   /* Interview Hub — Standard Mobile (<= 430px) */

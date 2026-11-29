@@ -258,14 +258,14 @@ function renderPrestartOJT(container, res) {
             </div>
           </div>
 
-          <div class="ojt-dossier-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="ojt-dossier-actions">
             <button class="btn btn--primary btn--sm" id="btn-contact-company" style="display:inline-flex;align-items:center;gap:6px;">
               ${icon('messageCircle', 14)} Message Employer
             </button>
             <button class="btn btn--outline btn--sm" id="btn-contact-coordinator" style="display:inline-flex;align-items:center;gap:6px;color:var(--color-primary);">
               ${icon('shield', 14)} Message Coordinator
             </button>
-            <button class="btn btn--outline btn--sm btn-trigger-emergency" id="btn-prestart-emergency" style="display:inline-flex;align-items:center;gap:6px;color:#dc2626;border-color:rgba(239,68,68,0.3);">
+            <button class="btn btn--outline btn--sm ojt-action-chip-btn ojt-action-chip-btn--danger btn-trigger-emergency" id="btn-prestart-emergency">
               ${icon('alertTriangle', 14)} Emergency / Leave Notice
             </button>
             ${location && location !== 'Company Premises' ? `
@@ -279,12 +279,12 @@ function renderPrestartOJT(container, res) {
         <!-- Column 2: Instructions & Day 1 Readiness Guide -->
         <div class="ojt-instructions-stack">
           <!-- Agreed Work Schedule -->
-          <div class="ojt-instructions-card" style="border-left:4px solid #005930;">
+          <div class="ojt-instructions-card ojt-schedule-card">
             <div class="ojt-instructions-header">
-              <h3 class="ojt-instructions-title" style="color:#005930;display:flex;align-items:center;gap:6px;">${icon('calendar', 15)} Agreed Work Schedule</h3>
-              <span class="badge badge--success" style="font-size:0.68rem;padding:2px 8px;background:rgba(0,89,48,0.1);color:#005930;border:1px solid rgba(0,89,48,0.2);">Company Policy</span>
+              <h3 class="ojt-instructions-title" style="color:var(--color-primary);display:flex;align-items:center;gap:6px;">${icon('calendar', 15)} Agreed Work Schedule</h3>
+              <span class="ojt-pill-tag ojt-pill-tag--primary">Company Policy</span>
             </div>
-            <div class="ojt-schedule-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+            <div class="ojt-schedule-grid">
               <div class="ojt-field">
                 <span class="ojt-field__label">${icon('calendar', 12)} Working Days</span>
                 <span class="ojt-field__val" style="font-weight:700;color:var(--text-primary);">${esc(schedDays)}</span>
@@ -505,36 +505,36 @@ function renderEmergencyBannerHtml(ojt) {
   if (isResumedFromLeave) {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;" id="sec-resumed-banner">
-        <div class="jp-card ojt-status-banner-card" style="background:linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(2,132,199,0.05) 100%);border:1.5px solid rgba(16,185,129,0.3);border-left:5px solid #059669;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-            <div style="display:flex;align-items:flex-start;gap:14px;">
-              <div style="width:42px;height:42px;border-radius:10px;background:rgba(16,185,129,0.15);color:#059669;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                ${icon('shieldCheck', 22)}
-              </div>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#065f46;">Fit-to-Work Clearance Accepted &middot; Training Resumed</h3>
-                  <span class="badge" style="background:#D1FAE5;color:#065F46;font-weight:700;font-size:0.7rem;padding:2px 8px;">Active OJT</span>
+        <div class="ojt-banner ojt-banner--emerald ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('shieldCheck', 22)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">Fit-to-Work Clearance Accepted &middot; Training Resumed</h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--emerald">Active OJT</span>
                 </div>
-                <p style="margin:4px 0 0;font-size:0.83rem;color:#047857;line-height:1.45;">
+                <p class="ojt-banner__desc">
                   Your medical clearance was accepted by your Coordinator. Attendance logging and time-in are fully reactivated.
                 </p>
                 ${em.coordinator_remarks ? `
-                  <div style="margin-top:6px;padding:6px 10px;background:rgba(16,185,129,0.08);border-radius:6px;font-size:0.78rem;color:#065f46;">
+                  <div class="ojt-banner__subnote">
                     <strong>Coordinator Note:</strong> &ldquo;${esc(em.coordinator_remarks)}&rdquo;
                   </div>
                 ` : ''}
               </div>
             </div>
-            <div class="ojt-status-banner-actions" style="display:flex;align-items:center;gap:8px;">
-              ${em.fit_to_work_url ? `
-                <a href="${em.fit_to_work_url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm" style="gap:6px;color:#059669;border-color:rgba(16,185,129,0.4);font-weight:600;">
-                  ${icon('fileText', 14)} View Clearance Certificate
-                </a>
-              ` : ''}
-              <button class="btn btn--ghost btn--sm" style="color:var(--text-secondary);padding:6px;" onclick="this.closest('#sec-resumed-banner').remove();" title="Dismiss">
-                ${icon('x', 16)}
-              </button>
+            <div class="ojt-banner__actions ojt-status-banner-actions">
+              <div class="ojt-banner__btn-row">
+                ${em.fit_to_work_url ? `
+                  <a href="${em.fit_to_work_url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm" style="gap:6px;">
+                    ${icon('fileText', 14)} View Clearance
+                  </a>
+                ` : ''}
+                <button class="btn btn--ghost btn--sm" onclick="this.closest('#sec-resumed-banner').remove();" title="Dismiss" aria-label="Dismiss notice">
+                  ${icon('x', 16)}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -545,44 +545,40 @@ function renderEmergencyBannerHtml(ojt) {
   if (isActivelyOnLeave) {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:linear-gradient(135deg, rgba(2,132,199,0.06) 0%, rgba(16,185,129,0.06) 100%);border:1.5px solid rgba(2,132,199,0.3);border-left:5px solid #0284c7;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-            <div style="display:flex;align-items:flex-start;gap:14px;">
-              <div style="width:42px;height:42px;border-radius:10px;background:rgba(2,132,199,0.14);color:#0284c7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                ${icon('shieldCheck', 22)}
-              </div>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#0369a1;">Currently on Approved Medical / Emergency Leave</h3>
-                  <span class="badge" style="background:#E0F2FE;color:#0369a1;font-weight:700;font-size:0.7rem;padding:2px 8px;">Excused Leave</span>
+        <div class="ojt-banner ojt-banner--sky ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('shieldCheck', 22)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">Currently on Approved Medical / Emergency Leave</h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--sky">Excused Leave</span>
                 </div>
-                <p style="margin:4px 0 0;font-size:0.83rem;color:#0c4a6e;line-height:1.45;">
+                <p class="ojt-banner__desc">
                   Authorized Leave Period: <strong>${em.start_date || 'Start'} – ${em.expected_return_date || 'Until cleared'}</strong> &middot; Category: <strong>${esc((em.category || '').replace('_', ' ').toUpperCase())}</strong>
                 </p>
-                <p style="margin:2px 0 0;font-size:0.8rem;color:#0284c7;">
+                <p class="ojt-banner__desc" style="margin-top:2px;">
                   Attendance time-in is paused. Rendered hours remain safe and preserved (${ojt.hoursRendered} / ${ojt.totalHours} hrs). Take care!
                 </p>
                 ${(em.has_fit_to_work || em.fit_to_work_url) ? `
-                  <div style="margin-top:8px;padding:8px 12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:8px;display:flex;align-items:center;gap:8px;">
+                  <div class="ojt-banner__subnote" style="display:flex;align-items:center;gap:8px;">
                     <span style="color:#059669;">${icon('shieldCheck', 16)}</span>
-                    <span style="font-size:0.8rem;color:#065f46;font-weight:600;">
-                      Fit-to-Work Clearance submitted &bull; Awaiting coordinator review &amp; time-in reactivation.
-                    </span>
+                    <span>Fit-to-Work Clearance submitted &bull; Awaiting coordinator review &amp; time-in reactivation.</span>
                   </div>
                 ` : ''}
                 ${em.coordinator_remarks ? `
-                  <div style="margin-top:6px;padding:6px 10px;background:rgba(2,132,199,0.08);border-radius:6px;font-size:0.78rem;color:#0369a1;">
+                  <div class="ojt-banner__subnote">
                     <strong>Coordinator Note:</strong> &ldquo;${esc(em.coordinator_remarks)}&rdquo;
                   </div>
                 ` : ''}
               </div>
             </div>
-            <div class="ojt-status-banner-actions" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+            <div class="ojt-banner__actions ojt-status-banner-actions">
               ${(em.has_fit_to_work || em.fit_to_work_url) ? `
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                <div class="ojt-banner__btn-row">
                   ${em.fit_to_work_url ? `
-                    <a href="${em.fit_to_work_url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm" style="gap:6px;color:#0284c7;border-color:rgba(2,132,199,0.4);font-weight:600;">
-                      ${icon('fileText', 14)} View Submitted Clearance
+                    <a href="${em.fit_to_work_url}" target="_blank" rel="noopener noreferrer" class="btn btn--outline btn--sm" style="gap:6px;">
+                      ${icon('fileText', 14)} View Clearance
                     </a>
                   ` : ''}
                   <button class="btn btn--primary btn--sm" id="btn-upload-fit-to-work" style="gap:6px;background:#059669;border-color:#059669;font-weight:600;">
@@ -606,26 +602,26 @@ function renderEmergencyBannerHtml(ojt) {
   if (ojt.is_withdrawn || (em.coordinator_status === 'approved' && em.type === 'permanent_withdrawal')) {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:#FEF2F2;border:1.5px solid rgba(239,68,68,0.3);border-left:5px solid #dc2626;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;gap:14px;">
-            <div style="width:42px;height:42px;border-radius:10px;background:rgba(239,68,68,0.12);color:#dc2626;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${icon('alertTriangle', 22)}
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#991b1b;">OJT Placement Formally Discontinued (Emergency Withdrawal)</h3>
-                <span class="badge" style="background:#FEE2E2;color:#991b1b;font-weight:700;font-size:0.7rem;padding:2px 8px;">Withdrawn</span>
-              </div>
-              <p style="margin:4px 0 0;font-size:0.83rem;color:#7f1d1d;line-height:1.45;">
-                This training placement was officially concluded due to an emergency.
-                <strong>${em.credited_hours !== null && em.credited_hours !== undefined ? em.credited_hours : ojt.hoursRendered} Hours</strong> have been officially credited to your academic record.
-                Academic verdict: <strong>${em.academic_verdict ? em.academic_verdict.replace('_', ' ').toUpperCase() : 'INCOMPLETE (INC)'}</strong>.
-              </p>
-              ${em.coordinator_remarks ? `
-                <div style="margin-top:6px;padding:6px 10px;background:rgba(239,68,68,0.08);border-radius:6px;font-size:0.78rem;color:#991b1b;">
-                  <strong>Coordinator Note:</strong> &ldquo;${esc(em.coordinator_remarks)}&rdquo;
+        <div class="ojt-banner ojt-banner--danger ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('alertTriangle', 22)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">OJT Placement Formally Discontinued (Emergency Withdrawal)</h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--danger">Withdrawn</span>
                 </div>
-              ` : ''}
+                <p class="ojt-banner__desc">
+                  This training placement was officially concluded due to an emergency.
+                  <strong>${em.credited_hours !== null && em.credited_hours !== undefined ? em.credited_hours : ojt.hoursRendered} Hours</strong> have been officially credited to your academic record.
+                  Academic verdict: <strong>${em.academic_verdict ? em.academic_verdict.replace('_', ' ').toUpperCase() : 'INCOMPLETE (INC)'}</strong>.
+                </p>
+                ${em.coordinator_remarks ? `
+                  <div class="ojt-banner__subnote">
+                    <strong>Coordinator Note:</strong> &ldquo;${esc(em.coordinator_remarks)}&rdquo;
+                  </div>
+                ` : ''}
+              </div>
             </div>
           </div>
         </div>
@@ -636,27 +632,25 @@ function renderEmergencyBannerHtml(ojt) {
   if (ojt.emergency_pending || em.coordinator_status === 'pending') {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:#FFFBEB;border:1.5px solid rgba(245,158,11,0.35);border-left:5px solid #F59E0B;padding:14px 18px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:flex-start;gap:12px;">
-              <div style="width:38px;height:38px;border-radius:10px;background:rgba(245,158,11,0.15);color:#d97706;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                ${icon('clock', 18)}
-              </div>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <h4 style="margin:0;font-size:0.96rem;font-weight:700;color:#92400e;">
+        <div class="ojt-banner ojt-banner--amber ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('clock', 18)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h4 class="ojt-banner__title">
                     Emergency Request Pending Review &middot; ${em.type === 'temporary_leave' ? 'Leave of Absence' : 'Formal Stoppage'}
                   </h4>
-                  <span class="badge" style="background:#FEF3C7;color:#92400e;font-size:0.7rem;font-weight:700;padding:2px 8px;">Pending Review</span>
+                  <span class="ojt-pill-tag ojt-pill-tag--amber">Pending Review</span>
                 </div>
-                <p style="margin:3px 0 0;font-size:0.82rem;color:#78350f;line-height:1.45;">
+                <p class="ojt-banner__desc">
                   Your emergency notice filed on <strong>${em.start_date || 'recently'}</strong> is awaiting review by your OJT Coordinator. Attendance logging is temporarily paused so you are not penalized with unexcused absences.
                 </p>
               </div>
             </div>
-            <div class="ojt-status-banner-actions" style="display:flex;align-items:center;gap:8px;">
-              <button class="btn btn--outline btn--sm" id="tracker-btn-coord-chat-top" style="padding:4px 10px;font-size:0.75rem;gap:5px;color:#92400e;border-color:rgba(146,64,14,0.3);">
-                ${icon('messageCircle', 13)} Contact Coordinator
+            <div class="ojt-banner__actions ojt-status-banner-actions">
+              <button class="btn btn--outline btn--sm" id="tracker-btn-coord-chat-top" style="gap:6px;">
+                ${icon('messageCircle', 14)} Contact Coordinator
               </button>
             </div>
           </div>
@@ -675,34 +669,32 @@ function renderPullOutBannerHtml(ojt) {
   if (po.status === 'pending_supervisor') {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:#FFFBEB;border:1.5px solid rgba(245,158,11,0.35);border-left:5px solid #F59E0B;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:flex-start;gap:14px;">
-              <div style="width:40px;height:40px;border-radius:10px;background:rgba(245,158,11,0.15);color:#d97706;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                ${icon('fileText', 20)}
-              </div>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#92400e;">
+        <div class="ojt-banner ojt-banner--amber ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('fileText', 20)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">
                     OJT Pull-Out Request Filed &middot; Stage 1: Coordinator Review
                   </h3>
-                  <span class="badge" style="background:#FEF3C7;color:#92400e;font-size:0.7rem;font-weight:700;padding:2px 8px;">Awaiting Recommendation</span>
+                  <span class="ojt-pill-tag ojt-pill-tag--amber">Awaiting Recommendation</span>
                 </div>
-                <p style="margin:4px 0 0;font-size:0.83rem;color:#78350f;line-height:1.45;">
+                <p class="ojt-banner__desc">
                   Your formal pull-out request from <strong>${esc(ojt.company || 'Host Company')}</strong> (${esc((po.reason_category || '').replace(/_/g, ' ').toUpperCase())}) is under review by your Academic OJT Coordinator.
                 </p>
-                <div style="margin-top:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.78rem;">
+                <div style="margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.78rem;">
                   ${po.student_letter_url ? `
-                    <a href="${storageUrl(po.student_letter_url)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+                    <a href="${storageUrl(po.student_letter_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--color-primary);font-weight:600;display:inline-flex;align-items:center;gap:4px;">
                       ${icon('fileText', 13)} View Uploaded Request Letter
                     </a>
                   ` : ''}
-                  <span style="color:#92400e;">Hours snapshot: <strong>${po.hours_rendered_snapshot} hrs rendered</strong></span>
+                  <span class="text-secondary">Hours snapshot: <strong>${po.hours_rendered_snapshot} hrs rendered</strong></span>
                 </div>
               </div>
             </div>
-            <div class="ojt-status-banner-actions" style="display:flex;align-items:center;gap:8px;">
-              <button class="btn btn--outline btn--sm" id="btn-cancel-pull-out" style="padding:4px 10px;font-size:0.75rem;color:#dc2626;border-color:rgba(220,38,38,0.35);">
+            <div class="ojt-banner__actions ojt-status-banner-actions">
+              <button class="btn btn--outline btn--sm ojt-action-chip-btn ojt-action-chip-btn--danger" id="btn-cancel-pull-out">
                 ${icon('x', 13)} Cancel Request
               </button>
             </div>
@@ -715,26 +707,26 @@ function renderPullOutBannerHtml(ojt) {
   if (po.status === 'recommended_by_supervisor') {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:linear-gradient(135deg, rgba(2,132,199,0.06) 0%, rgba(59,130,246,0.06) 100%);border:1.5px solid rgba(2,132,199,0.3);border-left:5px solid #0284c7;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;gap:14px;">
-            <div style="width:40px;height:40px;border-radius:10px;background:rgba(2,132,199,0.14);color:#0284c7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${icon('checkCircle', 20)}
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#0369a1;">
-                  Pull-Out Recommended by Coordinator &middot; Stage 2: Program Chair
-                </h3>
-                <span class="badge" style="background:#E0F2FE;color:#0369a1;font-weight:700;font-size:0.7rem;padding:2px 8px;">Recommended</span>
-              </div>
-              <p style="margin:4px 0 0;font-size:0.83rem;color:#0c4a6e;line-height:1.45;">
-                Your OJT Coordinator recommended approval for your pull-out request. It has been forwarded to the <strong>Program Chair (Admin)</strong> to generate an official endorsement memorandum for the <strong>College Dean</strong>.
-              </p>
-              ${po.supervisor_remarks ? `
-                <div style="margin-top:6px;padding:6px 10px;background:rgba(2,132,199,0.08);border-radius:6px;font-size:0.78rem;color:#0369a1;">
-                  <strong>Coordinator Note:</strong> &ldquo;${esc(po.supervisor_remarks)}&rdquo;
+        <div class="ojt-banner ojt-banner--sky ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('checkCircle', 20)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">
+                    Pull-Out Recommended by Coordinator &middot; Stage 2: Program Chair
+                  </h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--sky">Recommended</span>
                 </div>
-              ` : ''}
+                <p class="ojt-banner__desc">
+                  Your OJT Coordinator recommended approval for your pull-out request. It has been forwarded to the <strong>Program Chair (Admin)</strong> to generate an official endorsement memorandum for the <strong>College Dean</strong>.
+                </p>
+                ${po.supervisor_remarks ? `
+                  <div class="ojt-banner__subnote">
+                    <strong>Coordinator Note:</strong> &ldquo;${esc(po.supervisor_remarks)}&rdquo;
+                  </div>
+                ` : ''}
+              </div>
             </div>
           </div>
         </div>
@@ -746,26 +738,26 @@ function renderPullOutBannerHtml(ojt) {
     const isEmailed = po.status === 'emailed_to_dean';
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(99,102,241,0.06) 100%);border:1.5px solid rgba(79,70,229,0.3);border-left:5px solid #4f46e5;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;gap:14px;">
-            <div style="width:40px;height:40px;border-radius:10px;background:rgba(79,70,229,0.12);color:#4f46e5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${icon(isEmailed ? 'send' : 'printer', 20)}
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#3730a3;">
-                  Endorsement Letter Sent to Dean &middot; Stage 3: Dean's Conforme
-                </h3>
-                <span class="badge" style="background:#EEF2FF;color:#4338ca;font-weight:700;font-size:0.7rem;padding:2px 8px;">
-                  ${isEmailed ? 'Awaiting Dean Email Response' : 'Pending Physical Dean Signature'}
-                </span>
+        <div class="ojt-banner ojt-banner--indigo ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon(isEmailed ? 'send' : 'printer', 20)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">
+                    Endorsement Letter Sent to Dean &middot; Stage 3: Dean's Conforme
+                  </h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--indigo">
+                    ${isEmailed ? 'Awaiting Dean Email Response' : 'Pending Physical Dean Signature'}
+                  </span>
+                </div>
+                <p class="ojt-banner__desc">
+                  ${isEmailed
+                    ? `The official pull-out memorandum was emailed to <strong>${esc(po.dean_name || 'the Dean')}</strong>. We are awaiting the Dean's formal email reply to finalize your clearance.`
+                    : `The official pull-out memorandum has been generated and printed. The Program Chair is obtaining physical Dean signatures.`
+                  }
+                </p>
               </div>
-              <p style="margin:4px 0 0;font-size:0.83rem;color:#312e81;line-height:1.45;">
-                ${isEmailed 
-                  ? `The official pull-out memorandum was emailed to <strong>${esc(po.dean_name || 'the Dean')}</strong>. We are awaiting the Dean's formal email reply to finalize your clearance.`
-                  : `The official pull-out memorandum has been generated and printed. The Program Chair is obtaining physical Dean signatures.`
-                }
-              </p>
             </div>
           </div>
         </div>
@@ -776,21 +768,21 @@ function renderPullOutBannerHtml(ojt) {
   if (po.status === 'approved') {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:linear-gradient(135deg, rgba(0,89,48,0.06) 0%, rgba(16,185,129,0.08) 100%);border:1.5px solid rgba(0,89,48,0.25);border-left:5px solid #005930;padding:16px 20px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;gap:14px;">
-            <div style="width:40px;height:40px;border-radius:10px;background:rgba(0,89,48,0.12);color:#005930;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${icon('checkCircle', 20)}
-            </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:#005930;">OJT Pull-Out Officially Approved by College Dean</h3>
-                <span class="badge" style="background:#D1FAE5;color:#065F46;font-weight:700;font-size:0.7rem;padding:2px 8px;">Cleared for Re-deployment</span>
+        <div class="ojt-banner ojt-banner--emerald ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('checkCircle', 20)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">OJT Pull-Out Officially Approved by College Dean</h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--emerald">Cleared for Re-deployment</span>
+                </div>
+                <p class="ojt-banner__desc">
+                  Your placement with <strong>${esc(ojt.company || 'Host Company')}</strong> has been officially concluded with the Dean's authorization.
+                  <strong>${po.credited_hours !== null && po.credited_hours !== undefined ? po.credited_hours : ojt.hoursRendered} Hours</strong> have been credited to your training record.
+                  You are authorized to express interest and be endorsed to an alternative OJT company.
+                </p>
               </div>
-              <p style="margin:4px 0 0;font-size:0.83rem;color:#064e3b;line-height:1.45;">
-                Your placement with <strong>${esc(ojt.company || 'Host Company')}</strong> has been officially concluded with the Dean's authorization.
-                <strong>${po.credited_hours !== null && po.credited_hours !== undefined ? po.credited_hours : ojt.hoursRendered} Hours</strong> have been credited to your training record.
-                You are authorized to express interest and be endorsed to an alternative OJT company.
-              </p>
             </div>
           </div>
         </div>
@@ -801,16 +793,16 @@ function renderPullOutBannerHtml(ojt) {
   if (po.status === 'rejected' || po.status === 'rejected_by_supervisor') {
     return `
       <section class="page-section animate-fade-in-up" style="margin-bottom:14px;">
-        <div class="jp-card ojt-status-banner-card" style="background:#FEF2F2;border:1.5px solid rgba(239,68,68,0.3);border-left:5px solid #dc2626;padding:14px 18px;border-radius:12px;">
-          <div style="display:flex;align-items:flex-start;gap:12px;">
-            <div style="width:38px;height:38px;border-radius:10px;background:rgba(239,68,68,0.12);color:#dc2626;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${icon('alertTriangle', 18)}
-            </div>
-            <div>
-              <h4 style="margin:0;font-size:0.96rem;font-weight:700;color:#991b1b;">OJT Pull-Out Request Not Approved</h4>
-              <p style="margin:3px 0 0;font-size:0.82rem;color:#7f1d1d;line-height:1.45;">
-                ${esc(po.admin_remarks || po.supervisor_remarks || 'Your pull-out request was declined. Please consult your academic coordinator regarding your training assignment.')}
-              </p>
+        <div class="ojt-banner ojt-banner--danger ojt-status-banner-card">
+          <div class="ojt-banner__inner">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon">${icon('alertTriangle', 18)}</div>
+              <div class="ojt-banner__content">
+                <h4 class="ojt-banner__title">OJT Pull-Out Request Not Approved</h4>
+                <p class="ojt-banner__desc">
+                  ${esc(po.admin_remarks || po.supervisor_remarks || 'Your pull-out request was declined. Please consult your academic coordinator regarding your training assignment.')}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -930,7 +922,7 @@ function openPullOutModal(ojt, onSubmitted) {
 
       <form id="pull-out-form" style="display:flex;flex-direction:column;flex:1;overflow:hidden;margin:0;">
         <div class="ojt-req-body">
-          <div id="po-error-box" style="display:none;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;padding:12px 14px;border-radius:10px;font-size:0.83rem;line-height:1.45;"></div>
+          <div id="po-error-box" class="ojt-alert-box"></div>
 
           <!-- Pull-Out Category -->
           <div class="ojt-req-form-group">
@@ -1109,7 +1101,7 @@ function openEmergencyModal(ojt, onSubmitted) {
 
       <form id="emergency-form" style="display:flex;flex-direction:column;flex:1;overflow:hidden;margin:0;">
         <div class="ojt-req-body">
-          <div id="emer-error-box" style="display:none;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;padding:12px 14px;border-radius:10px;font-size:0.83rem;line-height:1.45;"></div>
+          <div id="emer-error-box" class="ojt-alert-box"></div>
 
           <!-- Request Type Selectable Cards -->
           <div class="ojt-req-form-group">
@@ -1351,7 +1343,7 @@ function openFitToWorkModal(emergency, onSubmitted) {
 
       <form id="ftw-form" style="display:flex;flex-direction:column;flex:1;overflow:hidden;margin:0;">
         <div class="ojt-req-body">
-          <div id="ftw-error-box" style="display:none;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;padding:12px 14px;border-radius:10px;font-size:0.83rem;line-height:1.45;"></div>
+          <div id="ftw-error-box" class="ojt-alert-box"></div>
 
           <p style="margin:0;font-size:0.84rem;color:var(--text-secondary);line-height:1.5;">
             Please attach your official medical certificate or clearance issued by a licensed physician stating that you are medically fit to resume your internship duties.
@@ -1470,36 +1462,34 @@ function renderEvaluationBannerHtml(evaluation) {
   if (hasLegacy) {
     return `
       <section class="page-section animate-fade-in-up" style="animation-delay:40ms;margin-bottom:16px;">
-        <div class="jp-card ojt-eval-banner-card" style="background:linear-gradient(135deg, rgba(0,89,48,0.06) 0%, rgba(16,185,129,0.08) 100%);border:1.5px solid rgba(0,89,48,0.25);border-radius:var(--radius-lg);padding:20px 24px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-            <div style="display:flex;align-items:center;gap:14px;">
-              <div style="width:48px;height:48px;border-radius:50%;background:#005930;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700;">
-                ${icon('star', 22)}
-              </div>
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--text-primary);">OJT Performance Evaluation Completed</h3>
-                  <span class="badge badge--success" style="font-size:0.7rem;padding:2px 8px;">Official Rating</span>
+        <div class="ojt-banner ojt-banner--emerald ojt-eval-banner-card">
+          <div class="ojt-banner__inner" style="align-items:center;">
+            <div class="ojt-banner__lead">
+              <div class="ojt-banner__icon" style="border-radius:50%;width:48px;height:48px;">${icon('star', 22)}</div>
+              <div class="ojt-banner__content">
+                <div class="ojt-banner__head">
+                  <h3 class="ojt-banner__title">OJT Performance Evaluation Completed</h3>
+                  <span class="ojt-pill-tag ojt-pill-tag--emerald">Official Rating</span>
                 </div>
-                <p class="text-sm text-secondary" style="margin:2px 0 0;">
+                <p class="ojt-banner__desc">
                   Submitted by <strong>${esc(evaluation.company?.name || 'Host Company')}</strong> &bull; Evaluated by ${esc(evaluation.evaluator_name || 'HR Supervisor')} (${esc(evaluation.evaluator_position || 'Company Representative')})
                 </p>
               </div>
             </div>
-            <div style="text-align:right;">
-              <div class="text-xs text-secondary" style="font-weight:600;text-transform:uppercase;">Overall Score</div>
+            <div class="ojt-eval-score-box">
+              <div class="text-xs text-secondary" style="font-weight:700;text-transform:uppercase;">Overall Score</div>
               <div style="font-size:1.75rem;font-weight:800;color:var(--color-primary);margin-top:2px;">
                 ${Number(evaluation.overall_score).toFixed(1)} <span style="font-size:0.9rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
               </div>
             </div>
           </div>
           ${evaluation.recommendation ? `
-            <div style="margin-top:12px;padding:8px 12px;background:rgba(0,89,48,0.08);border-radius:6px;font-size:0.85rem;font-weight:600;color:var(--color-primary);">
+            <div class="ojt-banner__subnote" style="margin-top:12px;font-weight:600;color:var(--color-primary);">
               Recommendation: ${esc(evaluation.recommendation)}
             </div>
           ` : ''}
           ${evaluation.general_feedback ? `
-            <p class="text-sm" style="margin:10px 0 0;font-style:italic;color:var(--text-secondary);line-height:1.5;">
+            <p class="text-sm text-secondary" style="margin:10px 0 0;font-style:italic;line-height:1.5;">
               &ldquo;${esc(evaluation.general_feedback)}&rdquo;
             </p>
           ` : ''}
@@ -1511,18 +1501,18 @@ function renderEvaluationBannerHtml(evaluation) {
   // Monthly Evaluations Progression Presentation
   return `
     <section class="page-section animate-fade-in-up" style="animation-delay:40ms;margin-bottom:16px;">
-      <div class="jp-card ojt-eval-banner-card" style="background:var(--bg-card,#fff);border:1.5px solid var(--border-light,#e2e8f0);border-radius:var(--radius-lg);padding:22px 24px;box-shadow:0 4px 15px rgba(0,0,0,0.03);">
+      <div class="ojt-eval-card ojt-eval-banner-card">
         
         <!-- Header & Running Average Score Badge -->
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--border-light,#e2e8f0);padding-bottom:16px;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:44px;height:44px;border-radius:10px;background:rgba(0,89,48,0.1);color:#005930;display:flex;align-items:center;justify-content:center;">
+        <div class="ojt-eval-card__head">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <div class="ojt-banner__icon" style="background:var(--color-primary-bg);color:var(--color-primary);">
               ${icon('award', 24)}
             </div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <h3 style="margin:0;font-size:1.08rem;font-weight:700;color:var(--text-primary);">Academic OJT Performance Evaluations</h3>
-                <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;font-weight:700;padding:2px 8px;">Monthly Appraisal System</span>
+            <div style="min-width:0;">
+              <div class="ojt-banner__head">
+                <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--text-primary);">Academic OJT Performance Evaluations</h3>
+                <span class="ojt-pill-tag ojt-pill-tag--sky">Monthly Appraisal System</span>
               </div>
               <p class="text-xs text-secondary" style="margin:3px 0 0;">
                 Periodic performance evaluations conducted by host partner supervisors throughout your practicum training.
@@ -1530,8 +1520,8 @@ function renderEvaluationBannerHtml(evaluation) {
             </div>
           </div>
           ${runningAverage !== null ? `
-            <div style="background:linear-gradient(135deg, rgba(0,89,48,0.08) 0%, rgba(16,185,129,0.1) 100%);border:1.5px solid rgba(0,89,48,0.25);border-radius:10px;padding:8px 16px;text-align:right;">
-              <div class="text-xs text-secondary" style="font-weight:700;text-transform:uppercase;color:#005930;">Running Average Rating</div>
+            <div class="ojt-eval-score-box">
+              <div class="text-xs text-secondary" style="font-weight:700;text-transform:uppercase;color:var(--color-primary);">Running Average Rating</div>
               <div style="font-size:1.6rem;font-weight:800;color:var(--color-primary);line-height:1.1;margin-top:2px;">
                 ${Number(runningAverage).toFixed(2)} <span style="font-size:0.85rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
               </div>
@@ -1540,64 +1530,61 @@ function renderEvaluationBannerHtml(evaluation) {
               </div>
             </div>
           ` : `
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:0.75rem;color:var(--text-secondary);">
+            <div class="ojt-eval-pending-box">
               <em>Cumulative rating calculated as appraisals are submitted</em>
             </div>
           `}
         </div>
 
         <!-- Monthly Cards Grid -->
-        <div class="ojt-eval-terms-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
+        <div class="ojt-eval-terms-grid">
           ${monthlyEvals.map(ev => {
             const isSub = ev.status === 'submitted';
             const isWai = ev.status === 'waived' || ev.is_waived;
-            const isSent = ev.status === 'sent' || ev.status === 'pending';
             const scoreNum = Number(ev.overall_score || 0);
 
             return `
-              <div style="border:1.5px solid ${isSub ? 'rgba(0,89,48,0.25)' : (isWai ? 'rgba(245,158,11,0.3)' : 'var(--border-light,#e2e8f0)')};border-radius:10px;padding:16px;background:${isSub ? 'rgba(0,89,48,0.03)' : (isWai ? '#FFFBEB' : '#fafafa')};">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <div class="ojt-eval-term ${isSub ? 'ojt-eval-term--submitted' : (isWai ? 'ojt-eval-term--waived' : '')}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
                   <span style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-primary);">
                     ${esc(ev.month_label || 'Monthly Appraisal')}
                   </span>
-                  ${isSub ? '<span class="badge badge--success" style="font-size:0.7rem;padding:2px 8px;">Submitted</span>'
-                    : isWai ? '<span class="badge" style="background:#FEF3C7;color:#92400E;font-size:0.7rem;font-weight:700;padding:2px 8px;">Waived</span>'
-                    : '<span class="badge" style="background:#DBEAFE;color:#1E40AF;font-size:0.7rem;font-weight:700;padding:2px 8px;">Awaiting Review</span>'}
+                  ${isSub ? '<span class="ojt-pill-tag ojt-pill-tag--emerald">Submitted</span>'
+                    : isWai ? '<span class="ojt-pill-tag ojt-pill-tag--amber">Waived</span>'
+                    : '<span class="ojt-pill-tag ojt-pill-tag--sky">Awaiting Review</span>'}
                 </div>
 
                 ${isSub ? `
-                  <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;">
                     <div style="font-size:1.5rem;font-weight:800;color:var(--color-primary);">
                       ${scoreNum.toFixed(1)} <span style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
                     </div>
-                    <div style="font-size:0.75rem;color:var(--text-secondary);">
-                      ${esc(ev.submitted_at || '')}
-                    </div>
+                    <div class="text-xs text-secondary">${esc(ev.submitted_at || '')}</div>
                   </div>
                   <p class="text-xs text-secondary" style="margin:0 0 6px;">
                     <strong>${esc(ev.company?.name || 'Host Company')}</strong>${ev.evaluator_name ? ` &bull; ${esc(ev.evaluator_name)} (${esc(ev.evaluator_position || 'Supervisor')})` : ''}
                   </p>
                   ${ev.recommendation ? `
-                    <div style="margin-top:8px;padding:6px 10px;background:rgba(0,89,48,0.06);border-radius:6px;font-size:0.75rem;font-weight:600;color:#005930;">
+                    <div class="ojt-banner__subnote" style="font-size:0.75rem;font-weight:600;color:var(--color-primary);">
                       Recommendation: ${esc(ev.recommendation)}
                     </div>
                   ` : ''}
                   ${ev.general_feedback ? `
-                    <p class="text-xs" style="margin:8px 0 0;font-style:italic;color:var(--text-secondary);line-height:1.4;">
+                    <p class="text-xs text-secondary" style="margin:8px 0 0;font-style:italic;line-height:1.45;">
                       &ldquo;${esc(ev.general_feedback)}&rdquo;
                     </p>
                   ` : ''}
                 ` : isWai ? `
-                  <div style="font-size:0.82rem;color:#92400E;line-height:1.45;">
+                  <div class="text-xs" style="color:var(--text-primary);line-height:1.45;">
                     <strong>Appraisal Waived:</strong> Officially exempted by academic coordinator.
                   </div>
                   ${ev.waiver_reason ? `
-                    <div style="margin-top:8px;padding:6px 10px;background:rgba(245,158,11,0.12);border-radius:6px;font-size:0.75rem;color:#78350F;">
+                    <div class="ojt-banner__subnote" style="font-size:0.75rem;">
                       <strong>Reason:</strong> ${esc(ev.waiver_reason)}
                     </div>
                   ` : ''}
                 ` : `
-                  <div style="font-size:0.82rem;color:#1E40AF;line-height:1.45;">
+                  <div class="text-xs text-secondary" style="line-height:1.45;">
                     Dispatched to <strong>${esc(ev.company?.name || 'Host Company')}</strong>. Awaiting supervisor submission.
                   </div>
                 `}
@@ -1664,93 +1651,93 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   let punchClockHtml = '';
   if (ojt.is_withdrawn) {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.1);color:#dc2626;border:1px solid rgba(239,68,68,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--danger">
         ${icon('alertCircle', 15)} OJT Withdrawn (Emergency Discontinuation)
       </div>
     `;
   } else if (isOjtHoursCompleted) {
     punchClockHtml = isWaitingForEvaluation ? `
-      <div class="ojt-waiting-eval-pill" style="display:inline-flex;align-items:center;gap:8px;background:rgba(245,158,11,0.12);color:#b45309;border:1px solid rgba(245,158,11,0.35);padding:8px 16px;border-radius:99px;font-size:0.84rem;font-weight:700;">
+      <div class="ojt-punch-pill ojt-punch-pill--warning ojt-waiting-eval-pill">
         ${icon('clock', 15)} 100% Hours Completed &middot; Waiting for Evaluation
       </div>
     ` : `
-      <div class="ojt-completed-eval-pill" style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.3);padding:8px 16px;border-radius:99px;font-size:0.84rem;font-weight:700;">
+      <div class="ojt-punch-pill ojt-punch-pill--success ojt-completed-eval-pill">
         ${icon('checkCircle', 15)} OJT Completed &amp; Evaluated
       </div>
     `;
   } else if (ojt.is_pull_out_pending) {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(245,158,11,0.12);color:#b45309;border:1px solid rgba(245,158,11,0.28);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--warning">
         ${icon('clock', 15)} Pull-Out Request In Process &middot; Attendance Paused
       </div>
     `;
   } else if (ojt.is_on_leave) {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(2,132,199,0.1);color:#0284c7;border:1px solid rgba(2,132,199,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--info">
         ${icon('shieldCheck', 15)} On Medical / Emergency Leave (Time-in Locked)
       </div>
     `;
   } else if (ojt.emergency_pending) {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(245,158,11,0.1);color:#b45309;border:1px solid rgba(245,158,11,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--warning">
         ${icon('clock', 15)} Leave Notice Pending Review (Attendance Paused)
       </div>
     `;
   } else if (!isWorkDay) {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:var(--bg-secondary);color:var(--text-tertiary);border:1px solid var(--border-light);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--neutral">
         ${icon('calendar', 15)} Non-Working Day (${sched.todayDay || 'Off Day'})
       </div>
     `;
   } else if (sessionState === 'before_shift') {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(59,130,246,0.1);color:#1d4ed8;border:1px solid rgba(59,130,246,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;" title="Morning time-in opens 1 hour before shift start">
+      <div class="ojt-punch-pill ojt-punch-pill--info" title="Morning time-in opens 1 hour before shift start">
         ${icon('clock', 15)} Shift starts at ${shiftStartLabel} &middot; Morning time-in opens soon
       </div>
     `;
   } else if (sessionState === 'excused_today') {
     punchClockHtml = `
-      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(2,132,199,0.1);color:#0284c7;border:1px solid rgba(2,132,199,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;">
+      <div class="ojt-punch-pill ojt-punch-pill--info">
         ${icon('shieldCheck', 15)} Approved Leave &middot; Excused Today
       </div>
     `;
   } else if (sessionState === 'shift_ended') {
     const amNote = todayLog?.morningIn ? `AM: ${todayLog.morningIn} – ${todayLog.morningOut || breakStartLabel}` : null;
     punchClockHtml = `
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">
         ${amNote ? `
-          <span style="display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);color:#059669;padding:8px 14px;border-radius:99px;font-size:0.82rem;font-weight:600;">
+          <span class="ojt-punch-pill ojt-punch-pill--success">
             ${icon('checkCircle', 14)} ${amNote}
           </span>
         ` : ''}
-        <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.1);color:#dc2626;border:1px solid rgba(239,68,68,0.25);padding:8px 16px;border-radius:99px;font-size:0.83rem;font-weight:600;" title="This scheduled shift has ended. Time-in opens again on your next shift.">
+        <div class="ojt-punch-pill ojt-punch-pill--danger" title="This scheduled shift has ended. Time-in opens again on your next shift.">
           ${icon('alertCircle', 15)} ${todayLog?.status === 'absent' ? `Marked Absent (${shiftEndLabel})` : `Shift Ended (${shiftEndLabel})`} &middot; Time-in Closed
         </div>
       </div>
     `;
   } else if (sessionState === 'ready_morning_in') {
     punchClockHtml = `
-      <button class="btn btn--primary" id="btn-morning-in" style="display:flex;align-items:center;gap:8px;">
+      <button class="btn btn--primary" id="btn-morning-in" style="display:inline-flex;align-items:center;gap:8px;">
         ${icon('logIn', 16)} Time In (Morning)
       </button>
     `;
   } else if (sessionState === 'morning_active') {
     const amIn = todayLog?.morningIn || todayLog?.timeIn || '—';
     punchClockHtml = `
-      <span style="display:flex;align-items:center;gap:6px;background:var(--color-info-bg);color:var(--color-info);padding:8px 14px;border-radius:99px;font-size:0.82rem;font-weight:600;">
+      <span class="ojt-punch-pill ojt-punch-pill--info">
         ${icon('checkCircle', 14)} AM In: ${amIn}
       </span>
-      <button class="btn btn--primary" id="btn-morning-out" style="display:flex;align-items:center;gap:8px;background:#f59e0b;border-color:#f59e0b;color:#fff;">
+      <button class="btn btn--primary ojt-btn-morning-out" id="btn-morning-out" style="display:inline-flex;align-items:center;gap:8px;">
         ${icon('logOut', 16)} Time Out (Morning)
       </button>
     `;
   } else if (sessionState === 'on_lunch') {
     punchClockHtml = `
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="display:flex;align-items:center;gap:6px;background:rgba(245,158,11,0.12);color:#d97706;padding:8px 14px;border-radius:99px;font-size:0.82rem;font-weight:600;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">
+        <span class="ojt-punch-pill ojt-punch-pill--warning">
           ${icon('clock', 14)} Break (${breakStartLabel} – ${breakEndLabel})
         </span>
-        <button class="btn btn--secondary" disabled style="display:flex;align-items:center;gap:8px;opacity:0.65;cursor:not-allowed;" title="You cannot time in before ${breakEndLabel} because it is break time">
+        <button class="btn btn--secondary" disabled style="display:inline-flex;align-items:center;gap:8px;opacity:0.65;cursor:not-allowed;" title="You cannot time in before ${breakEndLabel} because it is break time">
           ${icon('clock', 16)} Time In (Afternoon at ${breakEndLabel})
         </button>
       </div>
@@ -1758,20 +1745,20 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   } else if (sessionState === 'ready_afternoon_in') {
     const amNote = todayLog?.morningIn ? `AM: ${todayLog.morningIn} – ${todayLog.morningOut || breakStartLabel}${todayLog.autoMorningTimeout ? ' (Auto)' : ''}` : 'AM Missed';
     punchClockHtml = `
-      <span style="display:flex;align-items:center;gap:6px;background:var(--color-success-bg);color:var(--color-success);padding:8px 14px;border-radius:99px;font-size:0.82rem;font-weight:600;">
+      <span class="ojt-punch-pill ojt-punch-pill--success">
         ${icon('checkCircle', 14)} ${amNote}
       </span>
-      <button class="btn btn--primary" id="btn-afternoon-in" style="display:flex;align-items:center;gap:8px;">
+      <button class="btn btn--primary" id="btn-afternoon-in" style="display:inline-flex;align-items:center;gap:8px;">
         ${icon('logIn', 16)} Time In (Afternoon)
       </button>
     `;
   } else if (sessionState === 'afternoon_active') {
     const pmIn = todayLog?.afternoonIn || '—';
     punchClockHtml = `
-      <span style="display:flex;align-items:center;gap:6px;background:var(--color-info-bg);color:var(--color-info);padding:8px 14px;border-radius:99px;font-size:0.82rem;font-weight:600;">
+      <span class="ojt-punch-pill ojt-punch-pill--info">
         ${icon('checkCircle', 14)} PM In: ${pmIn}
       </span>
-      <button class="btn btn--primary" id="btn-afternoon-out" style="display:flex;align-items:center;gap:8px;background:#ef4444;border-color:#ef4444;">
+      <button class="btn btn--primary ojt-btn-afternoon-out" id="btn-afternoon-out" style="display:inline-flex;align-items:center;gap:8px;">
         ${icon('logOut', 16)} Time Out (Afternoon)
       </button>
     `;
@@ -1779,7 +1766,7 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
     const totalTodayHours = todayLog?.hours || 0;
     const isAutoPM = todayLog?.autoAfternoonTimeout;
     punchClockHtml = `
-      <div style="display:flex;align-items:center;gap:8px;background:${isAutoPM ? 'rgba(245,158,11,0.12)' : 'var(--color-success-bg)'};color:${isAutoPM ? '#b45309' : 'var(--color-success)'};padding:8px 16px;border-radius:99px;font-size:0.84rem;font-weight:600;">
+      <div class="ojt-punch-pill ${isAutoPM ? 'ojt-punch-pill--warning' : 'ojt-punch-pill--success'}">
         ${icon(isAutoPM ? 'clock' : 'checkCircle', 16)} Today's attendance complete (${totalTodayHours} hrs)${isAutoPM ? ' · Auto Time-Out' : ''}
       </div>
     `;
@@ -1801,7 +1788,7 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
         </div>
         <div class="ojt-tracker-header-actions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           ${shiftText && !isOjtHoursCompleted ? `
-            <div class="ojt-shift-pill" style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,89,48,0.08);color:#005930;border:1px solid rgba(0,89,48,0.2);padding:6px 14px;border-radius:99px;font-size:0.78rem;font-weight:600;">
+            <div class="ojt-shift-pill ojt-pill-tag ojt-pill-tag--primary" style="padding:6px 14px;font-size:0.78rem;">
               ${icon('calendar', 13)}
               <span>${esc(schedDays || 'Mon–Fri')} &middot; ${esc(shiftText)}${lunchText ? ' · ' + esc(lunchText) : ''}</span>
             </div>` : ''}
@@ -1813,25 +1800,27 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
     <!-- ── 100% Hours Completed · Waiting for Evaluation Banner ── -->
     ${isWaitingForEvaluation ? `
     <section class="page-section animate-fade-in-up" style="animation-delay:30ms;margin-bottom:16px;">
-      <div class="jp-card ojt-waiting-eval-banner" style="background:linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(16,185,129,0.08) 100%);border:1.5px solid rgba(245,158,11,0.35);border-radius:var(--radius-lg);padding:18px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
-        <div style="display:flex;align-items:center;gap:14px;min-width:240px;flex:1;">
-          <div style="width:44px;height:44px;border-radius:12px;background:rgba(245,158,11,0.16);color:#b45309;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            ${icon('clock', 22)}
-          </div>
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h3 style="margin:0;font-size:1.02rem;font-weight:700;color:var(--text-primary);">OJT Hours Completed &mdash; Waiting for Evaluation</h3>
-              <span class="badge" style="background:#FEF3C7;color:#92400E;font-size:0.72rem;font-weight:700;padding:2px 10px;border-radius:99px;">Waiting for Evaluation</span>
+      <div class="ojt-banner ojt-banner--amber ojt-waiting-eval-banner">
+        <div class="ojt-banner__inner" style="align-items:center;">
+          <div class="ojt-banner__lead">
+            <div class="ojt-banner__icon">${icon('clock', 22)}</div>
+            <div class="ojt-banner__content">
+              <div class="ojt-banner__head">
+                <h3 class="ojt-banner__title">OJT Hours Completed &mdash; Waiting for Evaluation</h3>
+                <span class="ojt-pill-tag ojt-pill-tag--amber">Waiting for Evaluation</span>
+              </div>
+              <p class="ojt-banner__desc">
+                ${hasPendingEval
+                  ? `You have completed all <strong>${hoursRendered % 1 === 0 ? hoursRendered : hoursRendered.toFixed(1)} / ${totalHours} required OJT hours (100%)</strong>. A monthly performance evaluation has been dispatched to <strong>${esc(ojt.company || 'your host company')}</strong> and is awaiting employer submission. Daily Time In / Time Out is now locked.`
+                  : `Congratulations! You have completed all <strong>${hoursRendered % 1 === 0 ? hoursRendered : hoursRendered.toFixed(1)} / ${totalHours} required OJT hours (100%)</strong>. Daily Time In / Time Out is now locked while your coordinator and host company finalize your practicum appraisals.`}
+              </p>
             </div>
-            <p class="text-sm text-secondary" style="margin:4px 0 0;line-height:1.45;">
-              ${hasPendingEval
-                ? `You have completed all <strong>${hoursRendered % 1 === 0 ? hoursRendered : hoursRendered.toFixed(1)} / ${totalHours} required OJT hours (100%)</strong>. A monthly performance evaluation has been dispatched to <strong>${esc(ojt.company || 'your host company')}</strong> and is awaiting employer submission. Daily Time In / Time Out is now locked.`
-                : `Congratulations! You have completed all <strong>${hoursRendered % 1 === 0 ? hoursRendered : hoursRendered.toFixed(1)} / ${totalHours} required OJT hours (100%)</strong>. Daily Time In / Time Out is now locked while your coordinator and host company finalize your practicum appraisals.`}
-            </p>
           </div>
-        </div>
-        <div style="display:inline-flex;align-items:center;gap:6px;background:#059669;color:#fff;padding:7px 14px;border-radius:99px;font-size:0.8rem;font-weight:700;flex-shrink:0;">
-          ${icon('checkCircle', 14)} 100% Hours Complete
+          <div class="ojt-banner__actions">
+            <span class="ojt-pill-tag ojt-pill-tag--emerald" style="padding:6px 14px;font-size:0.78rem;">
+              ${icon('checkCircle', 14)} 100% Hours Complete
+            </span>
+          </div>
         </div>
       </div>
     </section>
@@ -1848,22 +1837,24 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
 
     <!-- ── Academic Credit Applied Banner ── -->
     ${ojt.accreditedHours > 0 ? `
-    <div class="animate-fade-in-up ojt-accredited-banner" style="margin-bottom:14px;padding:12px 18px;border-radius:10px;background:rgba(0,89,48,0.06);border:1.5px solid rgba(0,89,48,0.22);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:36px;height:36px;border-radius:8px;background:#005930;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          ${icon('award', 20)}
+    <div class="animate-fade-in-up ojt-banner ojt-banner--emerald ojt-accredited-banner" style="margin-bottom:14px;padding:14px 18px;">
+      <div class="ojt-banner__inner" style="align-items:center;">
+        <div class="ojt-banner__lead">
+          <div class="ojt-banner__icon" style="width:38px;height:38px;">${icon('award', 20)}</div>
+          <div class="ojt-banner__content">
+            <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--color-primary);display:block;">
+              Academic OJT Credit Applied
+            </span>
+            <p class="ojt-banner__desc" style="margin-top:2px;">
+              <strong>${ojt.accreditedHours} hours</strong> accredited from your prior approved OJT. Remaining requirement for this placement: <strong>${totalHours} hours</strong> (Curriculum Target: ${ojt.curriculumTarget || 600} hrs).
+            </p>
+          </div>
         </div>
-        <div>
-          <span style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#005930;display:block;">
-            Academic OJT Credit Applied
-          </span>
-          <span style="font-size:0.84rem;color:var(--text-secondary);">
-            <strong>${ojt.accreditedHours} hours</strong> accredited from your prior approved OJT. Remaining requirement for this placement: <strong>${totalHours} hours</strong> (Curriculum Target: ${ojt.curriculumTarget || 600} hrs).
+        <div class="ojt-banner__actions">
+          <span class="ojt-pill-tag ojt-pill-tag--primary" style="padding:5px 12px;font-size:0.78rem;">
+            Overall: ${(hoursRendered + ojt.accreditedHours).toFixed(1)} / ${ojt.curriculumTarget || 600} hrs
           </span>
         </div>
-      </div>
-      <div style="font-size:0.8rem;font-weight:700;padding:5px 12px;border-radius:99px;background:#005930;color:#fff;">
-        Overall: ${(hoursRendered + ojt.accreditedHours).toFixed(1)} / ${ojt.curriculumTarget || 600} hrs
       </div>
     </div>
     ` : ''}
@@ -1903,19 +1894,19 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
             <p class="text-xs text-tertiary" style="font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin:0;">Active OJT Deployment</p>
             <div class="ojt-deployment-card__actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               ${!ojt.is_withdrawn ? `
-                <button class="btn btn--outline btn--sm btn-trigger-emergency" id="tracker-btn-emergency" style="padding:4px 10px;font-size:0.75rem;gap:5px;color:#dc2626;border-color:rgba(239,68,68,0.3);display:inline-flex;align-items:center;">
+                <button class="btn btn--outline btn--sm ojt-action-chip-btn ojt-action-chip-btn--danger btn-trigger-emergency" id="tracker-btn-emergency">
                   ${icon('alertTriangle', 13)} ${ojt.emergency_pending || ojt.is_on_leave ? 'Emergency Info' : 'Emergency / Leave Notice'}
                 </button>
-                <button class="btn btn--outline btn--sm" id="tracker-btn-pull-out" style="padding:4px 10px;font-size:0.75rem;gap:5px;color:#b91c1c;border-color:rgba(185,28,28,0.35);display:inline-flex;align-items:center;">
+                <button class="btn btn--outline btn--sm ojt-action-chip-btn ojt-action-chip-btn--danger" id="tracker-btn-pull-out">
                   ${icon('fileText', 13)} ${ojt.pull_out && ['pending_supervisor', 'recommended_by_supervisor', 'printed_pending_signature', 'emailed_to_dean'].includes(ojt.pull_out.status) ? 'Pull-Out Status' : 'Request Pull-Out'}
                 </button>
               ` : ''}
-              <button class="btn btn--outline btn--sm" id="tracker-btn-coord-chat" style="padding:4px 10px;font-size:0.75rem;gap:5px;color:var(--color-primary);border-color:rgba(0,89,48,0.25);display:inline-flex;align-items:center;">
+              <button class="btn btn--outline btn--sm ojt-action-chip-btn" id="tracker-btn-coord-chat" style="color:var(--color-primary);border-color:rgba(0,89,48,0.28);">
                 ${icon('messageCircle', 13)} Message Coordinator
               </button>
             </div>
           </div>
-          <div class="ojt-deploy-details-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+          <div class="ojt-deploy-details-grid">
             <div>
               <p class="text-xs text-tertiary" style="margin-bottom:3px;">Company</p>
               <p class="text-sm" style="font-weight:600;">${esc(ojt.company || 'Host Company')}</p>
@@ -1981,35 +1972,35 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
               <span style="display:flex;align-items:center;gap:5px;font-size:0.68rem;color:var(--text-secondary);"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;flex-shrink:0;"></span>Company</span>
               <span style="display:flex;align-items:center;gap:5px;font-size:0.68rem;color:var(--text-secondary);"><span style="width:10px;height:10px;border-radius:50%;border:1.5px dashed #005930;background:rgba(34,197,94,0.2);display:inline-block;flex-shrink:0;"></span>${ojt.geofenceRadius || 50}m Geofence</span>
             </div>
-            <div class="ojt-map-filters" style="display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;">
-              <button id="map-filter-all" class="btn btn--outline btn--sm active" style="height:22px;padding:0 8px;font-size:0.65rem;border-radius:99px;font-weight:600;background:rgba(0,89,48,0.1);color:#005930;border-color:#005930;">All Pins</button>
-              <button id="map-filter-in" class="btn btn--outline btn--sm" style="height:22px;padding:0 8px;font-size:0.65rem;border-radius:99px;font-weight:600;display:flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>Log In</button>
-              <button id="map-filter-out" class="btn btn--outline btn--sm" style="height:22px;padding:0 8px;font-size:0.65rem;border-radius:99px;font-weight:600;display:flex;align-items:center;gap:4px;"><span style="width:7px;height:7px;border-radius:50%;background:#f97316;"></span>Log Out</button>
+            <div class="ojt-map-filters" style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;">
+              <button id="map-filter-all" class="btn btn--outline btn--sm ojt-map-filter-btn is-active">All Pins</button>
+              <button id="map-filter-in" class="btn btn--outline btn--sm ojt-map-filter-btn"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>Log In</button>
+              <button id="map-filter-out" class="btn btn--outline btn--sm ojt-map-filter-btn"><span style="width:7px;height:7px;border-radius:50%;background:#f97316;"></span>Log Out</button>
             </div>
           </div>
         </div>
 
         <!-- Calendar card -->
-        <div class="jp-card ojt-cal-card" style="padding:14px;display:flex;flex-direction:column;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <h3 style="font-size:0.82rem;font-weight:700;display:flex;align-items:center;gap:5px;">${icon('calendar', 14)} Calendar</h3>
-            <div style="display:flex;align-items:center;gap:3px;">
-              <button class="btn btn--outline" id="cal-prev" style="height:24px;width:24px;padding:0;display:flex;align-items:center;justify-content:center;" title="Previous month">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+        <div class="jp-card ojt-cal-card">
+          <div class="ojt-cal-header">
+            <h3 style="font-size:0.86rem;font-weight:700;display:flex;align-items:center;gap:6px;margin:0;">${icon('calendar', 14)} Calendar</h3>
+            <div class="ojt-cal-nav-wrap">
+              <button class="btn btn--outline" id="cal-prev" style="height:28px;width:28px;padding:0;display:flex;align-items:center;justify-content:center;" title="Previous month" aria-label="Previous month">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
               </button>
-              <span style="font-size:0.64rem;font-weight:600;min-width:80px;text-align:center;">${monthLabel}</span>
-              <button class="btn btn--outline" id="cal-next" style="height:24px;width:24px;padding:0;display:flex;align-items:center;justify-content:center;" title="Next month">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+              <span class="ojt-cal-month-label">${monthLabel}</span>
+              <button class="btn btn--outline" id="cal-next" style="height:28px;width:28px;padding:0;display:flex;align-items:center;justify-content:center;" title="Next month" aria-label="Next month">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
               </button>
             </div>
           </div>
 
           ${buildCalendarHTML(year, month, logMap)}
 
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-light);">
-            <span style="display:flex;align-items:center;gap:3px;font-size:0.6rem;color:var(--text-secondary);"><span style="width:6px;height:6px;border-radius:50%;background:var(--color-success);display:inline-block;"></span>Valid</span>
-            <span style="display:flex;align-items:center;gap:3px;font-size:0.6rem;color:var(--text-secondary);"><span style="width:6px;height:6px;border-radius:50%;background:var(--color-warning);display:inline-block;"></span>Pending</span>
-            <span style="display:flex;align-items:center;gap:3px;font-size:0.6rem;color:var(--text-secondary);"><span style="width:6px;height:6px;border-radius:50%;background:var(--color-error);display:inline-block;"></span>Missed</span>
+          <div class="ojt-cal-legend">
+            <span class="ojt-cal-legend-item"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-success);display:inline-block;"></span>Valid</span>
+            <span class="ojt-cal-legend-item"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-warning);display:inline-block;"></span>Pending</span>
+            <span class="ojt-cal-legend-item"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-error);display:inline-block;"></span>Missed</span>
           </div>
         </div>
 
@@ -2371,21 +2362,61 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
     });
   });
 
-  // Cancel Pull-Out Request
-  container.querySelector('#btn-cancel-pull-out')?.addEventListener('click', async (e) => {
+  // Cancel Pull-Out Request (Custom Confirmation Modal — no native confirm())
+  container.querySelector('#btn-cancel-pull-out')?.addEventListener('click', (e) => {
     e.preventDefault();
-    if (!confirm('Are you sure you want to cancel your pending pull-out request?')) return;
-    try {
-      const res = await apiPost('/student/ojt-pull-out/cancel', {});
-      if (res && res.success) {
-        showToast(res.message || 'Pull-out request cancelled.', 'info');
-        renderOJTTracker(container);
-      } else {
-        showToast(res?.message || 'Could not cancel request.', 'error');
+    const existing = document.getElementById('cancel-pullout-confirm-overlay');
+    if (existing) existing.remove();
+    const cbd = document.createElement('div');
+    cbd.id = 'cancel-pullout-confirm-overlay';
+    cbd.className = 'ojt-req-overlay';
+    cbd.innerHTML = `
+      <div class="ojt-req-modal" style="max-width:420px;" role="dialog" aria-modal="true" aria-labelledby="cpo-title">
+        <div class="ojt-req-header ojt-req-header--emergency">
+          <div class="ojt-req-title-wrap">
+            <div class="ojt-req-header-icon ojt-req-header-icon--danger">${icon('alertTriangle', 20)}</div>
+            <div>
+              <h3 id="cpo-title" class="ojt-req-title">Cancel Pull-Out Request?</h3>
+              <p class="text-xs text-secondary" style="margin:2px 0 0;">This withdraws your pending Stage 1 pull-out filing.</p>
+            </div>
+          </div>
+          <button type="button" class="ojt-req-close-btn" id="cpo-close" aria-label="Close dialog">${icon('x', 18)}</button>
+        </div>
+        <div class="ojt-req-body">
+          <p class="text-sm text-secondary" style="margin:0;line-height:1.55;">
+            Are you sure you want to withdraw your pull-out request for <strong>${esc(ojt.company || 'this company')}</strong>? Attendance logging will resume immediately.
+          </p>
+        </div>
+        <div class="ojt-req-footer">
+          <button type="button" class="btn btn--outline btn--sm" id="cpo-keep">Keep Request</button>
+          <button type="button" class="btn btn--primary btn--sm" id="cpo-confirm" style="background:#dc2626;border-color:#dc2626;gap:6px;">
+            ${icon('trash', 14)} Confirm Cancellation
+          </button>
+        </div>
+      </div>`;
+    document.body.appendChild(cbd);
+    const closeCpo = () => cbd.remove();
+    cbd.querySelector('#cpo-close').addEventListener('click', closeCpo);
+    cbd.querySelector('#cpo-keep').addEventListener('click', closeCpo);
+    cbd.addEventListener('click', ev => { if (ev.target === cbd) closeCpo(); });
+    cbd.querySelector('#cpo-confirm').addEventListener('click', async () => {
+      const btn = cbd.querySelector('#cpo-confirm');
+      btn.disabled = true;
+      btn.innerHTML = `${icon('clock', 14)} Cancelling…`;
+      try {
+        const res = await apiPost('/student/ojt-pull-out/cancel', {});
+        closeCpo();
+        if (res && res.success) {
+          showToast(res.message || 'Pull-out request cancelled.', 'info');
+          renderOJTTracker(container);
+        } else {
+          showToast(res?.message || 'Could not cancel request.', 'error');
+        }
+      } catch (err) {
+        closeCpo();
+        showToast(err.message || 'Failed to cancel request.', 'error');
       }
-    } catch (err) {
-      showToast(err.message || 'Failed to cancel request.', 'error');
-    }
+    });
   });
 
   // Delegated handler for any emergency button clicks within the tracker page (guarded against duplicate binding)
@@ -2463,7 +2494,7 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
     const end = Math.min(start + logsPageSize, filtered.length);
     const slice = filtered.slice(start, end);
 
-    tbody.innerHTML = slice.map(l => renderTrackerLogRow(l)).join('');
+    tbody.innerHTML = slice.map(l => renderTrackerLogRow(l, ojt)).join('');
 
     if (infoEl) {
       infoEl.innerHTML = `Showing <strong>${start + 1}–${end}</strong> of <strong>${filtered.length}</strong> records${filtered.length !== logs.length ? ` (filtered from ${logs.length})` : ''}`;
@@ -2669,7 +2700,7 @@ function exportLogsToCSV(dataRows) {
 
 
 // ── Helper to render a single table row for a log entry ───────────────────────
-function renderTrackerLogRow(log) {
+function renderTrackerLogRow(log, ojt = null) {
   const isPendingApproval = (log.approvalStatus || '') === 'pending_company';
   const isRejected = (log.approvalStatus || '') === 'rejected';
 
@@ -2712,7 +2743,7 @@ function renderTrackerLogRow(log) {
          <span class="dtr-time-val">${esc(aOut)}</span>
          ${log.autoAfternoonTimeout ? `<span class="dtr-auto-chip" title="Automatically closed at scheduled shift end">${icon('clock', 10)} Auto ${esc(aOut)}</span>` : ''}
          ${log.overtimeHours > 0 ? `
-           <span class="dtr-auto-chip" style="margin-top:2px;background:${log.overtimeStatus === 'approved' ? '#dcfce7;color:#166534;border-color:#bbf7d0;' : (log.overtimeStatus === 'rejected' ? '#fee2e2;color:#991b1b;border-color:#fca5a5;' : '#fef3c7;color:#b45309;border-color:#fde68a;')}" title="OT: ${log.overtimeHours}h (${log.overtimeStatus})">
+           <span class="dtr-auto-chip ${log.overtimeStatus === 'approved' ? 'dtr-ot-chip--approved' : (log.overtimeStatus === 'rejected' ? 'dtr-ot-chip--rejected' : 'dtr-ot-chip--pending')}" style="margin-top:2px;" title="OT: ${log.overtimeHours}h (${log.overtimeStatus})">
              ${icon('zap', 9)} +${Number(log.overtimeHours).toFixed(1)}h OT (${log.overtimeStatus === 'approved' ? 'Approved' : (log.overtimeStatus === 'rejected' ? 'Declined' : 'Pending')})
            </span>` : ''}
        </div>`
@@ -2731,12 +2762,12 @@ function renderTrackerLogRow(log) {
     const credReg = Math.max(0, credVal - credOt);
     const pendingReg = Math.max(0, regVal - credReg);
     const otSub = otVal > 0
-      ? `<span class="dtr-hrs-sub" style="color:${log.overtimeStatus === 'approved' ? '#166534' : (log.overtimeStatus === 'rejected' ? '#ef4444' : '#b45309')};font-weight:700;">(${log.overtimeStatus === 'approved' ? `+${otVal.toFixed(1)}h OT Approved` : (log.overtimeStatus === 'rejected' ? `${otVal.toFixed(1)}h OT Declined` : `+${otVal.toFixed(1)}h OT Escrow`)})</span>`
+      ? `<span class="dtr-hrs-sub ${log.overtimeStatus === 'approved' ? 'dtr-hrs-sub--ok' : (log.overtimeStatus === 'rejected' ? 'dtr-hrs-sub--err' : 'dtr-hrs-sub--warn')}">(${log.overtimeStatus === 'approved' ? `+${otVal.toFixed(1)}h OT Approved` : (log.overtimeStatus === 'rejected' ? `${otVal.toFixed(1)}h OT Declined` : `+${otVal.toFixed(1)}h OT Escrow`)})</span>`
       : '';
     hrsHtml = `
       <div class="dtr-hrs-box" title="Unlogged exit: ${pendingReg.toFixed(1)}h in escrow pending supervisor review">
         <span class="dtr-hrs-val ${credVal > 0 ? '' : 'dtr-hrs-val--rejected'}">${credVal.toFixed(1)} hrs</span>
-        <span class="dtr-hrs-sub" style="color:#b45309;font-weight:700;">(${pendingReg.toFixed(1)}h Ineligible)</span>
+        <span class="dtr-hrs-sub dtr-hrs-sub--warn">(${pendingReg.toFixed(1)}h Ineligible)</span>
         ${otSub}
       </div>`;
   } else if (isAbsent || (isExcused && !Number(log.hours))) {
@@ -2745,12 +2776,12 @@ function renderTrackerLogRow(log) {
     const otVal = Number(log.overtimeHours || 0);
     const regHrs = Number((log.regularHours > 0 ? log.regularHours : (log.hours - otVal)) || 0).toFixed(1);
     const otSub = otVal > 0
-      ? `<span class="dtr-hrs-sub" style="color:${log.overtimeStatus === 'rejected' ? '#ef4444' : '#b45309'};font-weight:700;">(${log.overtimeStatus === 'rejected' ? `${otVal.toFixed(1)}h OT Declined` : `+${otVal.toFixed(1)}h OT Escrow`})</span>`
+      ? `<span class="dtr-hrs-sub ${log.overtimeStatus === 'rejected' ? 'dtr-hrs-sub--err' : 'dtr-hrs-sub--warn'}">(${log.overtimeStatus === 'rejected' ? `${otVal.toFixed(1)}h OT Declined` : `+${otVal.toFixed(1)}h OT Escrow`})</span>`
       : '';
     hrsHtml = `
       <div class="dtr-hrs-box" title="Regular hours held in escrow pending supervisor review">
         <span class="dtr-hrs-val dtr-hrs-val--escrow">${regHrs} hrs</span>
-        <span class="dtr-hrs-sub" style="color:#b45309;font-weight:700;">(In Escrow)</span>
+        <span class="dtr-hrs-sub dtr-hrs-sub--warn">(In Escrow)</span>
         ${otSub}
       </div>`;
   } else if (isRejected) {
@@ -2758,7 +2789,7 @@ function renderTrackerLogRow(log) {
     hrsHtml = `
       <div class="dtr-hrs-box" title="${esc(log.rejectionReason || 'Rejected')}">
         <span class="dtr-hrs-val dtr-hrs-val--rejected">${credHrs > 0 ? credHrs.toFixed(1) : rawHrs} hrs</span>
-        <span class="dtr-hrs-sub" style="color:#dc2626;font-weight:700;">(${credHrs > 0 ? 'AM Verified · PM Rejected' : 'Rejected'})</span>
+        <span class="dtr-hrs-sub dtr-hrs-sub--err">(${credHrs > 0 ? 'AM Verified · PM Rejected' : 'Rejected'})</span>
       </div>`;
   } else if (log.overtimeHours > 0) {
     const regHrs = Number((log.regularHours > 0 ? log.regularHours : (log.hours - log.overtimeHours)) || 0).toFixed(1);
@@ -2768,19 +2799,19 @@ function renderTrackerLogRow(log) {
       hrsHtml = `
         <div class="dtr-hrs-box" title="${regHrs}h regular + ${otHrs}h overtime approved">
           <span class="dtr-hrs-val">${totalHrs} hrs</span>
-          <span class="dtr-hrs-sub" style="color:#166534;font-weight:700;">(${regHrs}h + ${otHrs}h OT)</span>
+          <span class="dtr-hrs-sub dtr-hrs-sub--ok">(${regHrs}h + ${otHrs}h OT)</span>
         </div>`;
     } else if (log.overtimeStatus === 'rejected') {
       hrsHtml = `
         <div class="dtr-hrs-box" title="${regHrs}h regular approved, ${otHrs}h overtime declined">
           <span class="dtr-hrs-val">${regHrs} hrs</span>
-          <span class="dtr-hrs-sub" style="color:#ef4444;font-weight:700;">(${otHrs}h OT Declined)</span>
+          <span class="dtr-hrs-sub dtr-hrs-sub--err">(${otHrs}h OT Declined)</span>
         </div>`;
     } else {
       hrsHtml = `
         <div class="dtr-hrs-box" title="${regHrs}h regular credited, ${otHrs}h overtime pending review">
           <span class="dtr-hrs-val">${regHrs} hrs</span>
-          <span class="dtr-hrs-sub" style="color:#b45309;font-weight:700;">(+${otHrs}h OT Escrow)</span>
+          <span class="dtr-hrs-sub dtr-hrs-sub--warn">(+${otHrs}h OT Escrow)</span>
         </div>`;
     }
   } else {
@@ -2796,7 +2827,7 @@ function renderTrackerLogRow(log) {
   // 5. Status Badge
   let statusBadgeHtml = '';
   if (log.isTimeoutIneligible) {
-    statusBadgeHtml = `<span class="dtr-status-pill" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;" title="${esc(log.timeoutIneligibleReason || 'Unlogged Exit - Ineligible pending supervisor approval')}">${icon('alertTriangle', 11)} Unlogged Exit</span>`;
+    statusBadgeHtml = `<span class="dtr-status-pill dtr-status-pill--ineligible" title="${esc(log.timeoutIneligibleReason || 'Unlogged Exit - Ineligible pending supervisor approval')}">${icon('alertTriangle', 11)} Unlogged Exit</span>`;
   } else if (isPendingApproval) {
     statusBadgeHtml = `<span class="dtr-status-pill dtr-status-pill--pending" title="Outside geofence - awaiting company supervisor approval">${icon('alertTriangle', 11)} Pending Review</span>`;
   } else if (isRejected) {
@@ -2889,7 +2920,7 @@ function renderTrackerLogRow(log) {
 
   return `
     <tr class="ojt-dtr-row log-table-row ${isAbsent ? 'ojt-dtr-row--absent' : ''}" data-log-id="${log.id}">
-      <td class="ojt-dtr-td">
+      <td class="ojt-dtr-td" data-label="Date">
         <div class="dtr-date-box">
           <div class="dtr-date-main">
             <span>${esc(dateInfo.formattedDate)}</span>
@@ -2898,13 +2929,13 @@ function renderTrackerLogRow(log) {
           ${dateInfo.weekday ? `<span class="dtr-date-sub">${esc(dateInfo.weekday)}</span>` : ''}
         </div>
       </td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${mInHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${mOutHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${aInHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${aOutHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${hrsHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${statusBadgeHtml}</td>
-      <td class="ojt-dtr-td ojt-dtr-td--center">${lvHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="AM Time In">${mInHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="AM Time Out">${mOutHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="PM Time In">${aInHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="PM Time Out">${aOutHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="Hours">${hrsHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="Status">${statusBadgeHtml}</td>
+      <td class="ojt-dtr-td ojt-dtr-td--center" data-label="Location">${lvHtml}</td>
     </tr>`;
 }
 
@@ -3109,15 +3140,7 @@ function initLeafletMap(container, ojt, logs = []) {
     const updateFilterActive = (activeBtn) => {
       [btnAll, btnIn, btnOut].forEach(b => {
         if (!b) return;
-        if (b === activeBtn) {
-          b.style.background = 'rgba(0,89,48,0.1)';
-          b.style.color = '#005930';
-          b.style.borderColor = '#005930';
-        } else {
-          b.style.background = '';
-          b.style.color = 'var(--text-secondary)';
-          b.style.borderColor = 'var(--border-default)';
-        }
+        b.classList.toggle('is-active', b === activeBtn);
       });
     };
 
@@ -3227,11 +3250,11 @@ function buildCalendarHTML(year, month, logMap) {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const startDow    = firstDay.getDay();
 
-  let html = `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">`;
+  let html = `<div class="ojt-cal-grid">`;
 
   // First-letter day headers for compact layout
   DAYS_SHORT.forEach(d => {
-    html += `<div style="text-align:center;font-size:0.58rem;font-weight:700;color:var(--text-tertiary);padding:4px 0;text-transform:uppercase;">${d[0]}</div>`;
+    html += `<div class="ojt-cal-dow">${d[0]}</div>`;
   });
 
   // Empty leading cells
@@ -3245,18 +3268,18 @@ function buildCalendarHTML(year, month, logMap) {
     const dow       = dateObj.getDay();
     const isWeekend = dow === 0 || dow === 6;
     const isToday   = year === TODAY.getFullYear() && month === TODAY.getMonth() && d === TODAY.getDate();
-    const isPast    = dateObj < TODAY && !isToday;
     const dateStr   = `${MONTHS_SHORT[month]} ${d}, ${year}`;
     const log       = logMap[dateStr];
 
     let dotHtml = '';
-    let cellBg  = 'transparent';
+    let cellBg  = '';
     let numColor = isWeekend && !isToday ? 'var(--text-tertiary)' : 'var(--text-primary)';
+    let extraClass = '';
     let extraAttr = '';
 
     if (isToday) {
-      cellBg   = 'var(--color-accent)';
-      numColor = '#fff';
+      extraClass = 'ojt-cal-cell--today';
+      numColor = '#ffffff';
     }
 
     let tooltipParts = isWeekend ? 'Weekend' : '';
@@ -3266,19 +3289,19 @@ function buildCalendarHTML(year, month, logMap) {
 
       if (log.status === 'absent') {
         dotColor = 'var(--color-error,#ef4444)';
-        if (!isToday) cellBg = 'rgba(239,68,68,0.08)';
+        if (!isToday) cellBg = 'rgba(239,68,68,0.1)';
         tooltipParts = 'Absent (0h rendered)';
       } else if (log.status === 'half_day_am') {
         dotColor = '#2563eb';
-        if (!isToday) cellBg = 'rgba(37,99,235,0.06)';
+        if (!isToday) cellBg = 'rgba(37,99,235,0.08)';
         tooltipParts = `Half Day (AM) · ${log.morningHours || log.hours || 4}h`;
       } else if (log.status === 'half_day_pm') {
         dotColor = '#2563eb';
-        if (!isToday) cellBg = 'rgba(37,99,235,0.06)';
+        if (!isToday) cellBg = 'rgba(37,99,235,0.08)';
         tooltipParts = `Half Day (PM) · ${log.afternoonHours || log.hours || 4}h`;
       } else if (log.status === 'excused') {
         dotColor = '#64748b';
-        if (!isToday) cellBg = 'rgba(100,116,139,0.08)';
+        if (!isToday) cellBg = 'rgba(100,116,139,0.1)';
         tooltipParts = `Excused: ${log.outOfRangeReason || 'Leave'}`;
       } else if (log.status === 'valid') {
         dotColor = 'var(--color-success)';
@@ -3286,16 +3309,19 @@ function buildCalendarHTML(year, month, logMap) {
         dotColor = 'var(--color-error,#ef4444)';
       }
 
-      dotHtml   = `<span style="display:block;width:4px;height:4px;border-radius:50%;background:${dotColor};margin:1px auto 0;"></span>`;
-      extraAttr = `data-log-date="${dateStr}" class="cal-day--has-log"`;
+      dotHtml   = `<span style="display:block;width:4px;height:4px;border-radius:50%;background:${dotColor};margin:2px auto 0;"></span>`;
+      extraClass += ' cal-day--has-log ojt-cal-cell--has-log';
+      extraAttr = `data-log-date="${dateStr}"`;
     }
 
+    const bgStyle = cellBg ? `background:${cellBg};` : '';
     html += `
       <div ${extraAttr}
-        style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:5px;background:${cellBg};color:${numColor};cursor:${log ? 'pointer' : 'default'};padding:1px;transition:background 0.15s;"
+        class="ojt-cal-cell ${extraClass.trim()}"
+        style="${bgStyle}color:${numColor};"
         title="${tooltipParts}"
       >
-        <span style="font-size:0.66rem;font-weight:${isToday ? '700' : '500'};line-height:1;">${d}</span>
+        <span class="ojt-cal-day-num">${d}</span>
         ${dotHtml}
       </div>`;
   }
@@ -3857,9 +3883,9 @@ function showLogInModal(sessionLabelOrSuccess, ojtContextOrSuccess, onSuccessMay
             </label>
             <span style="font-size:0.68rem;font-weight:700;color:#059669;background:rgba(16,185,129,0.12);padding:2px 8px;border-radius:99px;">Synced &bull; Locked</span>
           </div>
-          <div id="li-live-clock-card" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-secondary);border:1.5px solid var(--border-default);border-radius:10px;">
+          <div id="li-live-clock-card" class="ojt-live-clock-card">
             <div style="display:flex;align-items:center;gap:10px;">
-              <span style="color:#005930;display:flex;align-items:center;">${icon('clock', 18)}</span>
+              <span style="color:var(--color-primary);display:flex;align-items:center;">${icon('clock', 18)}</span>
               <span id="li-live-clock-val" style="font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-primary);">${formatDateClock12h(initialSynced)}</span>
             </div>
             <span style="font-size:0.72rem;color:var(--text-tertiary);font-weight:600;">Recorded automatically</span>
@@ -3882,11 +3908,11 @@ function showLogInModal(sessionLabelOrSuccess, ojtContextOrSuccess, onSuccessMay
         </div>
 
         <!-- Alert panel for GPS errors -->
-        <div id="li-geo-fail-panel" style="display:none;margin-top:10px;padding:12px;background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;">
-          <p id="li-fail-title" style="font-size:0.8rem;font-weight:700;color:#dc2626;margin:0 0 4px;display:flex;align-items:center;gap:6px;">
+        <div id="li-geo-fail-panel" class="ojt-alert-box" style="margin-top:10px;">
+          <p id="li-fail-title" style="font-size:0.8rem;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:6px;">
             ${icon('alertTriangle', 14)} GPS Location Required
           </p>
-          <p id="li-fail-desc" style="font-size:0.74rem;color:#475569;line-height:1.45;margin:0 0 10px;">
+          <p id="li-fail-desc" style="font-size:0.75rem;line-height:1.45;margin:0 0 10px;">
             GPS location is mandatory to record attendance. Please enable location permissions in your browser or device settings, then click <strong>Retry Location</strong>.
           </p>
           <button class="btn btn--outline btn--sm" id="li-retry" type="button" style="font-size:0.75rem;padding:5px 12px;display:inline-flex;align-items:center;gap:5px;">
@@ -4176,7 +4202,7 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
             </label>
             <span style="font-size:0.68rem;font-weight:700;color:#b45309;background:rgba(245,158,11,0.14);padding:2px 8px;border-radius:99px;">Synced &bull; Locked</span>
           </div>
-          <div id="lo-live-clock-card" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-secondary);border:1.5px solid var(--border-default);border-radius:10px;">
+          <div id="lo-live-clock-card" class="ojt-live-clock-card">
             <div style="display:flex;align-items:center;gap:10px;">
               <span style="color:#d97706;display:flex;align-items:center;">${icon('clock', 18)}</span>
               <span id="lo-live-clock-val" style="font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-primary);">${formatDateClock12h(initialSynced)}</span>
@@ -4187,23 +4213,23 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
         </div>
 
         <!-- Overtime Detection Panel -->
-        <div id="lo-ot-panel" style="display:none;margin-top:10px;padding:12px;background:rgba(245,158,11,0.08);border:1.5px solid #f59e0b;border-radius:12px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span style="font-size:0.82rem;font-weight:700;color:#b45309;display:flex;align-items:center;gap:6px;">
+        <div id="lo-ot-panel" class="ojt-ot-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="font-size:0.82rem;font-weight:700;color:#d97706;display:flex;align-items:center;gap:6px;">
               ${icon('zap', 15)} Overtime Detected
             </span>
-            <span id="lo-ot-badge" style="font-size:0.72rem;font-weight:700;background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:99px;border:1px solid #fde68a;">
+            <span id="lo-ot-badge" class="ojt-pill-tag ojt-pill-tag--amber">
               +0.0 hrs OT
             </span>
           </div>
-          <p id="lo-ot-desc" style="font-size:0.75rem;color:#78350f;margin:0 0 8px;line-height:1.4;">
+          <p id="lo-ot-desc" class="text-xs text-secondary" style="margin:0 0 8px;line-height:1.45;">
             Clocking out past regular shift end. Overtime hours will be submitted for company supervisor verification.
           </p>
           <div id="lo-ot-reason-group" class="ojt-req-form-group" style="margin-bottom:0;">
             <label for="lo-ot-reason" class="ojt-req-label" style="font-size:0.76rem;">
               Overtime Task / Justification <span class="ojt-req-required-star">*</span>
             </label>
-            <textarea class="ojt-req-input" id="lo-ot-reason" rows="2" placeholder="Describe the duties or deliverables worked on during overtime..." style="font-size:0.78rem;resize:vertical;min-height:50px;"></textarea>
+            <textarea class="ojt-req-textarea" id="lo-ot-reason" rows="2" placeholder="Describe the duties or deliverables worked on during overtime..." style="font-size:0.78rem;min-height:54px;"></textarea>
           </div>
         </div>
 
@@ -4222,11 +4248,11 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
         </div>
 
         <!-- Alert panel for GPS errors -->
-        <div id="lo-geo-fail-panel" style="display:none;margin-top:10px;padding:12px;background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;">
-          <p style="font-size:0.8rem;font-weight:700;color:#dc2626;margin:0 0 4px;display:flex;align-items:center;gap:6px;">
+        <div id="lo-geo-fail-panel" class="ojt-alert-box" style="margin-top:10px;">
+          <p style="font-size:0.8rem;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:6px;">
             ${icon('alertTriangle', 14)} GPS Location Required
           </p>
-          <p style="font-size:0.74rem;color:#475569;line-height:1.45;margin:0 0 10px;">
+          <p style="font-size:0.75rem;line-height:1.45;margin:0 0 10px;">
             GPS location is mandatory to record attendance. Please allow location permissions in your browser or device settings, then click <strong>Retry Location</strong>.
           </p>
           <button class="btn btn--outline btn--sm" id="lo-retry" type="button" style="font-size:0.75rem;padding:5px 12px;display:inline-flex;align-items:center;gap:5px;">
@@ -4587,11 +4613,11 @@ function showLogDetail(log) {
   let ineligibleSection = '';
   if (log.isTimeoutIneligible) {
     ineligibleSection = `
-      <div style="margin-top:12px;padding:10px 12px;background:#fee2e2;border:1px solid #fca5a5;border-radius:var(--radius-md);text-align:left;">
-        <div style="display:flex;align-items:center;gap:6px;color:#991b1b;font-weight:700;font-size:0.78rem;margin-bottom:3px;">
+      <div class="ojt-alert-box" style="display:block;margin-top:12px;text-align:left;">
+        <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:0.78rem;margin-bottom:3px;">
           ${icon('alertTriangle', 14)} Unlogged Exit &middot; Hours Ineligible
         </div>
-        <p style="font-size:0.75rem;color:#7f1d1d;margin:0;">
+        <p style="font-size:0.75rem;margin:0;">
           ${esc(log.timeoutIneligibleReason || 'Timeout was not logged. Rendered hours are in escrow (0.0h credited) pending host company verification.')}
         </p>
       </div>
@@ -4601,17 +4627,17 @@ function showLogDetail(log) {
   let overtimeSection = '';
   if (log.overtimeHours > 0) {
     overtimeSection = `
-      <div style="margin-top:10px;padding:10px 12px;background:rgba(245,158,11,0.08);border:1px solid #fde68a;border-radius:var(--radius-md);text-align:left;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <span style="font-size:0.76rem;font-weight:700;color:#b45309;display:flex;align-items:center;gap:4px;">
+      <div class="ojt-ot-panel" style="display:block;margin-top:10px;text-align:left;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+          <span style="font-size:0.76rem;font-weight:700;color:#d97706;display:flex;align-items:center;gap:4px;">
             ${icon('zap', 13)} Overtime (${Number(log.overtimeHours).toFixed(1)} hrs)
           </span>
-          <span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:99px;background:${log.overtimeStatus === 'approved' ? '#dcfce7;color:#166534;' : (log.overtimeStatus === 'rejected' ? '#fee2e2;color:#991b1b;' : '#fef3c7;color:#b45309;')}">
+          <span class="dtr-auto-chip ${log.overtimeStatus === 'approved' ? 'dtr-ot-chip--approved' : (log.overtimeStatus === 'rejected' ? 'dtr-ot-chip--rejected' : 'dtr-ot-chip--pending')}" style="margin-top:0;border-radius:99px;padding:2px 8px;">
             ${log.overtimeStatus === 'approved' ? 'Approved' : (log.overtimeStatus === 'rejected' ? 'Declined' : 'Pending Company Review')}
           </span>
         </div>
-        ${log.overtimeReason ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:3px;"><b>OT Task / Reason:</b> ${esc(log.overtimeReason)}</div>` : ''}
-        ${log.overtimeRejectionReason ? `<div style="font-size:0.75rem;color:#dc2626;"><b>Supervisor Note:</b> ${esc(log.overtimeRejectionReason)}</div>` : ''}
+        ${log.overtimeReason ? `<div class="text-xs text-secondary" style="margin-bottom:3px;"><b>OT Task / Reason:</b> ${esc(log.overtimeReason)}</div>` : ''}
+        ${log.overtimeRejectionReason ? `<div class="text-xs" style="color:#ef4444;"><b>Supervisor Note:</b> ${esc(log.overtimeRejectionReason)}</div>` : ''}
       </div>
     `;
   }
@@ -4708,15 +4734,25 @@ function showLogDetail(log) {
   bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
 }
 
-// ── Toast ─────────────────────────────────────────────────────────────────────
+// ── Toast (Mounted inside fixed toast-container) ─────────────────────────────
 function showToast(message, type = 'success') {
+  let container = document.getElementById('ojt-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'ojt-toast-container';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
   const toast = document.createElement('div');
-  const iconName = type === 'error' ? 'alertCircle' : type === 'warning' ? 'alertTriangle' : 'checkCircle';
-  toast.className = `toast toast--${type} toast--visible`;
-  toast.innerHTML = `${icon(iconName, 16)} <span>${message}</span>`;
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    toast.classList.remove('toast--visible');
-    setTimeout(() => toast.remove(), 300);
-  }, 4000);
+  const iconName = type === 'error' ? 'alertCircle' : type === 'warning' ? 'alertTriangle' : type === 'info' ? 'info' : 'checkCircle';
+  toast.className = `toast toast--${type}`;
+  toast.innerHTML = `
+    <span class="toast__icon">${icon(iconName, 18)}</span>
+    <span class="toast__message">${esc(message)}</span>
+    <button type="button" class="toast__close" aria-label="Dismiss notification">${icon('x', 14)}</button>
+  `;
+  const remove = () => toast.remove();
+  toast.querySelector('.toast__close')?.addEventListener('click', remove);
+  container.appendChild(toast);
+  setTimeout(remove, 4200);
 }

@@ -316,25 +316,29 @@ async function renderBrowsingState(container, empStatus = null) {
     </div>` : ''}
     ${isActiveOjt ? `
     <!-- Active OJT gate banner -->
-    <div style="display:flex;align-items:flex-start;gap:14px;padding:16px 20px;
-                background:linear-gradient(135deg,#f0fdf4,#dcfce7);
-                border:1.5px solid #22c55e;border-radius:12px;margin-bottom:16px;">
-      <span style="color:#15803d;flex-shrink:0;margin-top:2px;">${icon('graduationCap', 22)}</span>
-      <div>
-        <strong style="font-size:.95rem;color:#14532d;">You are currently on active OJT training</strong>
-        ${ojtInfo ? `<p style="margin:2px 0 0;font-size:.83rem;color:#15803d;">${ojtInfo.position} at ${ojtInfo.company}</p>` : ''}
-        <p style="margin:6px 0 0;font-size:.82rem;color:#166534;line-height:1.5;">You can browse slots but cannot apply while your OJT training is active. Use the <strong>OJT Tracker</strong> to manage your current training.</p>
+    <div class="ojt-banner ojt-banner--emerald" style="margin-bottom:16px;">
+      <div class="ojt-banner__inner">
+        <div class="ojt-banner__lead">
+          <div class="ojt-banner__icon">${icon('graduationCap', 22)}</div>
+          <div class="ojt-banner__content">
+            <h3 class="ojt-banner__title">You are currently on active OJT training</h3>
+            ${ojtInfo ? `<p class="ojt-banner__desc" style="font-weight:600;color:var(--color-primary);">${escapeHtml(ojtInfo.position)} at ${escapeHtml(ojtInfo.company)}</p>` : ''}
+            <p class="ojt-banner__desc">You can browse slots but cannot apply while your OJT training is active. Use the <a href="#/ojt-tracker" style="color:var(--color-primary);font-weight:700;text-decoration:underline;">OJT Tracker</a> to manage your current training.</p>
+          </div>
+        </div>
       </div>
     </div>` : isHired ? `
     <!-- Hired gate banner -->
-    <div style="display:flex;align-items:flex-start;gap:14px;padding:16px 20px;
-                background:linear-gradient(135deg,#fef3c7,#fde68a);
-                border:1.5px solid #f59e0b;border-radius:12px;margin-bottom:16px;">
-      <span style="color:#92400e;flex-shrink:0;margin-top:2px;">${icon('briefcase', 22)}</span>
-      <div>
-        <strong style="font-size:.95rem;color:#92400e;">You are currently employed</strong>
-        ${hiredJob ? `<p style="margin:2px 0 0;font-size:.83rem;color:#78350f;">${hiredJob.title} at ${hiredJob.company}</p>` : ''}
-        <p style="margin:6px 0 0;font-size:.82rem;color:#92400e;line-height:1.5;">You cannot apply for OJT training while you have an active employment.</p>
+    <div class="ojt-banner ojt-banner--amber" style="margin-bottom:16px;">
+      <div class="ojt-banner__inner">
+        <div class="ojt-banner__lead">
+          <div class="ojt-banner__icon">${icon('briefcase', 22)}</div>
+          <div class="ojt-banner__content">
+            <h3 class="ojt-banner__title">You are currently employed</h3>
+            ${hiredJob ? `<p class="ojt-banner__desc" style="font-weight:600;">${escapeHtml(hiredJob.title)} at ${escapeHtml(hiredJob.company)}</p>` : ''}
+            <p class="ojt-banner__desc">You cannot apply for OJT training while you have an active employment.</p>
+          </div>
+        </div>
       </div>
     </div>` : (!isReqVerified) ? `
     <!-- OJT Requirements Gate Warning Banner -->

@@ -215,12 +215,12 @@ function injectStyles() {
       position: absolute;
       top: calc(100% + 8px);
       right: 0;
-      width: 360px;
-      max-height: 480px;
-      background: var(--bg-card, #fff);
-      border: 1px solid var(--border-light, #e5e7eb);
+      width: min(370px, calc(100vw - 24px));
+      max-height: min(480px, calc(100dvh - var(--navbar-height, 64px) - 24px));
+      background: var(--bg-elevated, var(--bg-card, #fff));
+      border: 1px solid var(--border-default, #e5e7eb);
       border-radius: 14px;
-      box-shadow: 0 12px 36px rgba(0,0,0,.15);
+      box-shadow: var(--shadow-xl, 0 12px 36px rgba(0,0,0,.15));
       z-index: 9999;
       display: flex;
       flex-direction: column;
@@ -232,25 +232,45 @@ function injectStyles() {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding: 12px 16px 10px;
-      border-bottom: 1px solid var(--border-light, #e5e7eb);
+      border-bottom: 1px solid var(--border-default, #e5e7eb);
       font-weight: 700;
       font-size: .92rem;
       color: var(--text-primary, #111);
       flex-shrink: 0;
     }
+    .notif-panel__count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--color-primary-bg, rgba(0,89,48,.1));
+      color: var(--color-primary, #005930);
+      font-size: .7rem;
+      font-weight: 700;
+    }
+    [data-theme="dark"] .notif-panel__count {
+      color: #4ade80;
+      background: rgba(74, 222, 128, 0.16);
+    }
     .notif-panel__mark-all {
       font-size: .75rem;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--color-primary, #005930);
       background: none;
       border: none;
       cursor: pointer;
-      padding: 3px 8px;
+      padding: 4px 9px;
       border-radius: 6px;
       transition: background 0.15s;
+      white-space: nowrap;
     }
-    .notif-panel__mark-all:hover { background: rgba(0,89,48,.08); }
+    .notif-panel__mark-all:hover { background: var(--color-primary-bg, rgba(0,89,48,.08)); }
+    [data-theme="dark"] .notif-panel__mark-all { color: #4ade80; }
     .notif-panel__list {
       overflow-y: auto;
       flex: 1;
@@ -260,12 +280,12 @@ function injectStyles() {
       gap: 12px;
       padding: 12px 16px;
       cursor: pointer;
-      border-bottom: 1px solid var(--border-light, #f3f4f6);
+      border-bottom: 1px solid var(--border-subtle, #f3f4f6);
       transition: background .12s;
     }
-    .notif-item:hover { background: var(--bg-hover, rgba(0,0,0,.03)); }
-    .notif-item--unread { background: rgba(0,89,48,.04); }
-    .notif-item--unread:hover { background: rgba(0,89,48,.08); }
+    .notif-item:hover { background: var(--surface-hover, rgba(0,0,0,.03)); }
+    .notif-item--unread { background: var(--color-primary-bg, rgba(0,89,48,.04)); }
+    .notif-item--unread:hover { background: var(--color-primary-bg-strong, rgba(0,89,48,.08)); }
     .notif-icon {
       width: 36px; height: 36px;
       border-radius: 50%;
@@ -291,16 +311,17 @@ function injectStyles() {
     }
     .notif-time {
       font-size: .7rem;
-      color: var(--text-muted, #9ca3af);
+      color: var(--text-tertiary, #9ca3af);
       margin-top: 3px;
     }
     .notif-unread-dot {
       width: 7px; height: 7px;
-      background: #005930;
+      background: var(--color-primary, #005930);
       border-radius: 50%;
       align-self: center;
       flex-shrink: 0;
     }
+    [data-theme="dark"] .notif-unread-dot { background: #4ade80; }
     .notif-empty {
       text-align: center;
       padding: 36px 16px;
@@ -319,7 +340,7 @@ function injectStyles() {
       display: flex; align-items: center; justify-content: center;
       padding: 0 4px;
       pointer-events: none;
-      box-shadow: 0 0 0 2px var(--bg-card, #fff);
+      box-shadow: 0 0 0 2px var(--bg-elevated, #fff);
       transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
     .notif-badge-pulse {
@@ -334,14 +355,14 @@ function injectStyles() {
     /* ── Floating Toasts ── */
     #hireme-toast-container {
       position: fixed;
-      top: 24px;
-      right: 24px;
+      top: calc(var(--navbar-height, 64px) + 12px);
+      right: 20px;
       z-index: 100000;
       display: flex;
       flex-direction: column;
       gap: 10px;
       pointer-events: none;
-      max-width: 380px;
+      max-width: min(380px, calc(100vw - 24px));
       width: calc(100vw - 36px);
     }
     .hireme-toast {
@@ -350,12 +371,12 @@ function injectStyles() {
       align-items: flex-start;
       gap: 12px;
       padding: 14px 16px;
-      background: rgba(255, 255, 255, 0.98);
+      background: var(--bg-elevated, #ffffff);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border-light, #e2e8f0);
+      border: 1px solid var(--border-default, #e2e8f0);
       border-radius: 12px;
-      box-shadow: 0 10px 28px -4px rgba(0,0,0,0.14), 0 4px 12px -2px rgba(0,0,0,0.06);
+      box-shadow: var(--shadow-xl, 0 10px 28px -4px rgba(0,0,0,0.14), 0 4px 12px -2px rgba(0,0,0,0.06));
       cursor: pointer;
       opacity: 0;
       transform: translateY(-16px) scale(0.96);
@@ -398,7 +419,7 @@ function injectStyles() {
     .hireme-toast__close {
       background: none;
       border: none;
-      color: var(--text-muted, #94a3b8);
+      color: var(--text-tertiary, #94a3b8);
       cursor: pointer;
       padding: 4px;
       border-radius: 6px;
@@ -410,22 +431,22 @@ function injectStyles() {
       transition: color 0.15s, background 0.15s;
     }
     .hireme-toast__close:hover {
-      color: #0f172a;
-      background: rgba(0,0,0,0.06);
+      color: var(--text-primary, #0f172a);
+      background: var(--surface-hover, rgba(0,0,0,0.06));
     }
     @media (max-width: 576px) {
       .notif-panel {
         position: fixed;
         top: calc(var(--navbar-height, 64px) + 6px);
-        left: 12px;
-        right: 12px;
+        left: 10px;
+        right: 10px;
         width: auto;
-        max-height: calc(100dvh - var(--navbar-height, 64px) - 80px);
+        max-height: calc(100dvh - var(--navbar-height, 64px) - 82px);
       }
       #hireme-toast-container {
-        top: 12px;
-        left: 12px;
-        right: 12px;
+        top: calc(var(--navbar-height, 64px) + 8px);
+        left: 10px;
+        right: 10px;
         width: auto;
         max-width: none;
       }
@@ -484,6 +505,11 @@ export function initNotifications(triggerBtn) {
       }
     } else {
       badge.style.display = 'none';
+    }
+    const panelCount = panel?.querySelector('#notif-panel-count');
+    if (panelCount) {
+      panelCount.textContent = count > 99 ? '99+' : String(count);
+      panelCount.style.display = count > 0 ? 'inline-flex' : 'none';
     }
     lastCount = count;
   }
@@ -676,6 +702,7 @@ export function initNotifications(triggerBtn) {
       <div class="notif-panel__head">
         <div style="display:flex;align-items:center;gap:6px;">
           ${icon('bell', 15)} <span>Notifications</span>
+          <span class="notif-panel__count" id="notif-panel-count" style="${lastCount > 0 ? '' : 'display:none;'}">${lastCount > 99 ? '99+' : Math.max(0, lastCount)}</span>
         </div>
         <button class="notif-panel__mark-all" id="notif-mark-all">Mark all read</button>
       </div>
