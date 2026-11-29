@@ -9773,3 +9773,65 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==========================================================================
+   OJT Listing Cards — Responsive Header, Meta, Badges & Availability Polish
+   ========================================================================== */
+.ojt-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  width: 100%;
+}
+
+.ojt-card__header {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ojt-card__header-main {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.ojt-card__badges {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  flex: 1 0 100%;
+  margin-top: 2px;
+}
+
+.ojt-card__meta-bar {
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.ojt-card__meta-item {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.ojt-card__meta-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ojt-card__match-callout {
+  align-items: flex-start;
+  line-height: 1.4;
+}
+
+.ojt-card__match-callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ojt-card__slots-info {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}

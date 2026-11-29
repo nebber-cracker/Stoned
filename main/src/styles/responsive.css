@@ -69,10 +69,10 @@
 
   .layout__center { margin-left: 72px; }
 
-  /* OJT Slots Grid: 2 columns on tablet landscape / medium screens */
+  /* OJT Slots Grid: auto-fit down to single column on narrow widths */
   .ojt-slots-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 18px !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)) !important;
+    gap: 16px !important;
   }
 
   .home-hero__title { font-size: var(--text-3xl); }
@@ -570,6 +570,11 @@
     width: 100%;
   }
 
+  .ojt-slots-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
   .ojt-card__header {
     padding: 14px 14px 0;
   }
@@ -855,7 +860,11 @@
     flex-shrink: 0;
   }
 
-  /* OJT Listing Cards: Scaling for Mobile */
+  /* OJT Listing Cards: Full-width 1-col Stack on Mobile (<= 576px) */
+  .ojt-slots-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
   .ojt-card__header {
     padding: 14px 14px 0 !important;
     gap: 10px !important;

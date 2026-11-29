@@ -552,8 +552,11 @@ async function renderBrowsingState(container, empStatus = null) {
     };
 
     grid.innerHTML = slots.map(s => {
-      const sc = statusCfg[s.status] || statusCfg.open;
       const isFull = (s.slotsRemaining <= 0);
+      const sc = isFull
+        ? { label: 'Full', color: 'var(--color-error)', bg: 'var(--color-error-bg)' }
+        : (statusCfg[s.status] || statusCfg.open);
+      const badgeStatusKey = isFull ? 'closed' : s.status;
       const pct = s.slots > 0 ? Math.round((s.slotsRemaining / s.slots) * 100) : 0;
       const barColor = isFull ? 'var(--color-error)' : pct > 50 ? 'var(--color-success)' : pct > 20 ? 'var(--color-warning)' : 'var(--color-error)';
       const isHighlyRec = s.matchScore >= 71;
@@ -598,24 +601,15 @@ async function renderBrowsingState(container, empStatus = null) {
 
             <div class="ojt-card__badges">
               ${renderMatchBadge(s.matchScore)}
-              ${isNotRec ? `
-                <span class="ojt-not-rec-tag" title="Not recommended: Only ${s.matchScore}% skill match">
-                  ${icon('alertTriangle', 10)} Not Recommended
-                </span>
-              ` : (isHighlyRec ? `
-                <span class="ojt-rec-tag ojt-rec-tag--high" title="Highly Recommended: ${s.matchScore}% skill match">
-                  ${icon('award', 10)} Highly Recommended
-                </span>
-              ` : '')}
-              <span class="ojt-status-pill ojt-status-pill--${s.status}">${sc.label}</span>
+              <span class="ojt-status-pill ojt-status-pill--${badgeStatusKey}">${sc.label}</span>
             </div>
           </div>
 
           <!-- Key Meta Bar (Location, Duration, Schedule) -->
           <div class="ojt-card__meta-bar">
-            <span class="ojt-card__meta-item">${icon('mapPin', 12)} ${cleanLoc}</span>
-            <span class="ojt-card__meta-item">${icon('clock', 12)} ${cleanDuration}</span>
-            <span class="ojt-card__meta-item">${icon('calendar', 12)} ${cleanSchedule}</span>
+            <span class="ojt-card__meta-item" title="${escapeHtml(cleanLoc)}">${icon('mapPin', 12)} <span>${escapeHtml(cleanLoc)}</span></span>
+            <span class="ojt-card__meta-item">${icon('clock', 12)} <span>${escapeHtml(cleanDuration)}</span></span>
+            <span class="ojt-card__meta-item">${icon('calendar', 12)} <span>${escapeHtml(cleanSchedule)}</span></span>
           </div>
 
           <!-- Match Insight Callout -->
@@ -682,12 +676,12 @@ async function renderBrowsingState(container, empStatus = null) {
                     `
                     : !isReqVerified
                     ? `
-                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.73rem;padding:0 10px;height:28px;border-radius:6px;">Details</button>
-                      <button class="btn btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:32px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;" title="OJT requirements must be verified first">${icon('lock', 11)} Apply</button>
+                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
+                      <button class="btn btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;" title="OJT requirements must be verified first">${icon('lock', 11)} Apply</button>
                     `
                     : `
-                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.73rem;padding:0 10px;height:28px;border-radius:6px;">Details</button>
-                      <button class="btn btn--primary btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:32px;border-radius:8px;font-weight:700;" ${s.status === 'closed' ? 'disabled' : ''}>${icon('send', 12)} Apply</button>
+                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
+                      <button class="btn btn--primary btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;font-weight:700;" ${s.status === 'closed' ? 'disabled' : ''}>${icon('send', 12)} Apply</button>
                     `
               }
               ${s.is_interested && interestIdByPostingId[s.id]
