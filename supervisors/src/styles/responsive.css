@@ -1250,13 +1250,15 @@
   .mon-page-head__actions {
     width: 100% !important;
     display: flex !important;
+    flex-wrap: wrap !important;
     gap: 8px !important;
   }
   .mon-page-head__actions .btn {
-    flex: 1 !important;
+    flex: 1 1 auto !important;
     justify-content: center !important;
     text-align: center !important;
     font-size: 0.75rem !important;
+    white-space: nowrap !important;
   }
   .mon-nav-bar {
     gap: 6px !important;
@@ -1728,9 +1730,6 @@
     width: 100% !important;
     justify-content: center !important;
     text-align: center !important;
-  }
-  .tr2-page-head__actions > button:last-child {
-    grid-column: 1 / -1 !important;
   }
   .tr2-kpi-row {
     gap: 8px !important;

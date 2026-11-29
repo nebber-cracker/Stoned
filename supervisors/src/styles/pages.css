@@ -1037,7 +1037,6 @@
   .tr2-page-head { flex-direction: column; align-items: stretch; }
   .tr2-page-head__actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tr2-page-head__actions > button { width: 100%; justify-content: center; }
-  .tr2-page-head__actions > button:last-child { grid-column: 1 / -1; }
   .tr2-kpi-row { grid-template-columns: 1fr; }
   .tr2-filter-toolbar { flex-direction: column; align-items: stretch; }
   .tr2-search-wrap { min-width: 0; width: 100%; }
@@ -4247,8 +4246,8 @@
   .mon-grid        { grid-template-columns: 1fr; }
   .mon-kpi-strip   { grid-template-columns: repeat(2, 1fr); }
   .mon-page-head   { flex-direction: column; align-items: flex-start; }
-  .mon-page-head__actions { width: 100%; display: flex; }
-  .mon-page-head__actions .btn { flex: 1; justify-content: center; text-align: center; }
+  .mon-page-head__actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+  .mon-page-head__actions .btn { flex: 1 1 auto; justify-content: center; text-align: center; }
   .mon-co-header   { flex-direction: column; align-items: flex-start; }
   .mon-co-stats    { width: 100%; justify-content: space-around; }
   .mon-student-header { flex-direction: column; align-items: flex-start; }

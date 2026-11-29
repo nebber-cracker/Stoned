@@ -11,7 +11,7 @@ import { openAssignRequirementsModal, openReviewRequirementsModal } from '../com
 import { openReviewEmergencyModal } from '../components/review-emergency-modal.js';
 import { openReviewPullOutModal } from '../components/review-pullout-modal.js';
 import { openScheduleRequestModal } from '../components/schedule-request-modal.js';
-import { openSupervisorHoursModal, openEditSupervisorHourModal, openDeleteSupervisorHourConfirm } from '../components/supervisor-hours-modal.js';
+import { openEditSupervisorHourModal, openDeleteSupervisorHourConfirm } from '../components/supervisor-hours-modal.js';
 import { openDtrPrintModal } from '@shared/dtr-print-modal.js';
 import { showToast } from '../components/ui-feedback.js';
 
@@ -35,75 +35,6 @@ const STATUS_BADGES = {
 };
 
 const BAR_COLOR = pct => pct >= 75 ? '#005930' : pct >= 40 ? '#10B981' : '#F59E0B';
-
-/* ── Requirements Indicator Helper ──
-   Shows distinct badge indicators for all requirement statuses:
-   Not Assigned, Not Submitted (flagged if overdue), Revision Needed, Ready for Review, and Verified. ── */
-function renderRequirementsIndicator(t) {
-  const req = t.requirements;
-  const rStatus = t.requirements_status || (req ? req.status : 'not_assigned');
-
-  // Count approved items if items exist
-  let approvedFraction = '';
-  if (req && Array.isArray(req.items) && req.items.length > 0) {
-    const total = req.items.length;
-    const approved = req.items.filter(it => it.status === 'approved').length;
-    approvedFraction = ` (${approved}/${total})`;
-  }
-
-  // 1. Not Assigned (No packet created for this student yet)
-  if (!req || rStatus === 'not_assigned') {
-    return `
-      <div style="margin-top:4px;">
-        <span class="badge-req-indicator badge-req-indicator--unassigned" title="No OJT requirements packet assigned yet — click View to assign">
-          ${icon('alertCircle', 11)} Reqs: Not Assigned
-        </span>
-      </div>`;
-  }
-
-  // 2. Verified and approved
-  if (rStatus === 'verified' || req.status === 'verified' || req.is_verified) {
-    return `
-      <div style="margin-top:4px;">
-        <span class="badge-req-indicator badge-req-indicator--verified" title="All pre-deployment requirements verified and approved">
-          ${icon('checkCircle', 11)} Reqs: Verified${approvedFraction}
-        </span>
-      </div>`;
-  }
-
-  // 3. Revision requested by supervisor
-  if (rStatus === 'needs_revision' || req.status === 'needs_revision' || req.needs_revision) {
-    return `
-      <div style="margin-top:4px;">
-        <span class="badge-req-indicator badge-req-indicator--revision" title="Revision requested: ${escapeHtml(req.supervisor_remarks || 'Update required documents')}">
-          ${icon('alertTriangle', 11)} Reqs: Revision Needed${approvedFraction}
-        </span>
-      </div>`;
-  }
-
-  // 4. Student submitted, waiting for supervisor review/verification
-  if (rStatus === 'submitted' || req.status === 'submitted') {
-    return `
-      <div style="margin-top:4px;">
-        <span class="badge-req-indicator badge-req-indicator--submitted" title="Student submitted Google Drive folder — click to review and verify">
-          ${icon('folder', 11)} Reqs: Ready for Review${approvedFraction}
-        </span>
-      </div>`;
-  }
-
-  // 5. Assigned but student has not submitted yet
-  if (rStatus === 'pending' || req.status === 'pending' || req.is_pending) {
-    const isOverdue = t.is_requirements_overdue || (req.due_date && new Date(req.due_date) < new Date());
-    return `
-      <div style="margin-top:4px;">
-        <span class="badge-req-indicator badge-req-indicator--pending" title="Document packet assigned but student has not submitted files yet${isOverdue ? ' (Past Due Date)' : ''}">
-          ${icon('clock', 11)} Reqs: Not Submitted${approvedFraction} ${isOverdue ? '<strong style="color:#DC2626;font-size:0.68rem;margin-left:2px;">(Overdue)</strong>' : ''}
-        </span>
-      </div>`;
-  }
-
-  return '';
-}
 
 function escapeHtml(str = '') {
   if (!str) return '';
@@ -394,9 +325,6 @@ export default function traineesPage(container) {
         <button class="btn btn--outline btn--sm" onclick="location.hash='/map'">
           ${icon('map', 15)} <span>Trainee Map</span>
         </button>
-        <button class="btn btn--outline btn--sm tr2-btn-sky" id="batch-add-hours-btn" title="Batch credit supervisor hours (seminars, events, orientations) to active trainees">
-          ${icon('award', 15)} <span>Batch Add Hours</span>
-        </button>
         <button class="btn btn--outline btn--sm tr2-btn-emerald" id="batch-assign-packet-btn" title="Batch assign OJT requirements packet to multiple or all students in one click">
           ${icon('clipboardCheck', 15)} <span>Batch Packet</span>
         </button>
@@ -507,9 +435,6 @@ export default function traineesPage(container) {
       <div class="tr2-floating-batch-bar__right">
         <button type="button" class="btn btn--ghost btn--sm" id="tr2-batch-clear-btn" style="color:#ffffff;border-color:rgba(255,255,255,0.35);font-size:0.78rem;">
           Clear Selection
-        </button>
-        <button type="button" class="btn btn--outline btn--sm" id="tr2-batch-add-hours-btn" style="background:rgba(255,255,255,0.14);color:#ffffff;border-color:rgba(255,255,255,0.45);font-weight:700;font-size:0.82rem;gap:6px;" title="Credit supervisor hours (events/seminars) to selected active trainees">
-          ${icon('award', 15)} Add Hours
         </button>
         <button type="button" class="btn btn--outline btn--sm" id="tr2-batch-req-sched-btn" style="background:rgba(255,255,255,0.14);color:#ffffff;border-color:rgba(255,255,255,0.45);font-weight:700;font-size:0.82rem;gap:6px;" title="Ask host companies for selected students' OJT work schedules">
           ${icon('calendar', 15)} Request Schedule
@@ -924,49 +849,11 @@ export default function traineesPage(container) {
     });
   }
 
-  // Header Batch Add Supervisor Hours button
-  const batchAddHoursBtn = container.querySelector('#batch-add-hours-btn');
-  if (batchAddHoursBtn) {
-    batchAddHoursBtn.addEventListener('click', () => {
-      const selectedList = allTrainees.filter(t => selectedIds.has(t.id));
-      openSupervisorHoursModal({
-        mode: 'batch',
-        allTrainees,
-        selectedStudents: selectedList,
-        onSaved: (res) => {
-          selectedIds.clear();
-          updateBatchBar();
-          showToast(res?.message || 'Supervisor hours credited successfully!', 'success');
-          loadTrainees();
-        }
-      });
-    });
-  }
-
   // Header Batch Packet button
   const batchAssignPacketBtn = container.querySelector('#batch-assign-packet-btn');
   if (batchAssignPacketBtn) {
     batchAssignPacketBtn.addEventListener('click', () => {
       triggerBatchRequirementsModal();
-    });
-  }
-
-  // Floating bar Add Supervisor Hours button
-  const batchAddHoursBarBtn = container.querySelector('#tr2-batch-add-hours-btn');
-  if (batchAddHoursBarBtn) {
-    batchAddHoursBarBtn.addEventListener('click', () => {
-      const selectedList = allTrainees.filter(t => selectedIds.has(t.id));
-      openSupervisorHoursModal({
-        mode: 'batch',
-        allTrainees,
-        selectedStudents: selectedList,
-        onSaved: (res) => {
-          selectedIds.clear();
-          updateBatchBar();
-          showToast(res?.message || 'Supervisor hours credited successfully!', 'success');
-          loadTrainees();
-        }
-      });
     });
   }
 
@@ -1274,7 +1161,7 @@ export default function traineesPage(container) {
             `}
           </td>
 
-          <!-- 6. Status & Badges -->
+          <!-- 6. Status -->
           <td style="white-space:nowrap;">
             ${t.approval_status === 'pending'
               ? `<span class="tr2-badge tr2-badge--warning">
@@ -1285,21 +1172,6 @@ export default function traineesPage(container) {
                    <span class="tr2-badge-dot"></span>
                    <span>${badgeCfg.text}</span>
                  </span>`}
-            ${t.is_pulled_out ? `
-              <div style="margin-top:4px;">
-                <span class="badge" style="background:#FEE2E2;color:#991B1B;font-size:0.72rem;padding:3px 8px;font-weight:700;border-radius:4px;">
-                  Pulled Out
-                </span>
-              </div>
-            ` : ''}
-            ${renderRequirementsIndicator(t)}
-            ${t.hasPlacement && !t.is_pulled_out && t.approval_status !== 'pending' ? (
-              t.schedule_status === 'confirmed'
-                ? `<div style="margin-top:4px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:4px;background:rgba(0,89,48,0.08);color:#005930;" title="${escapeHtml((Array.isArray(t.schedule_days) ? t.schedule_days.join(', ') : '') + ' ' + (t.shift_start || '') + '–' + (t.shift_end || ''))}">${icon('calendar', 11)} ${escapeHtml(t.shift_start || 'Set')}–${escapeHtml(t.shift_end || '')}</span></div>`
-                : (t.schedule_status === 'requested'
-                    ? `<div style="margin-top:4px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;font-weight:700;padding:2px 7px;border-radius:4px;background:rgba(217,119,6,0.12);color:#b45309;" title="Requested ${escapeHtml(t.schedule_request?.requested_at || 'recently')}">${icon('clock', 11)} Sched Requested</span></div>`
-                    : `<div style="margin-top:4px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:4px;background:rgba(100,116,139,0.12);color:#475569;">${icon('calendar', 11)} No Schedule</span></div>`)
-            ) : ''}
             ${t.flag ? `<div style="margin-top:4px;"><span class="badge badge--error" style="font-size:0.72rem;padding:2px 8px;border-radius:4px;">${icon('alertTriangle', 12)} Flagged</span></div>` : ''}
           </td>
 
@@ -1782,16 +1654,16 @@ export default function traineesPage(container) {
                       </div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                         <span style="font-size:0.71rem;color:var(--text-tertiary);">${supRem > 0 ? `${fmtHrs(supRem)}h remaining` : '100h completed'}</span>
-                        <button
-                          type="button"
-                          class="btn btn--outline btn--xs"
-                          id="tr2-modal-add-sup-hrs-btn"
-                          ${canAddSup ? '' : 'disabled'}
-                          style="padding:3px 9px;font-size:0.73rem;font-weight:700;gap:4px;color:${canAddSup ? '#0284C7' : 'var(--text-tertiary)'};border-color:${canAddSup ? 'rgba(2,132,199,0.4)' : 'var(--border-default)'};background:${canAddSup ? 'rgba(2,132,199,0.06)' : 'transparent'};"
-                          title="${canAddSup ? 'Credit supervisor hours for seminars or events' : (supRem <= 0 ? 'Student already reached 100/100 supervisor hours' : 'Only active OJT trainees can receive supervisor hours')}"
-                        >
-                          ${icon('plus', 12)} Add Hours
-                        </button>
+                        ${canAddSup ? `
+                          <a
+                            href="#/map"
+                            class="tr2-goto-map-hours"
+                            style="font-size:0.72rem;font-weight:700;color:#0284C7;text-decoration:none;display:inline-flex;align-items:center;gap:4px;"
+                            title="Credit supervisor hours from Monitoring Map"
+                          >
+                            ${icon('map', 12)} Add on Map
+                          </a>
+                        ` : ''}
                       </div>
                     </div>
                   </div>
@@ -1938,11 +1810,6 @@ export default function traineesPage(container) {
             <div class="tr2-modal-section" style="margin-bottom:20px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
                 <h4 class="tr2-modal-sec-title" style="margin-bottom:0;">${icon('award', 16)} Supervisor Hours History (${fmtHrs(t.supervisorHours ?? 0)} / ${t.supervisorRequiredHours ?? 100}h)</h4>
-                ${(t.isEligibleForSupervisorHours || t.status === 'Active OJT') && Number(t.remainingSupervisorHours ?? (100 - (t.supervisorHours || 0))) > 0 ? `
-                  <button type="button" class="btn btn--outline btn--xs" id="tr2-hist-add-sup-btn" style="gap:4px;font-size:0.74rem;padding:4px 10px;font-weight:700;color:#0284C7;border-color:rgba(2,132,199,0.4);background:rgba(2,132,199,0.06);">
-                    ${icon('plus', 12)} Add Entry
-                  </button>
-                ` : ''}
               </div>
               <div id="tr2-sup-hours-history" style="display:flex;flex-direction:column;gap:8px;">
                 ${Array.isArray(t.supervisorHourLogs) && t.supervisorHourLogs.length ? t.supervisorHourLogs.map(entry => `
@@ -2207,16 +2074,9 @@ export default function traineesPage(container) {
       if (updated) openModal(updated);
     };
 
-    const openAddSingleSupHours = () => {
-      openSupervisorHoursModal({
-        mode: 'single',
-        student: t,
-        onSaved: (res) => refreshAndReopenModal(res?.message || 'Supervisor hours credited!'),
-      });
-    };
-
-    root.querySelector('#tr2-modal-add-sup-hrs-btn')?.addEventListener('click', openAddSingleSupHours);
-    root.querySelector('#tr2-hist-add-sup-btn')?.addEventListener('click', openAddSingleSupHours);
+    root.querySelectorAll('.tr2-goto-map-hours').forEach(link => {
+      link.addEventListener('click', close);
+    });
 
     root.querySelectorAll('.tr2-sup-edit-btn').forEach(btn => {
       btn.addEventListener('click', () => {

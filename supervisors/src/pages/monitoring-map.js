@@ -4,9 +4,11 @@
    =========================== */
 
 import { icon } from '../components/icons.js';
-import { apiFetch, apiGet, storageUrl, directStorageUrl } from '../api/client.js';
+import { apiFetch, apiGet, apiCache, storageUrl, directStorageUrl } from '../api/client.js';
 import { getState } from '../store.js';
 import { openDtrPrintModal } from '@shared/dtr-print-modal.js';
+import { openSupervisorHoursModal } from '../components/supervisor-hours-modal.js';
+import { showToast } from '../components/ui-feedback.js';
 
 /* ── Module state ── */
 let mapInstance   = null;
@@ -50,6 +52,9 @@ export default function monitoringMapPage(container) {
           </p>
         </div>
         <div class="mon-page-head__actions">
+          <button id="mon-batch-add-hours-btn" class="btn btn--outline btn--sm tr2-btn-sky" title="Batch credit supervisor hours (seminars, events, orientations) to active trainees">
+            ${icon('award', 14)} Add Hours
+          </button>
           <button id="mon-refresh-btn" class="btn btn--outline btn--sm" title="Refresh monitoring data">
             ${icon('refreshCw', 14)} Refresh
           </button>
@@ -63,6 +68,17 @@ export default function monitoringMapPage(container) {
       <div id="mon-view" class="anim-fade-in-up"></div>
     </div>
   `;
+
+  const batchAddHoursBtn = container.querySelector('#mon-batch-add-hours-btn');
+  if (batchAddHoursBtn) {
+    batchAddHoursBtn.addEventListener('click', () => {
+      openMonitoringSupervisorHours({
+        triggerBtn: batchAddHoursBtn,
+        mode: 'batch',
+        onAfterSave: () => loadOverview(container),
+      });
+    });
+  }
 
   const refreshBtn = container.querySelector('#mon-refresh-btn');
   if (refreshBtn) {
@@ -81,6 +97,100 @@ export default function monitoringMapPage(container) {
 }
 
 let resizeHandler = null;
+
+function normalizeMonitoringTrainee(s, companyName = '') {
+  if (!s) return null;
+  const isActiveMon = !s.status || s.status === 'active' || s.status === 'flagged';
+  return {
+    ...s,
+    status: isActiveMon ? 'Active OJT' : s.status,
+    isEligibleForSupervisorHours: isActiveMon && !s.is_pulled_out,
+    company: s.company || companyName || 'Assigned Host Site',
+    section: s.section || 'Unassigned Section',
+    supervisorHours: Number(s.supervisorHours ?? 0),
+    supervisorRequiredHours: Number(s.supervisorRequiredHours ?? 100),
+    companyHours: Number(s.companyHours ?? s.completedHours ?? 0),
+    companyRequiredHours: Number(s.companyRequiredHours ?? Math.max(0, (s.requiredHours || 600) - (s.supervisorRequiredHours ?? 100))),
+  };
+}
+
+async function fetchCanonicalTrainees() {
+  try {
+    const res = await apiGet('/supervisor/trainees', 60_000);
+    if (res && Array.isArray(res.data)) return res.data;
+  } catch { /* fallback below */ }
+  try {
+    const mockRes = await apiFetch('trainees');
+    if (Array.isArray(mockRes)) return mockRes;
+    if (mockRes && Array.isArray(mockRes.data)) return mockRes.data;
+  } catch { /* ignore */ }
+  return [];
+}
+
+async function reloadMonitoringCompanies() {
+  apiCache.invalidate(['/supervisor/monitoring*', '/supervisor/trainees*']);
+  let companies = null;
+  try {
+    const res = await apiGet('/supervisor/monitoring');
+    if (res && Array.isArray(res.data)) companies = res.data;
+  } catch { /* fallback */ }
+  if (!companies) companies = await apiFetch('monitoring');
+  allCompanies = Array.isArray(companies) ? companies : [];
+  return allCompanies;
+}
+
+async function openMonitoringSupervisorHours({
+  triggerBtn = null,
+  mode = 'batch',
+  student = null,
+  company = null,
+  siteStudents = [],
+  onAfterSave = null,
+} = {}) {
+  const prevHtml = triggerBtn ? triggerBtn.innerHTML : null;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.innerHTML = `${icon('clock', 12)} Loading...`;
+  }
+
+  try {
+    const canonicalList = await fetchCanonicalTrainees();
+    const byId = new Map(canonicalList.map(t => [Number(t.id), t]));
+
+    const resolvedAll = canonicalList.length > 0
+      ? canonicalList
+      : allCompanies.flatMap(co => (co.students || []).map(s => normalizeMonitoringTrainee(s, co.company)));
+
+    let targetStudent = null;
+    if (mode === 'single' && student) {
+      targetStudent = byId.get(Number(student.id)) || normalizeMonitoringTrainee(student, company?.company);
+    }
+
+    const preselected = Array.isArray(siteStudents) && siteStudents.length > 0
+      ? siteStudents.map(s => byId.get(Number(s.id)) || normalizeMonitoringTrainee(s, company?.company)).filter(Boolean)
+      : [];
+
+    openSupervisorHoursModal({
+      mode,
+      student: targetStudent,
+      allTrainees: resolvedAll,
+      selectedStudents: preselected,
+      onSaved: async (res) => {
+        showToast(res?.message || 'Supervisor hours credited successfully!', 'success');
+        if (typeof onAfterSave === 'function') {
+          await onAfterSave(res);
+        }
+      },
+    });
+  } catch (err) {
+    showToast(err?.message || 'Failed to load trainee hours data.', 'error');
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.innerHTML = prevHtml;
+    }
+  }
+}
 
 /* ── Clean numeric hours formatting (prevents 10.239999999999998 floating point artifacts) ── */
 function fmtHours(h) {
@@ -564,7 +674,14 @@ function openCompanyDetail(container, company) {
               <span class="mon-panel__icon" style="background:${THEME.emeraldBg};color:${THEME.emerald}">${icon('users', 14)}</span>
               <span class="mon-panel__title">Assigned Trainees</span>
             </div>
-            <span class="mon-panel__badge">${students.length}</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              ${students.length ? `
+                <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-co-add-hours-btn" style="gap:4px;font-size:0.74rem;font-weight:700;padding:4px 10px;" title="Credit supervisor hours to trainees at this company">
+                  ${icon('award', 12)} Add Site Hours
+                </button>
+              ` : ''}
+              <span class="mon-panel__badge">${students.length}</span>
+            </div>
           </div>
 
           <div class="mon-roster-list">
@@ -586,6 +703,23 @@ function openCompanyDetail(container, company) {
   view.querySelector('#mon-back-overview').addEventListener('click', () => {
     renderOverview(container, allCompanies);
   });
+
+  const coAddHoursBtn = view.querySelector('#mon-co-add-hours-btn');
+  if (coAddHoursBtn) {
+    coAddHoursBtn.addEventListener('click', () => {
+      openMonitoringSupervisorHours({
+        triggerBtn: coAddHoursBtn,
+        mode: 'batch',
+        company,
+        siteStudents: students,
+        onAfterSave: async () => {
+          const refreshed = await reloadMonitoringCompanies();
+          const updatedCo = refreshed.find(c => String(c.postingId) === String(company.postingId)) || company;
+          openCompanyDetail(container, updatedCo);
+        },
+      });
+    });
+  }
 
   view.querySelectorAll('.mon-roster-item').forEach(row => {
     row.addEventListener('click', () => {
@@ -829,13 +963,19 @@ async function openStudentDetail(container, company, student) {
       <div class="mon-split-side">
         <div class="mon-panel mon-panel--scrollable">
           <div class="mon-panel__header" id="logs-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <div class="mon-panel__title-wrap">
+            <div class="mon-panel__title-wrap" style="flex-wrap:wrap;">
               <span class="mon-panel__icon" style="background:${THEME.primaryBg};color:${THEME.primary}">${icon('clock', 14)}</span>
               <span class="mon-panel__title">Time Log Records</span>
+              <span class="mon-panel__meta-pill" id="mon-logs-meta" style="display:none;"></span>
             </div>
-            <button type="button" class="btn btn--outline btn--xs" id="mon-print-dtr-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;">
-              ${icon('printer', 12)} Print DTR
-            </button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-student-add-hours-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;" title="Credit supervisor hours (events, seminars) for this trainee">
+                ${icon('award', 12)} Add Hours
+              </button>
+              <button type="button" class="btn btn--outline btn--xs" id="mon-print-dtr-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;">
+                ${icon('printer', 12)} Print DTR
+              </button>
+            </div>
           </div>
 
           <div id="mon-logs-body" class="mon-logs-body">
@@ -850,6 +990,24 @@ async function openStudentDetail(container, company, student) {
   view.querySelector('#mon-back-company').addEventListener('click', () => {
     openCompanyDetail(container, company);
   });
+
+  const stuAddHoursBtn = view.querySelector('#mon-student-add-hours-btn');
+  if (stuAddHoursBtn) {
+    stuAddHoursBtn.addEventListener('click', () => {
+      openMonitoringSupervisorHours({
+        triggerBtn: stuAddHoursBtn,
+        mode: 'single',
+        student,
+        company,
+        onAfterSave: async () => {
+          const refreshed = await reloadMonitoringCompanies();
+          const updatedCo = refreshed.find(c => String(c.postingId) === String(company.postingId)) || company;
+          const updatedStu = (updatedCo.students || []).find(s => Number(s.id) === Number(student.id)) || student;
+          openStudentDetail(container, updatedCo, updatedStu);
+        },
+      });
+    });
+  }
 
   initLogMap(container, company);
 
@@ -1192,7 +1350,7 @@ function openSupervisorProofModal(log) {
 /* ── Render Logs Timeline Panel ── */
 function renderLogsPanel(container, logs) {
   const body   = container.querySelector('#mon-logs-body');
-  const headEl = container.querySelector('#logs-head');
+  const metaEl = container.querySelector('#mon-logs-meta');
   if (!body) return;
 
   const totalHrs     = logs.reduce((a, l) => {
@@ -1201,16 +1359,11 @@ function renderLogsPanel(container, logs) {
   }, 0).toFixed(1);
   const invalidCount = logs.filter(l => (l.distanceMeters != null ? Number(l.distanceMeters) > 50 : (l.locationValidity === 'Too Far' || l.locationValidity === 'not_valid'))).length;
 
-  if (headEl) {
-    headEl.innerHTML = `
-      <div class="mon-panel__title-wrap">
-        <span class="mon-panel__icon" style="background:${THEME.primaryBg};color:${THEME.primary}">${icon('clock', 14)}</span>
-        <span class="mon-panel__title">Time Log Records</span>
-      </div>
-      <span class="mon-panel__meta-pill">
-        ${logs.length} logs &middot; ${totalHrs} hrs
-        ${invalidCount > 0 ? `<span class="mon-meta-alert">&middot; ${invalidCount} flagged</span>` : ''}
-      </span>
+  if (metaEl) {
+    metaEl.style.display = 'inline-flex';
+    metaEl.innerHTML = `
+      ${logs.length} logs &middot; ${totalHrs} hrs
+      ${invalidCount > 0 ? `<span class="mon-meta-alert">&middot; ${invalidCount} flagged</span>` : ''}
     `;
   }
 
