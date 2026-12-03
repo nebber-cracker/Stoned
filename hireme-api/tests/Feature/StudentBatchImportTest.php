@@ -235,8 +235,8 @@ class StudentBatchImportTest extends TestCase
             ->assertJsonPath('mail_skipped', 2)
             ->assertJsonCount(0, 'mail_errors');
 
-        Mail::assertSent(StudentWelcome::class, 1);
-        Mail::assertSent(StudentWelcome::class, function (StudentWelcome $mail) {
+        Mail::assertQueued(StudentWelcome::class, 1);
+        Mail::assertQueued(StudentWelcome::class, function (StudentWelcome $mail) {
             return $mail->hasTo('rafael.castillo@chmsu.edu.ph')
                 && $mail->loginUrl === StudentIdHelper::resolveLoginAppUrl()
                 && !str_contains($mail->loginUrl, 'stoned-two');
@@ -315,7 +315,7 @@ class StudentBatchImportTest extends TestCase
             ->assertJsonPath('skipped', 1)
             ->assertJsonPath('mail_skipped', 2);
 
-        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
 
         $patricia = User::where('email', 'patricia.domingo@bsit4b.chmsu.test')->firstOrFail();
         $this->assertSame('Patricia', $patricia->first_name);

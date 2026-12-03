@@ -2314,7 +2314,6 @@ class AdminController extends Controller
         $importedCredentials = [];
         $mailErrors          = [];
         $mailSkipped         = 0;
-        $smtpDead            = false;
 
         $get = function (array $values, string $key) use ($idx): ?string {
             if (! isset($idx[$key])) return null;
@@ -2446,31 +2445,17 @@ class AdminController extends Controller
                     StudentProfile::create($profileAttrs);
                 });
 
-                // Send welcome email with credentials outside of DB transaction (skip reserved non-deliverable test domains)
-                if (StudentIdHelper::isNonDeliverableTestEmail($email)) {
-                    $mailSkipped++;
-                } elseif (!$smtpDead) {
-                    try {
-                        Mail::to($email)->send(new StudentWelcome(
-                            studentName:       $name,
-                            email:             $email,
-                            studentId:         $studentId,
-                            program:           $course,
-                            campus:            $campus ?? 'Alijis Campus',
-                            temporaryPassword: $tempPassword,
-                        ));
-                    } catch (\Throwable $mailError) {
-                        $errMsg = $mailError->getMessage();
-                        \Log::warning("Failed to deliver student welcome email to {$email}: {$errMsg}");
-                        $mailErrors[] = "{$email}: {$errMsg}";
-
-                        // If SMTP times out or cannot connect, fail-fast for remaining batch so import doesn't stall
-                        if (str_contains(strtolower($errMsg), 'timed out') || str_contains(strtolower($errMsg), 'connection could not be established')) {
-                            $smtpDead = true;
-                            $mailErrors[] = "SMTP unreachable; skipped remaining email dispatches for this batch (credentials still generated).";
-                        }
-                    }
-                }
+                // Queue welcome email with credentials outside of DB transaction (skip reserved non-deliverable test domains)
+                StudentWelcome::queueForRecipient(
+                    email:             $email,
+                    studentName:       $name,
+                    studentId:         $studentId,
+                    program:           $course,
+                    campus:            $campus,
+                    temporaryPassword: $tempPassword,
+                    mailSkipped:       $mailSkipped,
+                    mailErrors:        $mailErrors,
+                );
 
                 $importedCredentials[] = [
                     'name'               => $name,
@@ -2537,14 +2522,14 @@ class AdminController extends Controller
         ]);
 
         try {
-            \Illuminate\Support\Facades\Mail::to($student->email)->send(new \App\Mail\StudentAccountApproved(
+            \Illuminate\Support\Facades\Mail::to($student->email)->queue(new \App\Mail\StudentAccountApproved(
                 studentName: $student->name,
                 email:       $student->email,
                 studentId:   $profile->student_id ?? 'N/A',
                 program:     $profile->program ?? 'CHMSU Program',
             ));
         } catch (\Throwable $e) {
-            \Log::warning('[approveStudent] Email dispatch failed: ' . $e->getMessage());
+            \Log::warning('[approveStudent] Email queue failed: ' . $e->getMessage());
         }
 
         try {
