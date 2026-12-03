@@ -24,7 +24,7 @@ class OjtAbsenceService
      * Non-blocking, fail-safe trigger suitable for hot HTTP paths such as
      * notification sync and portal dashboards. Throttled by cache cooldown + lock.
      */
-    public function triggerSafely(int $cooldownSeconds = 300, int $lookbackDays = 7): void
+    public function triggerSafely(int $cooldownSeconds = 900, int $lookbackDays = 7): void
     {
         try {
             $this->runIfDue($cooldownSeconds, $lookbackDays);
@@ -37,7 +37,7 @@ class OjtAbsenceService
      * Execute the absence sweep only if the cooldown interval has elapsed and
      * no other worker currently holds the sweep lock.
      */
-    public function runIfDue(int $cooldownSeconds = 300, int $lookbackDays = 7): ?array
+    public function runIfDue(int $cooldownSeconds = 900, int $lookbackDays = 7): ?array
     {
         if (Cache::has(self::LAST_RUN_CACHE_KEY)) {
             return null;

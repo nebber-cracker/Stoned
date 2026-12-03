@@ -6,6 +6,7 @@
  */
 import { icon } from './icons.js';
 import { apiGet, apiPost, storageUrl } from '../api/client.js';
+import { createVisibilityPoller } from '@shared/visibility-poller.js';
 
 // ── Tiny relative-time helper ─────────────────────────────────────────────
 function relativeTime(iso) {
@@ -127,7 +128,6 @@ export function initChat(navEl) {
 
   let panelOpen    = false;
   let activeKey    = null;
-  let pollInterval = null;
   let lastUnread   = -1;
 
   const convListEl      = panel.querySelector('#chat-conv-list');
@@ -389,13 +389,14 @@ export function initChat(navEl) {
     }
   });
 
+  const threadPoller = createVisibilityPoller(loadMessages, { intervalMs: 8000, runImmediately: false });
+
   function startPolling() {
-    stopPolling();
-    pollInterval = setInterval(loadMessages, 5000);
+    threadPoller.start();
   }
 
   function stopPolling() {
-    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    threadPoller.stop();
   }
 
   async function pollUnreadCount() {
@@ -406,8 +407,8 @@ export function initChat(navEl) {
     setBadge(count);
   }
 
-  pollUnreadCount();
-  setInterval(pollUnreadCount, 30_000);
+  const unreadPoller = createVisibilityPoller(pollUnreadCount, { intervalMs: 60000 });
+  unreadPoller.start();
 
   window.addEventListener('hireme:chat-received', () => {
     pollUnreadCount();

@@ -1,12 +1,13 @@
 /* ── Notification System — Admin Portal ── */
 import { icon, renderIcons } from './icons.js';
 import { apiGet, apiPatch, apiDelete, invalidateCache } from '../api/client.js';
+import { createVisibilityPoller } from '@shared/visibility-poller.js';
 
 let _unreadCount = 0;
 let _notifications = [];
 let _activeTab = 'all'; // 'all' | 'unread'
 let _isPanelOpen = false;
-let _pollTimer = null;
+let _poller = null;
 let _lastPolledCount = -1;
 
 /* ── Type Configurations ── */
@@ -686,27 +687,8 @@ export function initNotifications(triggerBtn) {
     }
   }
 
-  function scheduleNextPoll(delay = 15000) {
-    clearTimeout(_pollTimer);
-    _pollTimer = setTimeout(async () => {
-      await syncNotifications();
-      const nextDelay = document.hidden ? 30000 : 15000;
-      scheduleNextPoll(nextDelay);
-    }, delay);
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      syncNotifications();
-      scheduleNextPoll(15000);
-    } else {
-      scheduleNextPoll(30000);
-    }
-  });
-
-  window.addEventListener('focus', () => {
-    syncNotifications();
-  });
+  _poller?.stop();
+  _poller = createVisibilityPoller(syncNotifications, { intervalMs: 45000 });
 
   // Toggle button click
   triggerBtn.addEventListener('click', (e) => {
@@ -728,7 +710,6 @@ export function initNotifications(triggerBtn) {
     }
   });
 
-  // Initial load & adaptive polling
-  syncNotifications();
-  scheduleNextPoll(15000);
+  // Initial load & visibility-aware polling
+  _poller.start();
 }

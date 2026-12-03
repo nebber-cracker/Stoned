@@ -5,6 +5,7 @@
 
 import { icon } from './icons.js';
 import { apiCache } from '../api/client.js';
+import { createVisibilityPoller } from '@shared/visibility-poller.js';
 
 const API_BASE = 'http://localhost:8000/api';
 
@@ -460,7 +461,6 @@ export function initNotifications(triggerBtn) {
   injectStyles();
 
   let panel = null;
-  let pollTimer = null;
   let latestNotifId = null;
   let lastCount = -1;
   let isSyncing = false;
@@ -618,28 +618,7 @@ export function initNotifications(triggerBtn) {
     }
   }
 
-  function scheduleNextPoll(delay = 15000) {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(async () => {
-      await syncNotifications();
-      const nextDelay = document.hidden ? 30000 : 15000;
-      scheduleNextPoll(nextDelay);
-    }, delay);
-  }
-
-  // Tab Visibility & Focus Listeners
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      syncNotifications();
-      scheduleNextPoll(15000);
-    } else {
-      scheduleNextPoll(30000);
-    }
-  });
-
-  window.addEventListener('focus', () => {
-    syncNotifications();
-  });
+  const poller = createVisibilityPoller(syncNotifications, { intervalMs: 45000 });
 
   function closePanel() {
     panel?.remove();
@@ -777,7 +756,6 @@ export function initNotifications(triggerBtn) {
     openPanel();
   });
 
-  // Initial sync & start adaptive polling
-  syncNotifications();
-  scheduleNextPoll(15000);
+  // Initial sync & visibility-aware polling
+  poller.start();
 }

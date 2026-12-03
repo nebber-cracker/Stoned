@@ -5,88 +5,15 @@ use Illuminate\Support\Facades\Route;
 Route::get('/storage/{path}', [\App\Http\Controllers\StorageController::class, 'serve'])
     ->where('path', '.*');
 
-Route::get('/reset-to-admin-only', function () {
-    try {
-        \Illuminate\Support\Facades\DB::transaction(function () {
-            $tables = [
-                'time_logs',
-                'ojt_emergency_requests',
-                'ojt_pull_out_requests',
-                'student_evaluation_answers',
-                'student_evaluations',
-                'evaluation_questions',
-                'evaluation_templates',
-                'alumni_peo_assessments',
-                'peo_definitions',
-                'student_ojt_requirements',
-                'student_ojt_interests',
-                'ojt_records',
-                'ojt_postings',
-                'job_applications',
-                'interviews',
-                'job_listings',
-                'chat_messages',
-                'app_notifications',
-                'student_skills',
-                'student_education',
-                'student_experiences',
-                'portfolio_projects',
-                'student_achievements',
-                'student_profiles',
-                'company_profiles',
-                'supervisor_profiles',
-                'graduate_profiles',
-                'jobseeker_profiles',
-                'personal_access_tokens',
-            ];
-
-            foreach ($tables as $tbl) {
-                if (\Illuminate\Support\Facades\Schema::hasTable($tbl)) {
-                    \Illuminate\Support\Facades\DB::statement("TRUNCATE TABLE \"{$tbl}\" RESTART IDENTITY CASCADE;");
-                }
-            }
-
-            // Remove all non-admin users
-            \App\Models\User::where('email', '!=', 'admin@chmsu.edu.ph')->delete();
-
-            // Ensure Admin user exists and is reset to clean state
-            \App\Models\User::updateOrCreate(
-                ['email' => 'admin@chmsu.edu.ph'],
-                [
-                    'name'                 => 'Mariene Labrador',
-                    'password'             => \Illuminate\Support\Facades\Hash::make('Admin@CHMSU2026!'),
-                    'role'                 => 'admin',
-                    'onboarding_completed' => true,
-                    'must_change_password' => false,
-                ]
-            );
-        });
-
-        return response()->json([
-            'success'         => true,
-            'message'         => 'All student, company, and coordinator data cleared. Only the Admin account remains.',
-            'remaining_users' => \App\Models\User::select('id', 'name', 'email', 'role')->get(),
-            'admin_login'     => [
-                'email'     => 'admin@chmsu.edu.ph',
-                'password'  => 'Admin@CHMSU2026!',
-                'login_url' => 'https://stoned-two.vercel.app/login/admin-login.html',
-            ],
-        ]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'success' => false,
-            'error'   => $e->getMessage(),
-        ], 500);
-    }
-});
-
 Route::get('/', function () {
     $dbStatus = 'Testing...';
     try {
         \Illuminate\Support\Facades\DB::connection()->getPdo();
         $dbStatus = 'Connected to PostgreSQL successfully';
     } catch (\Throwable $e) {
-        $dbStatus = 'Database connection error: ' . $e->getMessage();
+        $dbStatus = app()->environment('local')
+            ? 'Database connection error: ' . $e->getMessage()
+            : 'Database connection error';
     }
 
     return response()->json([
@@ -99,46 +26,44 @@ Route::get('/', function () {
     ]);
 });
 
-Route::get('/debug-db', function () {
-    try {
-        $tables = \Illuminate\Support\Facades\DB::select("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;");
-        $tableList = array_map(fn($t) => $t->table_name, $tables);
-        $userCount = in_array('users', $tableList) ? \App\Models\User::count() : 0;
-        $hasTokens = in_array('personal_access_tokens', $tableList);
-        return response()->json([
-            'database_connected' => true,
-            'table_count'        => count($tableList),
-            'tables'             => $tableList,
-            'users_count'        => $userCount,
-            'has_tokens_table'   => $hasTokens,
-        ]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'database_connected' => false,
-            'error'              => $e->getMessage(),
-        ], 500);
-    }
-});
-
-Route::get('/run-migrate', function () {
-    try {
-        \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
-        $output = \Illuminate\Support\Facades\Artisan::output();
-        return response()->json([
-            'success' => true,
-            'output'  => $output,
-        ]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'success' => false,
-            'error'   => $e->getMessage(),
-        ], 500);
-    }
-});
-
-
-
 if (app()->environment('local')) {
+    Route::get('/debug-db', function () {
+        try {
+            $tables = \Illuminate\Support\Facades\DB::select("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;");
+            $tableList = array_map(fn($t) => $t->table_name, $tables);
+            $userCount = in_array('users', $tableList) ? \App\Models\User::count() : 0;
+            $hasTokens = in_array('personal_access_tokens', $tableList);
+            return response()->json([
+                'database_connected' => true,
+                'table_count'        => count($tableList),
+                'tables'             => $tableList,
+                'users_count'        => $userCount,
+                'has_tokens_table'   => $hasTokens,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'database_connected' => false,
+                'error'              => $e->getMessage(),
+            ], 500);
+        }
+    });
+
+    Route::get('/run-migrate', function () {
+        try {
+            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+            $output = \Illuminate\Support\Facades\Artisan::output();
+            return response()->json([
+                'success' => true,
+                'output'  => $output,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    });
+
     Route::get('/preview-email/company-invitation', function () {
         return new \App\Mail\CompanyInvitation(
             companyName: 'Nexora Technologies Inc.',

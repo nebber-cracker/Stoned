@@ -1830,7 +1830,7 @@ export async function renderApplications(container) {
         return;
       }
       syncApplications(false);
-    }, 20000); // 20 seconds live poll
+    }, 45000); // 45 seconds live poll
 
     syncTimeTimer = setInterval(() => {
       if (!container.isConnected) {

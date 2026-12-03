@@ -61,13 +61,13 @@ class NotificationController extends Controller
         $sinceId = (int) $request->query('since_id', 0);
         $limit = min((int) $request->query('limit', 15), 50);
 
-        // Fetch unread count
-        $unreadCount = AppNotification::where('user_id', $userId)
-            ->whereNull('read_at')
-            ->count();
+        // Fetch unread count and latest notification ID in a single aggregate query
+        $stats = AppNotification::where('user_id', $userId)
+            ->selectRaw('COALESCE(MAX(id), 0) as latest_id, COALESCE(SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END), 0) as unread_count')
+            ->first();
 
-        // Get latest notification ID for this user
-        $latestId = (int) (AppNotification::where('user_id', $userId)->max('id') ?? 0);
+        $latestId = (int) ($stats->latest_id ?? 0);
+        $unreadCount = (int) ($stats->unread_count ?? 0);
 
         $newNotifications = [];
         if ($hasSince && $latestId > $sinceId) {

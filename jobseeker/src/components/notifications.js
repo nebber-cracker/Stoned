@@ -5,6 +5,7 @@
 import { icon } from './icons.js';
 import { apiGet, apiPatch } from '../api/client.js';
 import { navigate } from '../router.js';
+import { createVisibilityPoller } from '@shared/visibility-poller.js';
 
 /* ── Type → display config ─────────────────────────────────────── */
 const typeConfig = {
@@ -220,7 +221,6 @@ export function initNotifications(nav) {
   /* ── Fast Delta Sync Engine ── */
   let latestId = null;
   let isSyncing = false;
-  let pollTimer = null;
 
   const notifChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('hireme_notif_bus') : null;
   if (notifChannel) {
@@ -271,29 +271,6 @@ export function initNotifications(nav) {
     }
   }
 
-  function scheduleNextPoll(delay = 15000) {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(async () => {
-      await syncNotifications();
-      const nextDelay = document.hidden ? 30000 : 15000;
-      scheduleNextPoll(nextDelay);
-    }, delay);
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      syncNotifications();
-      scheduleNextPoll(15000);
-    } else {
-      scheduleNextPoll(30000);
-    }
-  });
-
-  window.addEventListener('focus', () => {
-    syncNotifications();
-  });
-
-  // Initial sync & start adaptive polling
-  syncNotifications();
-  scheduleNextPoll(15000);
+  const poller = createVisibilityPoller(syncNotifications, { intervalMs: 45000 });
+  poller.start();
 }

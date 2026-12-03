@@ -64,8 +64,8 @@ Route::get('system/cron/absences', function (Request $request, OjtAbsenceService
     ]);
 });
 
-// ── Email Diagnostics & Self-Test ───────────────────────────────────────────
-Route::get('mail-diagnostic', function (Request $request) {
+// ── Email Diagnostics & Self-Test (Admin Only) ────────────────────────────────
+Route::middleware(['auth:sanctum', 'role:admin'])->get('mail-diagnostic', function (Request $request) {
     $rawUsername = (string) config('mail.mailers.smtp.username');
     $maskedUsername = null;
     if (!empty($rawUsername)) {

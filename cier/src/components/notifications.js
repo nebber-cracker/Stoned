@@ -1,12 +1,13 @@
 /* ── Notification System — CIER Portal ── */
 import { icon, renderIcons } from './icons.js';
 import { apiGet, apiPatch, apiDelete, invalidateCache } from '../api/client.js';
+import { createVisibilityPoller } from '@shared/visibility-poller.js';
 
 let _unreadCount = 0;
 let _notifications = [];
 let _activeTab = 'all';
 let _isPanelOpen = false;
-let _pollTimer = null;
+let _poller = null;
 let _lastPolledCount = -1;
 
 const TYPE_CONFIG = {
@@ -284,13 +285,7 @@ export function initNotifications(triggerBtn) {
     }
   });
 
-  syncNotifications();
-  if (_pollTimer) clearTimeout(_pollTimer);
-  const loop = () => {
-    _pollTimer = setTimeout(async () => {
-      if (!document.hidden) await syncNotifications();
-      loop();
-    }, document.hidden ? 25000 : 8000);
-  };
-  loop();
+  _poller?.stop();
+  _poller = createVisibilityPoller(syncNotifications, { intervalMs: 45000 });
+  _poller.start();
 }
