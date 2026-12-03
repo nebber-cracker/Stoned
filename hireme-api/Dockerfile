@@ -1,15 +1,17 @@
-FROM php:8.3-cli
+FROM php:8.3-fpm
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV COMPOSER_MEMORY_LIMIT=-1
 
-# Install required system packages
+# Install required system packages, Nginx, and Supervisor
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     unzip \
     zip \
     curl \
+    nginx \
+    supervisor \
     libpq-dev \
     libzip-dev \
     libpng-dev \
@@ -52,14 +54,21 @@ RUN test -f /var/www/html/composer.json || (echo "ERROR: composer.json not found
 RUN composer install --prefer-dist --no-dev --optimize-autoloader --no-interaction --no-scripts --ignore-platform-reqs \
     || composer update --prefer-dist --no-dev --optimize-autoloader --no-interaction --no-scripts --ignore-platform-reqs
 
-# Prepare storage directories and permissions
-RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && chmod -R 777 storage bootstrap/cache
+# Configure PHP, PHP-FPM, and Supervisor for production concurrency
+RUN cp /var/www/html/docker/php.ini /usr/local/etc/php/conf.d/99-production.ini \
+    && cp /var/www/html/docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-render.conf \
+    && cp /var/www/html/docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf \
+    && rm -f /etc/nginx/sites-enabled/default /etc/nginx/conf.d/default.conf
+
+# Prepare storage directories and permissions for www-data workers
+RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
 
 ENV PORT=8000
-ENV PHP_CLI_SERVER_WORKERS=4
 EXPOSE 8000
 
-RUN chmod +x /var/www/html/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /var/www/html/docker-entrypoint.sh \
+    && chmod +x /var/www/html/docker-entrypoint.sh
 
 CMD ["/var/www/html/docker-entrypoint.sh"]

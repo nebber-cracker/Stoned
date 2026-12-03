@@ -1,15 +1,21 @@
 #!/bin/sh
 set -e
 
-echo "==> Preparing CHMSU HireMe Laravel backend..."
+echo "==> Preparing CHMSU HireMe Laravel backend (Nginx + PHP-FPM)..."
 
-# Clear any cached configurations to ensure environment variables are fresh
-php artisan config:clear || true
-php artisan route:clear || true
-php artisan view:clear || true
+# Ensure runtime storage directories exist and are writable by www-data
+mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
-# Ensure storage link exists
+# Recreate public/storage symlink cleanly so Nginx can serve restored files directly
+rm -rf /var/www/html/public/storage
 php artisan storage:link || true
+
+# Cache Laravel config, routes, and views for fast PHP-FPM worker execution
+php artisan config:cache || true
+php artisan route:cache || true
+php artisan view:cache || true
+
+chown -R www-data:www-data storage bootstrap/cache
 
 # Run database migrations in background so port binding is never blocked!
 echo "==> Triggering background database migrations..."
@@ -19,7 +25,10 @@ echo "==> Triggering background database migrations..."
 ) &
 
 PORT="${PORT:-8000}"
-WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
 
-echo "==> Starting CHMSU HireMe server on 0.0.0.0:${PORT} with ${WORKERS} workers..."
-exec php artisan serve --host=0.0.0.0 --port="${PORT}"
+# Template active Render PORT into Nginx config and validate syntax
+sed "s/\${PORT}/${PORT}/g" /var/www/html/docker/nginx.conf.template > /etc/nginx/nginx.conf
+nginx -t
+
+echo "==> Starting Nginx + PHP-FPM on 0.0.0.0:${PORT}..."
+exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
