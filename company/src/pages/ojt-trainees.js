@@ -1205,7 +1205,10 @@ export async function renderOjtTrainees(container) {
       } else if (t.status === 'stoppage_requested' || t.emergency_request?.coordinator_status === 'pending') {
         statusBadge = `<span class="co-status-pill co-status-pill--action" style="background:#FEF3C7;color:#92400e;border-color:rgba(245,158,11,0.35);">${icon('clock', 11)} Emergency Notice Filed</span>`;
       } else if (t.evaluation?.status === 'submitted') {
-        statusBadge = `<span class="co-status-pill co-status-pill--done">${icon('checkCircle', 11)} Graded (<span style="display:inline-flex;align-items:center;color:#F59E0B;">${icon('star', 11)}</span> ${Number(t.evaluation.overall_score).toFixed(1)})</span>`;
+        const scoreBadgeText = t.evaluation.overall_score != null
+          ? `(<span style="display:inline-flex;align-items:center;color:#F59E0B;">${icon('star', 11)}</span> ${Number(t.evaluation.overall_score).toFixed(1)})`
+          : '(Feedback)';
+        statusBadge = `<span class="co-status-pill co-status-pill--done">${icon('checkCircle', 11)} Graded ${scoreBadgeText}</span>`;
       } else if (t.evaluation?.status === 'pending') {
         statusBadge = `<span class="co-status-pill co-status-pill--action">${icon('clock', 11)} Action Needed</span>`;
       } else if (completed >= required) {
@@ -1309,7 +1312,7 @@ export async function renderOjtTrainees(container) {
                 </button>
               ` : ''}
               <button class="btn btn--outline btn--sm btn-open-trainee-dtr" data-student-id="${st.id}" data-trainee-id="${t.id}" title="View Student Daily Time Record (DTR)" style="padding:4px 9px;font-size:0.75rem;gap:4px;color:var(--color-primary, #005930);border-color:rgba(0,89,48,0.28);font-weight:600;">
-                ${icon('clock', 12)} DTR
+                ${icon('clock', 12)} DTR${((t.pending_approval_count || 0) + (t.pending_ot_count || 0)) > 0 ? `<span style="background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;border-radius:99px;padding:0 5px;font-size:0.65rem;font-weight:800;">${(t.pending_approval_count || 0) + (t.pending_ot_count || 0)}</span>` : ''}
               </button>
               ${actionBtn}
             </div>
@@ -1346,7 +1349,8 @@ export async function renderOjtTrainees(container) {
     } else if (t.evaluation?.status === 'pending') {
       statusPill = `<span class="co-status-pill co-status-pill--action">${icon('clock', 11)} Action: Evaluation Requested</span>`;
     } else if (t.evaluation?.status === 'submitted') {
-      statusPill = `<span class="co-status-pill co-status-pill--done">${icon('checkCircle', 11)} Graded (${Number(t.evaluation.overall_score).toFixed(1)}/5.0)</span>`;
+      const scoreLabel = t.evaluation.overall_score != null ? `${Number(t.evaluation.overall_score).toFixed(1)}/5.0` : 'Feedback Submitted';
+      statusPill = `<span class="co-status-pill co-status-pill--done">${icon('checkCircle', 11)} Graded (${scoreLabel})</span>`;
     } else if (completed >= required) {
       statusPill = `<span class="co-status-pill co-status-pill--ready">${icon('checkCircle', 11)} 100% Hours Rendered</span>`;
     } else {
@@ -1448,7 +1452,7 @@ export async function renderOjtTrainees(container) {
             </button>
           ` : ''}
           <button class="btn btn--outline btn--sm btn-open-trainee-dtr" data-student-id="${st.id}" data-trainee-id="${t.id}" title="View Student Daily Time Record (DTR)" style="padding:4px 9px;font-size:0.75rem;gap:4px;color:var(--color-primary, #005930);border-color:rgba(0,89,48,0.28);font-weight:600;">
-            ${icon('clock', 13)} DTR
+            ${icon('clock', 13)} DTR${((t.pending_approval_count || 0) + (t.pending_ot_count || 0)) > 0 ? `<span style="background:#FEF3C7;color:#B45309;border:1px solid #FDE68A;border-radius:99px;padding:0 5px;font-size:0.65rem;font-weight:800;">${(t.pending_approval_count || 0) + (t.pending_ot_count || 0)}</span>` : ''}
           </button>
           <button class="btn btn--ghost btn--sm btn-inspect-trainee" data-trainee-id="${t.id}" title="Inspect Intern Dossier" style="padding:4px 8px;font-size:0.75rem;">
             ${icon('eye', 13)} Dossier
@@ -1650,13 +1654,18 @@ export async function renderOjtTrainees(container) {
           </button>
         </div>`;
     } else if (t.evaluation?.status === 'submitted') {
+      const hasNumericScore = t.evaluation.overall_score !== null && t.evaluation.overall_score !== undefined;
       actionSectionHtml = `
         <div style="background:#F0F7F4;border:1px solid rgba(0,89,48,0.25);border-radius:10px;padding:14px;text-align:center;">
           <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;color:var(--color-primary, #005930);">Official Rating Certified</div>
-          <div style="display:flex;align-items:baseline;justify-content:center;gap:6px;margin:4px 0;">
-            <span style="font-size:1.8rem;font-weight:800;color:var(--color-primary, #005930);">${Number(t.evaluation.overall_score || 5.0).toFixed(1)}</span>
-            <span style="font-size:0.95rem;color:var(--text-secondary);font-weight:600;">/ 5.00</span>
-          </div>
+          ${hasNumericScore ? `
+            <div style="display:flex;align-items:baseline;justify-content:center;gap:6px;margin:4px 0;">
+              <span style="font-size:1.8rem;font-weight:800;color:var(--color-primary, #005930);">${Number(t.evaluation.overall_score).toFixed(1)}</span>
+              <span style="font-size:0.95rem;color:var(--text-secondary);font-weight:600;">/ 5.00</span>
+            </div>
+          ` : `
+            <div style="font-size:1rem;font-weight:800;color:var(--color-primary, #005930);margin:6px 0;">Qualitative &amp; MCQ Completed</div>
+          `}
           <div style="font-size:0.74rem;color:var(--text-secondary);margin-bottom:10px;">
             Submitted on ${t.evaluation.submitted_at || '—'}
           </div>
@@ -2151,9 +2160,10 @@ async function openCompanyEvaluationModal(evalId, onComplete) {
       5: 'Excellent / Outstanding',
     };
 
-    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : ev.term === 'endterm' ? 'Final Appraisal' : 'Monthly Performance Appraisal');
-    const termTitle = `Performance Appraisal — ${appraisalLabel}`;
-    const termBadge = `<span class="badge badge--success" style="font-size:0.7rem;font-weight:700;padding:2px 8px;margin-left:8px;text-transform:uppercase;">${ev.month_label ? `${ev.month_label} APPRAISAL` : 'MONTHLY APPRAISAL'}</span>`;
+    const isFinalTerm = ev.term === 'endterm';
+    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : isFinalTerm ? 'Final OJT Evaluation' : 'Monthly Performance Appraisal');
+    const termTitle = isFinalTerm ? `Final OJT Evaluation` : `Performance Appraisal — ${appraisalLabel}`;
+    const termBadge = `<span class="badge badge--success" style="font-size:0.7rem;font-weight:700;padding:2px 8px;margin-left:8px;text-transform:uppercase;">${isFinalTerm ? 'POST-OJT FINAL EVALUATION' : (ev.month_label ? `${escapeHtml(ev.month_label)} APPRAISAL` : 'MONTHLY APPRAISAL')}</span>`;
 
     backdrop.innerHTML = `
       <div class="modal modal--visible co-eval-modal" style="max-width:780px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);max-height:90vh;display:flex;flex-direction:column;">
@@ -2222,21 +2232,26 @@ async function openCompanyEvaluationModal(evalId, onComplete) {
                     ${idx + 1}. ${escapeHtml(q.question_text)}
                   </div>
 
-                  ${q.question_type === 'rating' ? `
-                    <div class="star-rating-control" data-qid="${q.id}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <div class="star-buttons-wrap" style="display:flex;gap:5px;">
-                        ${[1, 2, 3, 4, 5].map(starNum => `
-                          <button type="button" class="eval-star-btn" data-val="${starNum}" style="width:38px;height:38px;border-radius:6px;border:1px solid #CBD5E1;background:#fff;color:#94A3B8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease;">
-                            ${icon('starEmpty', 18)}
+                  ${q.question_type === 'rating' ? (() => {
+                    const sMin = Number(q.scale_min || 1);
+                    const sMax = Number(q.scale_max || 5);
+                    const vals = Array.from({ length: Math.max(1, sMax - sMin + 1) }, (_, idx) => sMin + idx);
+                    const isFiveStar = sMin === 1 && sMax <= 5;
+                    return `
+                    <div class="star-rating-control" data-qid="${q.id}" data-scale-max="${sMax}" data-is-star="${isFiveStar ? '1' : '0'}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div class="star-buttons-wrap" style="display:flex;gap:5px;flex-wrap:wrap;">
+                        ${vals.map(num => `
+                          <button type="button" class="eval-star-btn" data-val="${num}" style="width:36px;height:36px;border-radius:6px;border:1px solid #CBD5E1;background:#fff;color:${isFiveStar ? '#94A3B8' : '#334155'};font-weight:700;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease;">
+                            ${isFiveStar ? icon('starEmpty', 18) : num}
                           </button>
                         `).join('')}
                       </div>
                       <span class="rating-label-display" style="font-size:0.84rem;font-weight:700;color:var(--color-primary, #005930);margin-left:8px;">
-                        Select score (1–5)
+                        Select score (${sMin}–${sMax})
                       </span>
                       <input type="hidden" class="q-rating-input" name="rating_${q.id}" value="" />
-                    </div>
-                  ` : q.question_type === 'multiple_choice' ? `
+                    </div>`;
+                  })() : q.question_type === 'multiple_choice' ? `
                     <div class="mcq-options-control" style="display:flex;flex-direction:column;gap:8px;">
                       ${(q.options || []).map(opt => `
                         <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#FAFBFD;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;font-size:0.85rem;color:var(--text-primary);">
@@ -2302,37 +2317,55 @@ async function openCompanyEvaluationModal(evalId, onComplete) {
       </div>
     `;
 
-    // Star rating interactions
+    // Star / Numeric rating interactions
     backdrop.querySelectorAll('.star-rating-control').forEach(ctrl => {
       const buttons = ctrl.querySelectorAll('.eval-star-btn');
       const label = ctrl.querySelector('.rating-label-display');
       const hiddenInput = ctrl.querySelector('.q-rating-input');
+      const scaleMax = Number(ctrl.dataset.scaleMax || 5);
+      const isStar = ctrl.dataset.isStar !== '0';
+
+      const paintButtons = (activeVal, isHover = false) => {
+        buttons.forEach(b => {
+          const bVal = parseInt(b.dataset.val, 10);
+          const on = isStar ? (bVal <= activeVal) : (bVal === activeVal || (isHover && bVal <= activeVal));
+          if (isStar) {
+            b.style.color = on ? '#F59E0B' : '#94A3B8';
+            b.innerHTML = on ? icon('star', 18) : icon('starEmpty', 18);
+          } else {
+            b.style.color = (bVal === activeVal) ? '#ffffff' : (on ? '#005930' : '#334155');
+          }
+          if (!isHover) {
+            b.style.background = (isStar ? on : bVal === activeVal)
+              ? (isStar ? 'rgba(245,158,11,0.08)' : '#005930')
+              : '#fff';
+            b.style.borderColor = (isStar ? on : bVal === activeVal)
+              ? (isStar ? '#F59E0B' : '#005930')
+              : '#CBD5E1';
+          }
+        });
+      };
 
       buttons.forEach(btn => {
-        const val = parseInt(btn.dataset.val);
+        const val = parseInt(btn.dataset.val, 10);
 
         btn.addEventListener('mouseenter', () => {
-          buttons.forEach((b, i) => {
-            const on = (i + 1 <= val); b.style.color = on ? '#F59E0B' : '#94A3B8'; b.innerHTML = on ? icon('star', 18) : icon('starEmpty', 18);
-          });
+          paintButtons(val, true);
         });
 
         btn.addEventListener('mouseleave', () => {
-          const current = parseInt(hiddenInput.value) || 0;
-          buttons.forEach((b, i) => {
-            const on = (i + 1 <= current); b.style.color = on ? '#F59E0B' : '#94A3B8'; b.innerHTML = on ? icon('star', 18) : icon('starEmpty', 18);
-          });
+          const current = parseInt(hiddenInput.value, 10) || 0;
+          paintButtons(current, false);
         });
 
         btn.addEventListener('click', () => {
           hiddenInput.value = val;
-          buttons.forEach((b, i) => {
-            const isFilled = (i + 1 <= val);
-            b.style.color = isFilled ? '#F59E0B' : '#94A3B8'; b.innerHTML = isFilled ? icon('star', 18) : icon('starEmpty', 18);
-            b.style.background = isFilled ? 'rgba(245,158,11,0.08)' : '#fff';
-            b.style.borderColor = isFilled ? '#F59E0B' : '#CBD5E1';
-          });
-          label.textContent = `${val}/5 - ${scaleLabels[val] || ''}`;
+          paintButtons(val, false);
+          if (isStar && scaleMax === 5) {
+            label.textContent = `${val}/5 - ${scaleLabels[val] || ''}`;
+          } else {
+            label.textContent = `${val}/${scaleMax} Selected`;
+          }
         });
       });
     });
@@ -2483,7 +2516,9 @@ async function openCompanyViewSubmittedModal(evalId) {
           <div class="co-scorecard-banner" style="display:flex;align-items:center;justify-content:space-between;background:#FAFBFD;border:1px solid #E2E8F0;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
             <div>
               <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--text-secondary);letter-spacing:0.04em;">Certified Overall Score</div>
-              <div style="font-size:1.8rem;font-weight:800;color:var(--color-primary, #005930);">${Number(ev.overall_score || 5).toFixed(1)} <span style="font-size:0.9rem;color:var(--text-secondary);">/ 5.0</span></div>
+              ${ev.overall_score !== null && ev.overall_score !== undefined
+                ? `<div style="font-size:1.8rem;font-weight:800;color:var(--color-primary, #005930);">${Number(ev.overall_score).toFixed(1)} <span style="font-size:0.9rem;color:var(--text-secondary);">/ 5.0</span></div>`
+                : `<div style="font-size:1.1rem;font-weight:800;color:var(--color-primary, #005930);margin-top:4px;">Qualitative &amp; MCQ Feedback</div>`}
             </div>
             <div style="text-align:right;">
               <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--text-secondary);">Evaluator Signatory</div>
@@ -2508,7 +2543,7 @@ async function openCompanyViewSubmittedModal(evalId) {
                   <div style="font-size:0.85rem;font-weight:600;color:var(--text-primary);margin-bottom:6px;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
                   ${q.question_type === 'rating' ? `
                     <div style="display:flex;align-items:center;gap:6px;font-size:0.9rem;font-weight:700;color:#F59E0B;">
-                      <span style="display:inline-flex;align-items:center;">${icon('star', 15)}</span> ${ans?.rating_value || '—'} / 5
+                      <span style="display:inline-flex;align-items:center;">${icon('star', 15)}</span> ${ans?.rating_value ?? '—'} / ${q.scale_max || 5}
                     </div>
                   ` : `
                     <div style="font-size:0.84rem;color:var(--text-secondary);font-style:italic;">
@@ -3240,6 +3275,20 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
   let summaryInfo = {};
   let searchFilter = '';
   let validityFilter = 'all';
+  let selectedLogIds = new Set();
+
+  const isAttendancePendingLog = (log) =>
+    log?.status !== 'absent' &&
+    log?.status !== 'excused' &&
+    ((log?.approvalStatus || '') === 'pending_company' || !!log?.isTimeoutIneligible);
+
+  const isOvertimePendingLog = (log) =>
+    log?.status !== 'absent' &&
+    log?.status !== 'excused' &&
+    Number(log?.overtimeHours || 0) > 0 &&
+    (log?.overtimeStatus || '') === 'pending';
+
+  const isLogBatchSelectable = (log) => isAttendancePendingLog(log) || isOvertimePendingLog(log);
 
   const close = () => {
     if (window.__activeCompanyDtrModal?.studentId === studentId) {
@@ -3254,6 +3303,8 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
       if (!res?.success) throw new Error(res?.message || 'Unable to load student DTR logs.');
 
       logsData = Array.isArray(res.data) ? res.data : [];
+      const selectableIds = new Set(logsData.filter(isLogBatchSelectable).map(l => Number(l.id)));
+      selectedLogIds = new Set(Array.from(selectedLogIds).filter(id => selectableIds.has(id)));
       studentInfo = res.student || studentInfo;
       summaryInfo = res.summary || {};
       const reqHrs = Number(summaryInfo.requiredHours ?? 600);
@@ -3441,7 +3492,7 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
       const isFiltered = (searchFilter.trim() !== '' || validityFilter !== 'all');
       return `
         <tr>
-          <td colspan="9" class="co-dtr-empty-state">
+          <td colspan="10" class="co-dtr-empty-state">
             <div class="co-dtr-empty-icon">
               ${icon('calendar', 22)}
             </div>
@@ -3645,8 +3696,16 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
         isToday ? 'co-dtr-tr--today' : '',
       ].filter(Boolean).join(' ');
 
+      const canBatchSelect = isLogBatchSelectable(log);
+      const isLogChecked = canBatchSelect && selectedLogIds.has(Number(log.id));
+
       return `
-        <tr class="${rowClass}">
+        <tr class="${rowClass}" data-log-id="${log.id}">
+          <td class="co-dtr-td co-dtr-td--center" style="width:36px;padding:8px 6px;">
+            ${canBatchSelect
+              ? `<input type="checkbox" class="dtr-log-checkbox" data-log-id="${log.id}" ${isLogChecked ? 'checked' : ''} title="Select for batch approval" style="width:15px;height:15px;cursor:pointer;accent-color:#005930;" />`
+              : `<span style="color:#CBD5E1;font-size:0.7rem;">&middot;</span>`}
+          </td>
           <td class="co-dtr-td">
             <div class="co-dtr-date-box">
               <div class="co-dtr-date-main">
@@ -3670,6 +3729,16 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
   }
 
   function attachReviewButtonListeners() {
+    backdrop.querySelectorAll('.dtr-log-checkbox').forEach(cb => {
+      cb.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const logId = Number(cb.dataset.logId);
+        if (cb.checked) selectedLogIds.add(logId);
+        else selectedLogIds.delete(logId);
+        syncBatchDtrControls();
+      });
+    });
+
     backdrop.querySelectorAll('.js-review-attendance-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -4511,6 +4580,38 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
           background: #10B981;
           box-shadow: 0 0 0 2px rgba(16,185,129,0.25);
         }
+        .co-dtr-batch-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 24px;
+          background: #FFFDF5;
+          border-bottom: 1px solid #FDE68A;
+          flex-shrink: 0;
+          flex-wrap: wrap;
+        }
+        .co-dtr-batch-bar--selected {
+          background: #ECFDF5;
+          border-bottom-color: #A7F3D0;
+        }
+        .co-dtr-batch-bar__left {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          color: #92400E;
+        }
+        .co-dtr-batch-bar--selected .co-dtr-batch-bar__left {
+          color: #065F46;
+        }
+        .co-dtr-batch-bar__actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
         .co-dtr-empty-state {
           padding: 48px 20px;
           text-align: center;
@@ -4757,11 +4858,17 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
           </div>
         </div>
 
+        <!-- Batch Attendance & Overtime Approval Bar -->
+        <div id="dtr-batch-bar" class="co-dtr-batch-bar" style="display:none;"></div>
+
         <!-- DTR Table Body with Two-Tier Grouped Headers -->
         <div class="co-dtr-table-wrap">
           <table class="co-dtr-table">
             <thead class="co-dtr-thead">
               <tr>
+                <th rowspan="2" class="co-dtr-th" style="width:36px;min-width:36px;text-align:center;padding:8px 6px;">
+                  <input type="checkbox" id="dtr-check-all-pending" title="Select all pending logs in view" style="width:15px;height:15px;cursor:pointer;accent-color:#005930;" />
+                </th>
                 <th rowspan="2" class="co-dtr-th" style="width:145px;min-width:135px;">Date &amp; Day</th>
                 <th colspan="2" class="co-dtr-th co-dtr-th--group co-dtr-th--am">Morning Shift (AM)</th>
                 <th colspan="2" class="co-dtr-th co-dtr-th--group co-dtr-th--pm">Afternoon Shift (PM)</th>
@@ -4820,7 +4927,145 @@ async function openCompanyTraineeDtrModal(studentId, traineeFallback = null) {
       if (countLabelEl) {
         countLabelEl.innerHTML = `Showing <strong>${rows.length}</strong> of <strong>${logsData.length}</strong> daily records`;
       }
+      syncBatchDtrControls(rows);
     }
+
+    function syncBatchDtrControls(visibleRows = getFilteredLogs()) {
+      const batchBarEl = backdrop.querySelector('#dtr-batch-bar');
+      const checkAllEl = backdrop.querySelector('#dtr-check-all-pending');
+      if (!batchBarEl) return;
+
+      const visibleSelectable = visibleRows.filter(isLogBatchSelectable);
+      if (checkAllEl) {
+        checkAllEl.disabled = visibleSelectable.length === 0;
+        if (visibleSelectable.length > 0 && visibleSelectable.every(l => selectedLogIds.has(Number(l.id)))) {
+          checkAllEl.checked = true;
+          checkAllEl.indeterminate = false;
+        } else if (visibleSelectable.some(l => selectedLogIds.has(Number(l.id)))) {
+          checkAllEl.checked = false;
+          checkAllEl.indeterminate = true;
+        } else {
+          checkAllEl.checked = false;
+          checkAllEl.indeterminate = false;
+        }
+      }
+
+      const allPendingAtt = logsData.filter(isAttendancePendingLog);
+      const allPendingOt = logsData.filter(isOvertimePendingLog);
+      const selectedLogs = logsData.filter(l => selectedLogIds.has(Number(l.id)));
+      const selectedAtt = selectedLogs.filter(isAttendancePendingLog);
+      const selectedOt = selectedLogs.filter(isOvertimePendingLog);
+
+      if (allPendingAtt.length === 0 && allPendingOt.length === 0) {
+        batchBarEl.style.display = 'none';
+        batchBarEl.innerHTML = '';
+        return;
+      }
+
+      const hasSelection = selectedLogs.length > 0;
+      const targetAtt = hasSelection ? selectedAtt : allPendingAtt;
+      const targetOt = hasSelection ? selectedOt : allPendingOt;
+
+      batchBarEl.style.display = 'flex';
+      batchBarEl.classList.toggle('co-dtr-batch-bar--selected', hasSelection);
+      batchBarEl.innerHTML = `
+        <div class="co-dtr-batch-bar__left">
+          ${icon(hasSelection ? 'checkCircle' : 'alertTriangle', 15)}
+          <span>
+            ${hasSelection
+              ? `${selectedLogs.length} pending log(s) selected for batch action`
+              : `${allPendingAtt.length} pending attendance &middot; ${allPendingOt.length} pending overtime`}
+          </span>
+        </div>
+        <div class="co-dtr-batch-bar__actions">
+          ${hasSelection ? `
+            <button type="button" class="btn btn--ghost btn--xs" id="dtr-batch-clear-btn" style="font-size:0.74rem;color:#475569;">
+              Clear Selection
+            </button>
+          ` : `
+            <button type="button" class="btn btn--outline btn--xs" id="dtr-batch-select-all-btn" style="font-size:0.74rem;font-weight:600;">
+              Select All Pending (${allPendingAtt.length + allPendingOt.length > 0 ? logsData.filter(isLogBatchSelectable).length : 0})
+            </button>
+          `}
+          ${targetAtt.length > 0 ? `
+            <button type="button" class="btn btn--primary btn--xs" id="dtr-batch-approve-att-btn" style="background:#005930;border-color:#005930;gap:5px;font-size:0.75rem;font-weight:700;padding:5px 12px;">
+              ${icon('checkCircle', 13)} ${hasSelection ? `Approve Selected Attendance (${targetAtt.length})` : `Batch Approve All Attendance (${targetAtt.length})`}
+            </button>
+          ` : ''}
+          ${targetOt.length > 0 ? `
+            <button type="button" class="btn btn--primary btn--xs" id="dtr-batch-approve-ot-btn" style="background:#D97706;border-color:#D97706;gap:5px;font-size:0.75rem;font-weight:700;padding:5px 12px;">
+              ${icon('zap', 13)} ${hasSelection ? `Approve Selected OT (${targetOt.length})` : `Batch Approve All OT (${targetOt.length})`}
+            </button>
+          ` : ''}
+        </div>
+      `;
+
+      batchBarEl.querySelector('#dtr-batch-clear-btn')?.addEventListener('click', () => {
+        selectedLogIds.clear();
+        updateTableOnly();
+      });
+
+      batchBarEl.querySelector('#dtr-batch-select-all-btn')?.addEventListener('click', () => {
+        logsData.filter(isLogBatchSelectable).forEach(l => selectedLogIds.add(Number(l.id)));
+        updateTableOnly();
+      });
+
+      batchBarEl.querySelector('#dtr-batch-approve-att-btn')?.addEventListener('click', async () => {
+        const ids = targetAtt.map(l => Number(l.id));
+        if (!ids.length) return;
+        const estHrs = targetAtt.reduce((sum, l) => sum + Number((l.regularHours > 0 ? l.regularHours : (l.hours - Number(l.overtimeHours || 0))) || 0), 0);
+        if (!confirm(`Batch approve ${ids.length} attendance record(s) (~${estHrs.toFixed(2)} regular hrs) for ${studentInfo.name || 'this trainee'}?`)) {
+          return;
+        }
+        const btn = batchBarEl.querySelector('#dtr-batch-approve-att-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Approving...'; }
+        try {
+          const res = await apiPost('/company/ojt-trainees/attendance/batch-approve', { log_ids: ids });
+          if (!res?.success) throw new Error(res?.message || 'Batch attendance approval failed.');
+          selectedLogIds.clear();
+          showToast(res.message || `Approved ${res.approved_count || ids.length} attendance log(s).`);
+          apiCache.invalidate(['/company/ojt-trainees*']);
+          await fetchAndRenderDtr();
+        } catch (err) {
+          alert(err.message || 'Batch attendance approval failed.');
+          syncBatchDtrControls();
+        }
+      });
+
+      batchBarEl.querySelector('#dtr-batch-approve-ot-btn')?.addEventListener('click', async () => {
+        const ids = targetOt.map(l => Number(l.id));
+        if (!ids.length) return;
+        const estOt = targetOt.reduce((sum, l) => sum + Number(l.overtimeHours || 0), 0);
+        if (!confirm(`Batch approve ${ids.length} overtime claim(s) (~${estOt.toFixed(2)} OT hrs) for ${studentInfo.name || 'this trainee'}? Only logs with approved regular attendance can be credited.`)) {
+          return;
+        }
+        const btn = batchBarEl.querySelector('#dtr-batch-approve-ot-btn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Approving OT...'; }
+        try {
+          const res = await apiPost('/company/ojt-trainees/attendance/batch-approve-overtime', { log_ids: ids });
+          if (!res?.success) throw new Error(res?.message || 'Batch overtime approval failed.');
+          selectedLogIds.clear();
+          showToast(res.message || `Approved ${res.approved_count || ids.length} overtime claim(s).`);
+          apiCache.invalidate(['/company/ojt-trainees*']);
+          await fetchAndRenderDtr();
+        } catch (err) {
+          alert(err.message || 'Batch overtime approval failed.');
+          syncBatchDtrControls();
+        }
+      });
+    }
+
+    backdrop.querySelector('#dtr-check-all-pending')?.addEventListener('change', (e) => {
+      const visibleSelectable = getFilteredLogs().filter(isLogBatchSelectable);
+      if (e.target.checked) {
+        visibleSelectable.forEach(l => selectedLogIds.add(Number(l.id)));
+      } else {
+        visibleSelectable.forEach(l => selectedLogIds.delete(Number(l.id)));
+      }
+      updateTableOnly();
+    });
+
+    syncBatchDtrControls(filteredRows);
 
     searchInputEl?.addEventListener('input', (e) => {
       searchFilter = e.target.value;

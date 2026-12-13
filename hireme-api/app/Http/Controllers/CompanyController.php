@@ -1395,7 +1395,7 @@ class CompanyController extends Controller
 
         $logCountsByStudent = $studentIds->isNotEmpty()
             ? \App\Models\TimeLog::whereIn('user_id', $studentIds)
-                ->selectRaw('user_id, count(*) as total_logs, sum(hours_rendered) as sum_hours')
+                ->selectRaw("user_id, count(*) as total_logs, sum(hours_rendered) as sum_hours, sum(case when approval_status = 'pending_company' then 1 else 0 end) as pending_approval_count, sum(case when overtime_status = 'pending' and overtime_hours > 0 and (approval_status is null or approval_status != 'rejected') then 1 else 0 end) as pending_ot_count")
                 ->groupBy('user_id')
                 ->get()
                 ->keyBy('user_id')
@@ -1422,7 +1422,7 @@ class CompanyController extends Controller
                 ->keyBy('user_id');
 
             $logCountsByStudent = \App\Models\TimeLog::whereIn('user_id', $allTraineeStudentIds)
-                ->selectRaw('user_id, count(*) as total_logs, sum(hours_rendered) as sum_hours')
+                ->selectRaw("user_id, count(*) as total_logs, sum(hours_rendered) as sum_hours, sum(case when approval_status = 'pending_company' then 1 else 0 end) as pending_approval_count, sum(case when overtime_status = 'pending' and overtime_hours > 0 and (approval_status is null or approval_status != 'rejected') then 1 else 0 end) as pending_ot_count")
                 ->groupBy('user_id')
                 ->get()
                 ->keyBy('user_id');
@@ -1464,9 +1464,10 @@ class CompanyController extends Controller
                         $studentId = $i->student_user_id ?? $i->student?->id;
                         $sp = $i->student?->studentProfile;
                         $record = $i->student?->ojtRecord;
-                        $eval = $i->student?->studentEvaluations
-                            ? $i->student->studentEvaluations->where('company_user_id', $userId)->sortByDesc('created_at')->first()
-                            : null;
+                        $companyEvals = $i->student?->studentEvaluations
+                            ? $i->student->studentEvaluations->where('company_user_id', $userId)->sortByDesc('created_at')
+                            : collect();
+                        $eval = $companyEvals->firstWhere('status', 'pending') ?? $companyEvals->first();
 
                         $logAgg = $logCountsByStudent->get($studentId);
                         $completedHours = (float) ($record?->completed_hours ?? 0);
@@ -1521,7 +1522,9 @@ class CompanyController extends Controller
                             'evaluation'      => $eval ? [
                                 'id'            => $eval->id,
                                 'status'        => $eval->status,
-                                'overall_score' => $eval->overall_score ? (float) $eval->overall_score : null,
+                                'term'          => $eval->term ?? 'monthly',
+                                'month_label'   => $eval->month_label,
+                                'overall_score' => $eval->overall_score !== null ? (float) $eval->overall_score : null,
                                 'submitted_at'  => $eval->submitted_at?->format('M d, Y'),
                             ] : null,
                             'accepted_at'        => ($i->ojt_started_at ?? $i->updated_at)?->format('M d, Y'),
@@ -1545,6 +1548,8 @@ class CompanyController extends Controller
                             'has_confirmed_schedule'   => $hasConfirmedSchedule,
                             'schedule_status'          => $scheduleStatus,
                             'has_logged_hours'         => (int) ($logAgg?->total_logs ?? 0) > 0,
+                            'pending_approval_count'   => (int) ($logAgg?->pending_approval_count ?? 0),
+                            'pending_ot_count'         => (int) ($logAgg?->pending_ot_count ?? 0),
                             'pending_schedule_request' => $schedReq ? [
                                 'id'              => $schedReq->id,
                                 'request_type'    => $schedReq->request_type,
@@ -1582,9 +1587,10 @@ class CompanyController extends Controller
                     return null;
                 }
                 $sp = $student->studentProfile;
-                $eval = $student->studentEvaluations
-                    ? $student->studentEvaluations->where('company_user_id', $userId)->sortByDesc('created_at')->first()
-                    : null;
+                $companyEvals = $student->studentEvaluations
+                    ? $student->studentEvaluations->where('company_user_id', $userId)->sortByDesc('created_at')
+                    : collect();
+                $eval = $companyEvals->firstWhere('status', 'pending') ?? $companyEvals->first();
 
                 $logAgg = $logCountsByStudent->get($student->id);
                 $completedHours = (float) ($record->completed_hours ?? 0);
@@ -1634,7 +1640,9 @@ class CompanyController extends Controller
                     'evaluation'       => $eval ? [
                         'id'            => $eval->id,
                         'status'        => $eval->status,
-                        'overall_score' => $eval->overall_score ? (float) $eval->overall_score : null,
+                        'term'          => $eval->term ?? 'monthly',
+                        'month_label'   => $eval->month_label,
+                        'overall_score' => $eval->overall_score !== null ? (float) $eval->overall_score : null,
                         'submitted_at'  => $eval->submitted_at?->format('M d, Y'),
                     ] : null,
                     'accepted_at'      => $record->created_at?->format('M d, Y'),
@@ -1658,6 +1666,8 @@ class CompanyController extends Controller
                     'has_confirmed_schedule'   => $hasConfirmedSchedule,
                     'schedule_status'          => $hasConfirmedSchedule ? 'confirmed' : ($schedReq ? 'requested' : 'not_set'),
                     'has_logged_hours'         => (int) ($logAgg?->total_logs ?? 0) > 0,
+                    'pending_approval_count'   => (int) ($logAgg?->pending_approval_count ?? 0),
+                    'pending_ot_count'         => (int) ($logAgg?->pending_ot_count ?? 0),
                     'pending_schedule_request' => $schedReq ? [
                         'id'              => $schedReq->id,
                         'request_type'    => $schedReq->request_type,
@@ -3797,28 +3807,97 @@ class CompanyController extends Controller
     }
 
     /**
+     * Verify whether a TimeLog belongs to a trainee placed under the authenticated company.
+     */
+    private function isTimeLogOwnedByCompany(TimeLog $log, $companyUser, $companyPostingIds = null): bool
+    {
+        $postingIds = $companyPostingIds ?? OjtPosting::where('company_user_id', $companyUser->id)->pluck('id');
+
+        if (StudentOjtInterest::where('student_user_id', $log->user_id)
+            ->whereIn('ojt_posting_id', $postingIds)
+            ->exists()) {
+            return true;
+        }
+
+        $companyName = strtolower(trim((string) ($companyUser->companyProfile?->company_name ?? $companyUser->name ?? '')));
+        if ($companyName === '') {
+            return false;
+        }
+
+        $recordCompany = strtolower(trim((string) ($log->ojtRecord?->company_name ?? '')));
+        return $recordCompany !== '' && $recordCompany === $companyName;
+    }
+
+    /**
+     * Shared helper to approve a single attendance log and sync credited hours.
+     */
+    private function approveSingleAttendanceCore(TimeLog $log, int $companyUserId): array
+    {
+        if (in_array($log->status, ['absent', 'excused'], true)) {
+            return [
+                'skipped'          => true,
+                'already_approved' => false,
+                'delta_credited'   => 0.0,
+                'regular_hours'    => 0.0,
+                'hours_credited'   => (float) ($log->hours_credited ?? 0),
+                'has_pending_ot'   => false,
+            ];
+        }
+
+        if ($log->approval_status === 'approved' && !$log->is_timeout_ineligible) {
+            return [
+                'skipped'          => false,
+                'already_approved' => true,
+                'delta_credited'   => 0.0,
+                'regular_hours'    => $log->effectiveRegularHours(),
+                'hours_credited'   => (float) ($log->hours_credited ?? 0),
+                'has_pending_ot'   => ((float) ($log->overtime_hours ?? 0) > 0) && (($log->overtime_status ?? 'none') === 'pending'),
+            ];
+        }
+
+        $log->update([
+            'approval_status'         => 'approved',
+            'is_timeout_ineligible'   => false,
+            'ineligible_hours_escrow' => 0.00,
+            'approved_by_user_id'     => $companyUserId,
+            'approved_at'             => now(),
+            'rejection_reason'        => null,
+        ]);
+
+        $ojtRecord = $log->ojtRecord ?? OjtRecord::where('user_id', $log->user_id)->first();
+        $deltaCredited = $log->syncCreditedHours($ojtRecord);
+
+        return [
+            'skipped'          => false,
+            'already_approved' => false,
+            'delta_credited'   => $deltaCredited,
+            'regular_hours'    => $log->effectiveRegularHours(),
+            'hours_credited'   => (float) ($log->hours_credited ?? 0),
+            'has_pending_ot'   => ((float) ($log->overtime_hours ?? 0) > 0) && (($log->overtime_status ?? 'none') === 'pending'),
+        ];
+    }
+
+    /**
      * POST /api/company/ojt-trainees/attendance/{logId}/approve
      * Approve an out-of-range OJT attendance log and credit hours.
      */
     public function approveAttendance(Request $request, $logId)
     {
-        $userId = $request->user()->id;
+        $companyUser = $request->user();
+        $userId = $companyUser->id;
         $companyPostingIds = OjtPosting::where('company_user_id', $userId)->pluck('id');
 
         $log = TimeLog::with(['user.studentProfile', 'ojtRecord'])->findOrFail($logId);
 
-        $isCompanyTrainee = StudentOjtInterest::where('student_user_id', $log->user_id)
-            ->whereIn('ojt_posting_id', $companyPostingIds)
-            ->exists();
-
-        if (!$isCompanyTrainee) {
+        if (!$this->isTimeLogOwnedByCompany($log, $companyUser, $companyPostingIds)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This trainee is not enrolled in any of your active OJT listings.',
             ], 403);
         }
 
-        if ($log->approval_status === 'approved' && !$log->is_timeout_ineligible) {
+        $res = $this->approveSingleAttendanceCore($log, $userId);
+        if ($res['already_approved']) {
             return response()->json([
                 'success' => true,
                 'message' => 'Attendance is already approved.',
@@ -3826,20 +3905,10 @@ class CompanyController extends Controller
             ]);
         }
 
-        $log->update([
-            'approval_status'         => 'approved',
-            'is_timeout_ineligible'   => false,
-            'ineligible_hours_escrow' => 0.00,
-            'approved_by_user_id'     => $userId,
-            'approved_at'             => now(),
-            'rejection_reason'        => null,
-        ]);
-
-        $ojtRecord = $log->ojtRecord ?? OjtRecord::where('user_id', $log->user_id)->first();
-        $deltaCredited = $log->syncCreditedHours($ojtRecord);
-        $hoursToCredit = (float) ($log->hours_credited ?? 0);
-        $regularHours  = $log->effectiveRegularHours();
-        $hasPendingOt  = ((float) ($log->overtime_hours ?? 0) > 0) && (($log->overtime_status ?? 'none') === 'pending');
+        $deltaCredited = $res['delta_credited'];
+        $hoursToCredit = $res['hours_credited'];
+        $regularHours  = $res['regular_hours'];
+        $hasPendingOt  = $res['has_pending_ot'];
 
         // Dispatch notifications safely
         try {
@@ -3858,7 +3927,7 @@ class CompanyController extends Controller
             // Notify academic coordinator
             $studentUser = $log->user;
             if ($studentUser) {
-                $compName = $request->user()->name ?? 'Host Company';
+                $compName = $companyUser->companyProfile?->company_name ?? $companyUser->name ?? 'Host Company';
                 foreach ($this->getSupervisorIdsForStudent($studentUser) as $svId) {
                     AppNotification::send(
                         (int) $svId,
@@ -3880,6 +3949,286 @@ class CompanyController extends Controller
                 : "Attendance approved. {$hoursToCredit} hours credited to trainee.",
             'delta_credited' => $deltaCredited,
             'log'            => $log->fresh(),
+        ]);
+    }
+
+    /**
+     * POST /api/company/ojt-trainees/attendance/batch-approve
+     * Batch-approve multiple pending or unlogged-exit attendance logs.
+     */
+    public function batchApproveAttendance(Request $request)
+    {
+        $validated = $request->validate([
+            'log_ids'   => ['required', 'array', 'min:1'],
+            'log_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
+        $companyUser = $request->user();
+        $userId = $companyUser->id;
+        $companyPostingIds = OjtPosting::where('company_user_id', $userId)->pluck('id');
+        $logIds = array_values(array_unique(array_map('intval', $validated['log_ids'])));
+
+        $logs = TimeLog::with(['user.studentProfile', 'ojtRecord'])
+            ->whereIn('id', $logIds)
+            ->orderBy('log_date')
+            ->get();
+
+        if ($logs->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching attendance logs found.',
+            ], 404);
+        }
+
+        foreach ($logs as $log) {
+            if (!$this->isTimeLogOwnedByCompany($log, $companyUser, $companyPostingIds)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized: One or more selected logs do not belong to your company\'s trainees.',
+                ], 403);
+            }
+        }
+
+        $approvedIds = [];
+        $alreadyApprovedCount = 0;
+        $skippedCount = 0;
+        $totalDeltaCredited = 0.0;
+        $byStudent = [];
+
+        DB::transaction(function () use (
+            $logs,
+            $userId,
+            &$approvedIds,
+            &$alreadyApprovedCount,
+            &$skippedCount,
+            &$totalDeltaCredited,
+            &$byStudent
+        ) {
+            foreach ($logs as $log) {
+                $res = $this->approveSingleAttendanceCore($log, $userId);
+                if ($res['skipped']) {
+                    $skippedCount++;
+                    continue;
+                }
+                if ($res['already_approved']) {
+                    $alreadyApprovedCount++;
+                    continue;
+                }
+
+                $approvedIds[] = $log->id;
+                $totalDeltaCredited += (float) $res['delta_credited'];
+                $sid = (int) $log->user_id;
+                if (!isset($byStudent[$sid])) {
+                    $byStudent[$sid] = [
+                        'user'           => $log->user,
+                        'count'          => 0,
+                        'regular_hours'  => 0.0,
+                        'has_pending_ot' => false,
+                    ];
+                }
+                $byStudent[$sid]['count']++;
+                $byStudent[$sid]['regular_hours'] += (float) $res['regular_hours'];
+                if ($res['has_pending_ot']) {
+                    $byStudent[$sid]['has_pending_ot'] = true;
+                }
+            }
+        });
+
+        $approvedCount = count($approvedIds);
+        $totalDeltaCredited = round($totalDeltaCredited, 2);
+
+        if ($approvedCount > 0) {
+            try {
+                $compName = $companyUser->companyProfile?->company_name ?? $companyUser->name ?? 'Host Company';
+                foreach ($byStudent as $sid => $info) {
+                    $hrsFmt = number_format($info['regular_hours'], 2);
+                    $cnt = $info['count'];
+                    $otNote = $info['has_pending_ot'] ? ' Pending overtime claims remain subject to separate review.' : '';
+
+                    AppNotification::send(
+                        $sid,
+                        'attendance_approved',
+                        $cnt === 1 ? 'Attendance Approved' : "Batch Attendance Approved ({$cnt} Days)",
+                        "{$compName} verified and approved {$cnt} attendance record(s) ({$hrsFmt} regular hrs).{$otNote}",
+                        ['log_ids' => $approvedIds, 'count' => $cnt, 'regular_hours' => round($info['regular_hours'], 2)]
+                    );
+
+                    if ($info['user']) {
+                        foreach ($this->getSupervisorIdsForStudent($info['user']) as $svId) {
+                            AppNotification::send(
+                                (int) $svId,
+                                'attendance_approved',
+                                'Trainee Attendance Batch Verified',
+                                "{$compName} batch-approved {$cnt} attendance record(s) for {$info['user']->name} ({$hrsFmt} regular hrs).",
+                                ['student_id' => $sid, 'count' => $cnt]
+                            );
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('[CompanyController::batchApproveAttendance] Notification warning: ' . $e->getMessage());
+            }
+        }
+
+        $msg = $approvedCount > 0
+            ? "Batch approved {$approvedCount} attendance log(s) ({$totalDeltaCredited} hrs credited)."
+            : 'Selected attendance logs were already approved or ineligible.';
+
+        return response()->json([
+            'success'                => true,
+            'message'                => $msg,
+            'approved_count'         => $approvedCount,
+            'already_approved_count' => $alreadyApprovedCount,
+            'skipped_count'          => $skippedCount,
+            'total_delta_credited'   => $totalDeltaCredited,
+            'approved_log_ids'       => $approvedIds,
+        ]);
+    }
+
+    /**
+     * POST /api/company/ojt-trainees/attendance/batch-approve-overtime
+     * Batch-approve pending overtime hours for multiple eligible logs.
+     */
+    public function batchApproveOvertime(Request $request)
+    {
+        $validated = $request->validate([
+            'log_ids'   => ['required', 'array', 'min:1'],
+            'log_ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
+        $companyUser = $request->user();
+        $userId = $companyUser->id;
+        $companyPostingIds = OjtPosting::where('company_user_id', $userId)->pluck('id');
+        $logIds = array_values(array_unique(array_map('intval', $validated['log_ids'])));
+
+        $logs = TimeLog::with(['user.studentProfile', 'ojtRecord'])
+            ->whereIn('id', $logIds)
+            ->orderBy('log_date')
+            ->get();
+
+        if ($logs->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching attendance logs found.',
+            ], 404);
+        }
+
+        foreach ($logs as $log) {
+            if (!$this->isTimeLogOwnedByCompany($log, $companyUser, $companyPostingIds)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized: One or more selected logs do not belong to your company\'s trainees.',
+                ], 403);
+            }
+        }
+
+        $approvedIds = [];
+        $alreadyApprovedCount = 0;
+        $ineligibleCount = 0;
+        $totalCreditedDelta = 0.0;
+        $byStudent = [];
+
+        DB::transaction(function () use (
+            $logs,
+            $userId,
+            &$approvedIds,
+            &$alreadyApprovedCount,
+            &$ineligibleCount,
+            &$totalCreditedDelta,
+            &$byStudent
+        ) {
+            foreach ($logs as $log) {
+                if ($log->overtime_status === 'approved') {
+                    $alreadyApprovedCount++;
+                    continue;
+                }
+                $otHours = (float) ($log->overtime_hours ?? 0);
+                if ($otHours <= 0 || !$log->isOvertimeEligibleByAttendance()) {
+                    $ineligibleCount++;
+                    continue;
+                }
+
+                $log->update([
+                    'overtime_status'           => 'approved',
+                    'overtime_approved_at'      => now(),
+                    'overtime_approved_by'      => $userId,
+                    'overtime_rejection_reason' => null,
+                ]);
+
+                $ojtRecord = $log->ojtRecord ?? OjtRecord::where('user_id', $log->user_id)->first();
+                $appliedDelta = $log->syncCreditedHours($ojtRecord);
+
+                $approvedIds[] = $log->id;
+                $totalCreditedDelta += (float) $appliedDelta;
+                $sid = (int) $log->user_id;
+                if (!isset($byStudent[$sid])) {
+                    $byStudent[$sid] = [
+                        'user'     => $log->user,
+                        'count'    => 0,
+                        'credited' => 0.0,
+                        'claimed'  => 0.0,
+                    ];
+                }
+                $byStudent[$sid]['count']++;
+                $byStudent[$sid]['credited'] += (float) $appliedDelta;
+                $byStudent[$sid]['claimed'] += $otHours;
+            }
+        });
+
+        $approvedCount = count($approvedIds);
+        $totalCreditedDelta = round($totalCreditedDelta, 2);
+
+        if ($approvedCount > 0) {
+            try {
+                $compName = $companyUser->companyProfile?->company_name ?? $companyUser->name ?? 'Host Company';
+                foreach ($byStudent as $sid => $info) {
+                    $cnt = $info['count'];
+                    $credFmt = number_format($info['credited'], 2);
+
+                    AppNotification::send(
+                        $sid,
+                        'overtime_approved',
+                        $cnt === 1 ? 'Overtime Approved' : "Batch Overtime Approved ({$cnt} Days)",
+                        "{$compName} approved {$cnt} overtime claim(s) ({$credFmt} hrs credited).",
+                        ['log_ids' => $approvedIds, 'count' => $cnt, 'credited_hours' => round($info['credited'], 2)]
+                    );
+
+                    if ($info['user']) {
+                        foreach ($this->getSupervisorIdsForStudent($info['user']) as $svId) {
+                            AppNotification::send(
+                                (int) $svId,
+                                'overtime_approved',
+                                'Trainee Overtime Batch Verified',
+                                "{$compName} batch-approved {$cnt} overtime claim(s) for {$info['user']->name} ({$credFmt} hrs credited).",
+                                ['student_id' => $sid, 'count' => $cnt, 'credited_hours' => round($info['credited'], 2)]
+                            );
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('[CompanyController::batchApproveOvertime] Notification warning: ' . $e->getMessage());
+            }
+        }
+
+        if ($approvedCount === 0 && $ineligibleCount > 0) {
+            return response()->json([
+                'success'          => false,
+                'message'          => 'Overtime cannot be approved until underlying regular attendance is verified and approved.',
+                'approved_count'   => 0,
+                'ineligible_count' => $ineligibleCount,
+            ], 422);
+        }
+
+        return response()->json([
+            'success'                => true,
+            'message'                => $approvedCount > 0
+                ? "Batch approved {$approvedCount} overtime claim(s) ({$totalCreditedDelta} hrs credited)."
+                : 'No pending overtime claims were eligible for approval.',
+            'approved_count'         => $approvedCount,
+            'already_approved_count' => $alreadyApprovedCount,
+            'ineligible_count'       => $ineligibleCount,
+            'total_credited_delta'   => $totalCreditedDelta,
+            'approved_log_ids'       => $approvedIds,
         ]);
     }
 

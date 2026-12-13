@@ -254,6 +254,30 @@ export function openSupervisorHoursModal({
           </div>
         </div>
 
+        <!-- Double Hours (2x) Toggle -->
+        <label id="sh-double-wrap" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;border-radius:10px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);cursor:${!isBatch && !singleEligibility.ok ? 'not-allowed' : 'pointer'};transition:all 0.15s ease;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <input
+              type="checkbox"
+              id="sh-double-hours"
+              ${!isBatch && !singleEligibility.ok ? 'disabled' : ''}
+              style="accent-color:#D97706;width:16px;height:16px;cursor:pointer;flex-shrink:0;"
+            />
+            <div style="min-width:0;">
+              <div style="font-size:0.82rem;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
+                Double Hours (2&times;)
+                <span style="font-size:0.67rem;font-weight:800;padding:2px 7px;border-radius:99px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;">2&times; CREDIT</span>
+              </div>
+              <div style="font-size:0.73rem;color:var(--text-secondary);margin-top:1px;">
+                Multiplies entered activity hours by 2 (e.g., holiday or special institutional event).
+              </div>
+            </div>
+          </div>
+          <span id="sh-double-badge" style="font-size:0.78rem;font-weight:800;color:#005930;white-space:nowrap;flex-shrink:0;">
+            +4h credited
+          </span>
+        </label>
+
         <div>
           <label for="sh-title" style="display:block;font-size:0.8rem;font-weight:700;color:var(--text-primary);margin-bottom:5px;">
             Event / Seminar Title <span style="font-weight:400;color:var(--text-tertiary);">(optional)</span>
@@ -321,12 +345,43 @@ export function openSupervisorHoursModal({
   modal.addEventListener('click', e => { if (e.target === modal) close(); });
 
   const hoursInput = modal.querySelector('#sh-hours');
+  const doubleInput = modal.querySelector('#sh-double-hours');
+  const doubleWrap = modal.querySelector('#sh-double-wrap');
+  const doubleBadge = modal.querySelector('#sh-double-badge');
   const dateInput = modal.querySelector('#sh-date');
   const titleInput = modal.querySelector('#sh-title');
   const reasonInput = modal.querySelector('#sh-reason');
   const errEl = modal.querySelector('#sh-error');
   const submitBtn = modal.querySelector('#sh-submit');
   const submitLabel = modal.querySelector('#sh-submit-label');
+
+  const getEffectiveHours = () => {
+    const base = Number(hoursInput?.value || 0);
+    if (!Number.isFinite(base) || base <= 0) return 0;
+    return doubleInput?.checked ? Number((base * 2).toFixed(2)) : Number(base.toFixed(2));
+  };
+
+  const syncDoubleHoursUi = () => {
+    const base = Number(hoursInput?.value || 0);
+    const isDouble = Boolean(doubleInput?.checked);
+    const eff = getEffectiveHours();
+    if (doubleWrap) {
+      doubleWrap.style.borderColor = isDouble ? '#F59E0B' : 'var(--border-default,#e2e8f0)';
+      doubleWrap.style.background = isDouble ? 'rgba(254,243,199,0.55)' : 'var(--bg-secondary,#f8fafc)';
+    }
+    if (doubleBadge) {
+      if (eff <= 0) {
+        doubleBadge.textContent = isDouble ? '2× active' : '1× standard';
+        doubleBadge.style.color = 'var(--text-tertiary)';
+      } else if (isDouble) {
+        doubleBadge.textContent = `${fmtHours(base)}h × 2 = +${fmtHours(eff)}h`;
+        doubleBadge.style.color = '#92400E';
+      } else {
+        doubleBadge.textContent = `+${fmtHours(eff)}h credited`;
+        doubleBadge.style.color = '#005930';
+      }
+    }
+  };
 
   // Hour preset chips
   modal.querySelectorAll('.sh-hr-chip').forEach(chip => {
@@ -379,7 +434,7 @@ export function openSupervisorHoursModal({
     };
 
     const updateBatchSummaryUi = () => {
-      const hrs = Number(hoursInput?.value || 0);
+      const hrs = getEffectiveHours();
       const count = selectedIds.size;
       if (selectedPill) selectedPill.textContent = `${count} selected`;
       if (submitLabel) submitLabel.textContent = count > 0 ? `Add Hours to ${count} Trainee(s)` : 'Select Trainees';
@@ -404,7 +459,7 @@ export function openSupervisorHoursModal({
 
     const renderTraineeChecklist = () => {
       currentFilteredList = getFilteredTrainees();
-      const hrs = Number(hoursInput?.value || 0);
+      const hrs = getEffectiveHours();
 
       if (!currentFilteredList.length) {
         listWrap.innerHTML = `<div style="padding:18px;text-align:center;font-size:0.8rem;color:var(--text-tertiary);">No trainees match these filters.</div>`;
@@ -476,6 +531,7 @@ export function openSupervisorHoursModal({
   }
 
   function updateLivePreview() {
+    syncDoubleHoursUi();
     if (isBatch) {
       // Re-run cap notice and badges
       const listWrap = modal.querySelector('#sh-trainee-list');
@@ -487,7 +543,9 @@ export function openSupervisorHoursModal({
     }
     const previewEl = modal.querySelector('#sh-single-preview');
     if (!previewEl || !singleEligibility.ok) return;
-    const hrs = Number(hoursInput.value || 0);
+    const baseHrs = Number(hoursInput.value || 0);
+    const isDouble = Boolean(doubleInput?.checked);
+    const hrs = getEffectiveHours();
     if (!hrs || hrs <= 0) {
       previewEl.textContent = 'Enter positive hours to preview updated progress.';
       return;
@@ -498,33 +556,37 @@ export function openSupervisorHoursModal({
       previewEl.style.background = '#FEF2F2';
       previewEl.style.borderColor = '#FECACA';
       previewEl.style.color = '#991B1B';
-      previewEl.innerHTML = `<strong>Exceeds 100h limit:</strong> Only <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in coordinator allocation.`;
+      previewEl.innerHTML = `<strong>Exceeds 100h limit:</strong> ${isDouble ? `${fmtHours(baseHrs)}h &times; 2 = <strong>${fmtHours(hrs)} hrs</strong>, but only` : 'Only'} <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in coordinator allocation.`;
     } else {
       previewEl.style.background = 'rgba(2,132,199,0.06)';
       previewEl.style.borderColor = 'rgba(2,132,199,0.2)';
       previewEl.style.color = '#0369A1';
-      previewEl.innerHTML = `After adding: Coordinator <strong>${fmtHours(singleCurrent)} → ${fmtHours(nextSup)} / ${singleCap} hrs</strong> · Total OJT: <strong>${fmtHours(nextTotal)} / 600 hrs</strong>`;
+      previewEl.innerHTML = `Crediting <strong>+${fmtHours(hrs)} hrs</strong>${isDouble ? ` (${fmtHours(baseHrs)}h &times; 2 Double Hours)` : ''} &middot; Coordinator <strong>${fmtHours(singleCurrent)} &rarr; ${fmtHours(nextSup)} / ${singleCap} hrs</strong> &middot; Total OJT: <strong>${fmtHours(nextTotal)} / 600 hrs</strong>`;
     }
   }
 
   hoursInput?.addEventListener('input', updateLivePreview);
+  doubleInput?.addEventListener('change', updateLivePreview);
+  syncDoubleHoursUi();
   if (!isBatch) updateLivePreview();
 
   submitBtn?.addEventListener('click', async () => {
     errEl.style.display = 'none';
-    const hrs = Number(hoursInput.value);
+    const baseHrs = Number(hoursInput.value);
+    const isDouble = Boolean(doubleInput?.checked);
+    const effectiveHrs = getEffectiveHours();
     const reason = reasonInput.value.trim();
     const title = titleInput.value.trim();
     const activityDate = dateInput.value;
 
-    if (!hrs || !Number.isFinite(hrs) || hrs <= 0) {
+    if (!baseHrs || !Number.isFinite(baseHrs) || baseHrs <= 0) {
       errEl.textContent = 'Please enter a valid number of hours greater than 0.';
       errEl.style.display = 'block';
       hoursInput.focus();
       return;
     }
-    if (!isBatch && hrs > singleRemaining) {
-      errEl.textContent = `Cannot add ${fmtHours(hrs)} hrs. Only ${fmtHours(singleRemaining)} coordinator hrs remaining.`;
+    if (!isBatch && effectiveHrs > singleRemaining) {
+      errEl.textContent = `Cannot add ${fmtHours(effectiveHrs)} hrs${isDouble ? ` (${fmtHours(baseHrs)}h × 2)` : ''}. Only ${fmtHours(singleRemaining)} coordinator hrs remaining.`;
       errEl.style.display = 'block';
       hoursInput.focus();
       return;
@@ -547,7 +609,8 @@ export function openSupervisorHoursModal({
 
     try {
       const payload = {
-        hours: hrs,
+        hours: baseHrs,
+        is_double_hours: isDouble,
         title: title || null,
         reason,
         activity_date: activityDate || todayIsoDate(),
@@ -586,6 +649,8 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
   const supCap = getSupCap(student);
   const currentTotal = getSupHours(student);
   const entryHrs = Number(entry?.hours || 0);
+  const entryBaseHrs = Number(entry?.base_hours ?? entryHrs);
+  const entryIsDouble = Boolean(entry?.is_double_hours);
   const otherHours = Math.max(0, Number((currentTotal - entryHrs).toFixed(2)));
   const maxAllowed = Math.max(0.25, Number((supCap - otherHours).toFixed(2)));
 
@@ -612,14 +677,24 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
       <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;">
         <div class="sup-modal-grid-2">
           <div>
-            <label for="she-hours" style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Hours <span style="color:#EF4444;">*</span></label>
-            <input type="number" id="she-hours" min="0.25" max="${maxAllowed}" step="0.25" value="${entryHrs}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.86rem;font-weight:700;color:var(--text-primary);box-sizing:border-box;" />
+            <label for="she-hours" style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Base Hours <span style="color:#EF4444;">*</span></label>
+            <input type="number" id="she-hours" min="0.25" max="100" step="0.25" value="${entryBaseHrs}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.86rem;font-weight:700;color:var(--text-primary);box-sizing:border-box;" />
           </div>
           <div>
             <label for="she-date" style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Activity Date <span style="color:#EF4444;">*</span></label>
             <input type="date" id="she-date" value="${esc(entry?.activity_date || todayIsoDate())}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);font-size:0.84rem;color:var(--text-primary);box-sizing:border-box;" />
           </div>
         </div>
+
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:9px;border:1px solid var(--border-default,#e2e8f0);background:var(--bg-secondary,#f8fafc);cursor:pointer;">
+          <span style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;color:var(--text-primary);">
+            <input type="checkbox" id="she-double" ${entryIsDouble ? 'checked' : ''} style="accent-color:#D97706;width:15px;height:15px;cursor:pointer;" />
+            Double Hours (2&times;)
+          </span>
+          <span id="she-double-preview" style="font-size:0.76rem;font-weight:700;color:#0284C7;">
+            +${fmtHours(entryHrs)}h credited
+          </span>
+        </label>
 
         <div>
           <label for="she-title" style="display:block;font-size:0.78rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Event / Seminar Title <span style="font-weight:400;color:var(--text-tertiary);">(optional)</span></label>
@@ -651,20 +726,48 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
 
   const saveBtn = modal.querySelector('#she-save');
   const errEl = modal.querySelector('#she-error');
+  const editHrsEl = modal.querySelector('#she-hours');
+  const editDoubleEl = modal.querySelector('#she-double');
+  const editPreviewEl = modal.querySelector('#she-double-preview');
+
+  const syncEditPreview = () => {
+    const base = Number(editHrsEl?.value || 0);
+    const isDouble = Boolean(editDoubleEl?.checked);
+    const eff = base > 0 ? Number((isDouble ? base * 2 : base).toFixed(2)) : 0;
+    if (editPreviewEl) {
+      if (eff <= 0) {
+        editPreviewEl.textContent = 'Enter positive hours';
+        editPreviewEl.style.color = 'var(--text-tertiary)';
+      } else if (eff > maxAllowed) {
+        editPreviewEl.textContent = `${fmtHours(eff)}h exceeds max ${fmtHours(maxAllowed)}h`;
+        editPreviewEl.style.color = '#DC2626';
+      } else {
+        editPreviewEl.textContent = isDouble
+          ? `${fmtHours(base)}h × 2 = +${fmtHours(eff)}h`
+          : `+${fmtHours(eff)}h credited`;
+        editPreviewEl.style.color = isDouble ? '#92400E' : '#0284C7';
+      }
+    }
+  };
+  editHrsEl?.addEventListener('input', syncEditPreview);
+  editDoubleEl?.addEventListener('change', syncEditPreview);
+  syncEditPreview();
 
   saveBtn?.addEventListener('click', async () => {
     errEl.style.display = 'none';
-    const hrs = Number(modal.querySelector('#she-hours').value);
+    const baseHrs = Number(editHrsEl.value);
+    const isDouble = Boolean(editDoubleEl?.checked);
+    const effectiveHrs = Number((isDouble ? baseHrs * 2 : baseHrs).toFixed(2));
     const title = modal.querySelector('#she-title').value.trim();
     const reason = modal.querySelector('#she-reason').value.trim();
     const activityDate = modal.querySelector('#she-date').value;
 
-    if (!hrs || !Number.isFinite(hrs) || hrs <= 0) {
+    if (!baseHrs || !Number.isFinite(baseHrs) || baseHrs <= 0) {
       errEl.textContent = 'Hours must be greater than 0.';
       errEl.style.display = 'block';
       return;
     }
-    if (hrs > maxAllowed) {
+    if (effectiveHrs > maxAllowed) {
       errEl.textContent = `Cannot exceed ${fmtHours(maxAllowed)} hrs for this entry (100h cap).`;
       errEl.style.display = 'block';
       return;
@@ -680,7 +783,8 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
     saveBtn.innerHTML = `${icon('clock', 14)} Saving…`;
 
     const res = await apiPut(`/supervisor/supervisor-hours/${entry.id}`, {
-      hours: hrs,
+      hours: baseHrs,
+      is_double_hours: isDouble,
       title: title || null,
       reason,
       activity_date: activityDate || todayIsoDate(),

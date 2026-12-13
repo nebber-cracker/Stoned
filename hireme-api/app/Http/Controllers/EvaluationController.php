@@ -602,6 +602,10 @@ class EvaluationController extends Controller
             $evalStatus = $pendingEvals->count() > 0 ? 'pending' : ($submittedEvals->count() > 0 ? 'submitted' : 'not_sent');
             $latestEval = $allEvals->last();
 
+            $finalEval = $allEvals->where('term', 'endterm')->sortByDesc('created_at')->first();
+            $finalEvalStatus = $finalEval ? ($finalEval->is_waived ? 'waived' : $finalEval->status) : 'not_sent';
+            $isReadyForFinalEval = $hasPlacement && $isHoursCompleted && $finalEvalStatus === 'not_sent' && $pendingEvals->count() === 0 && (bool) $companyUserId;
+
             $rawSection = $sp?->section ?? null;
             $cleanSection = $rawSection ? trim(preg_replace('/^(?:Section|BSIT|BSCS|BSIS|BSCpE)\s*/i', '', $rawSection)) : null;
 
@@ -624,8 +628,11 @@ class EvaluationController extends Controller
                 'accreditedHours'    => $accreditedHours,
                 'totalCurriculumRendered' => $totalCurriculumRendered,
                 'progressPercent'    => $requiredHours > 0 ? min(100, (int) round(($completedHours / $requiredHours) * 100)) : 0,
-                'isMidtermEligible'  => $hasPlacement,
-                'isHoursCompleted'   => $isHoursCompleted,
+                'isMidtermEligible'       => $hasPlacement,
+                'isHoursCompleted'        => $isHoursCompleted,
+                'final_evaluation_status' => $finalEvalStatus,
+                'final_evaluation_id'     => $finalEval?->id,
+                'is_ready_for_final_eval' => $isReadyForFinalEval,
 
                 // Monthly Evaluation Structure
                 'monthly_evaluations'   => $monthlyEvaluations,
@@ -694,12 +701,14 @@ class EvaluationController extends Controller
             'totalDispatched'    => $data->sum('evaluations_count'),
             'totalSubmitted'     => $data->sum('submitted_count'),
             'allCompleted'       => $data->filter(fn($t) => $t['isHoursCompleted'] && $t['submitted_count'] > 0 && $t['pending_count'] === 0)->count(),
-            // Legacy KPI keys for backward compatibility
-            'readyToSend'        => $data->filter(fn($t) => $t['hasPlacement'] && $t['evaluations_count'] === 0)->count(),
+            'readyToSend'        => $data->filter(fn($t) => $t['is_ready_for_final_eval'])->count(),
+            'finalReady'         => $data->filter(fn($t) => $t['is_ready_for_final_eval'])->count(),
+            'finalPending'       => $data->filter(fn($t) => $t['final_evaluation_status'] === 'pending')->count(),
+            'finalDone'          => $data->filter(fn($t) => $t['final_evaluation_status'] === 'submitted')->count(),
             'midtermReady'       => $data->filter(fn($t) => $t['evaluations_count'] === 0)->count(),
             'midtermPending'     => $data->filter(fn($t) => $t['pending_count'] > 0)->count(),
             'midtermDone'        => $data->filter(fn($t) => $t['submitted_count'] > 0)->count(),
-            'endtermReady'       => $data->where('isHoursCompleted', true)->filter(fn($t) => $t['pending_count'] === 0)->count(),
+            'endtermReady'       => $data->filter(fn($t) => $t['is_ready_for_final_eval'])->count(),
             'endtermPending'     => $data->filter(fn($t) => $t['pending_count'] > 0)->count(),
             'endtermDone'        => $data->filter(fn($t) => $t['submitted_count'] > 0)->count(),
         ];
@@ -731,16 +740,13 @@ class EvaluationController extends Controller
 
         $validated = $request->validate([
             'month_label'       => ['nullable', 'string', 'max:100'],
-            'term'              => ['nullable', 'string', 'max:50'],
+            'term'              => ['nullable', 'string', 'in:endterm,monthly,midterm'],
+            'evaluation_type'   => ['nullable', 'string', 'in:endterm,monthly,midterm'],
+            'allow_early'       => ['nullable', 'boolean'],
             'company_user_id'   => ['nullable', 'integer'],
             'template_id'       => ['nullable', 'integer'],
             'coordinator_notes' => ['nullable', 'string', 'max:1000'],
         ]);
-
-        $monthLabel = trim($validated['month_label'] ?? $validated['term'] ?? now()->format('F Y'));
-        if (empty($monthLabel)) {
-            $monthLabel = now()->format('F Y');
-        }
 
         // Find accepted OJT interest
         $acceptedInterest = $student->ojtInterests
@@ -796,19 +802,6 @@ class EvaluationController extends Controller
             ], 422);
         }
 
-        // Check if an identical evaluation is ALREADY PENDING for this student in this exact month
-        $existingPending = StudentEvaluation::where('student_user_id', $student->id)
-            ->where('month_label', $monthLabel)
-            ->where('status', 'pending')
-            ->first();
-
-        if ($existingPending) {
-            return response()->json([
-                'success' => false,
-                'message' => "An evaluation for \"{$monthLabel}\" is already pending with {$companyName} for {$student->name}.",
-            ], 422);
-        }
-
         $templateId = $validated['template_id'] ?? null;
         if ($templateId) {
             $template = EvaluationTemplate::with(['questions' => fn($q) => $q->orderBy('sort_order')->orderBy('id')])
@@ -822,6 +815,67 @@ class EvaluationController extends Controller
             $template = $this->resolveActiveTemplate($supervisor->id, $course);
         }
 
+        $completedHours = (float) ($record?->completed_hours ?? 0);
+        if ($completedHours == 0 && $record) {
+            $completedHours = (float) TimeLog::where('user_id', $student->id)
+                ->where('ojt_record_id', $record->id)
+                ->sum('hours_rendered');
+        }
+        $storedRequired = (int) ($record?->required_hours ?? 0);
+        $requiredHours  = ($storedRequired > 0 && $storedRequired <= 2000) ? $storedRequired : 600;
+        $isHoursCompleted = $requiredHours > 0 && (
+            $completedHours >= $requiredHours || in_array($record?->status, ['completed', 'finished'], true)
+        );
+
+        $evalType = $validated['evaluation_type']
+            ?? $validated['term']
+            ?? ($template->term === 'endterm' ? 'endterm' : ($isHoursCompleted ? 'endterm' : 'monthly'));
+
+        if ($evalType === 'endterm' && !$isHoursCompleted && !$request->boolean('allow_early')) {
+            return response()->json([
+                'success'                    => false,
+                'requires_early_confirmation'=> true,
+                'completed_hours'            => $completedHours,
+                'required_hours'             => $requiredHours,
+                'message'                    => "{$student->name} has completed {$completedHours} of {$requiredHours} required OJT hours. Confirm early dispatch to send a Final OJT Evaluation before 100% completion.",
+            ], 422);
+        }
+
+        $monthLabel = trim((string) ($validated['month_label'] ?? ''));
+        if ($monthLabel === '') {
+            $monthLabel = $evalType === 'endterm' ? 'Final OJT Evaluation' : ($evalType === 'midterm' ? 'Midterm Appraisal' : now()->format('F Y'));
+        }
+
+        if ($evalType === 'endterm') {
+            $existingFinal = StudentEvaluation::where('student_user_id', $student->id)
+                ->where('company_user_id', $companyUserId)
+                ->where('term', 'endterm')
+                ->whereIn('status', ['pending', 'submitted'])
+                ->first();
+            if ($existingFinal) {
+                $stateMsg = $existingFinal->status === 'submitted'
+                    ? "A Final OJT Evaluation has already been submitted by {$companyName} for {$student->name}."
+                    : "A Final OJT Evaluation is already pending with {$companyName} for {$student->name}.";
+                return response()->json([
+                    'success' => false,
+                    'message' => $stateMsg,
+                ], 422);
+            }
+        } else {
+            // Check if an identical monthly evaluation is ALREADY PENDING for this student in this exact month
+            $existingPending = StudentEvaluation::where('student_user_id', $student->id)
+                ->where('month_label', $monthLabel)
+                ->where('status', 'pending')
+                ->first();
+
+            if ($existingPending) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "An evaluation for \"{$monthLabel}\" is already pending with {$companyName} for {$student->name}.",
+                ], 422);
+            }
+        }
+
         $sequence = StudentEvaluation::where('student_user_id', $student->id)
             ->where('month_label', $monthLabel)
             ->count() + 1;
@@ -833,7 +887,7 @@ class EvaluationController extends Controller
             'supervisor_user_id'  => $supervisor->id,
             'ojt_record_id'       => $record?->id,
             'ojt_posting_id'      => $posting?->id,
-            'term'                => 'monthly',
+            'term'                => $evalType,
             'month_label'         => $monthLabel,
             'evaluation_sequence' => $sequence,
             'coordinator_notes'   => $validated['coordinator_notes'] ?? null,
@@ -842,11 +896,12 @@ class EvaluationController extends Controller
             'sent_at'             => now(),
         ]);
 
-        $completedHours = (float) ($record?->completed_hours ?? 0);
-        $requiredHours  = (int) ($record?->required_hours ?? 600);
-
-        $evalTitle = "Monthly OJT Performance Evaluation Request — {$monthLabel}";
-        $evalDesc = "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their {$monthLabel} performance evaluation.";
+        $evalTitle = $evalType === 'endterm'
+            ? "Final OJT Performance Evaluation Request"
+            : "Monthly OJT Performance Evaluation Request — {$monthLabel}";
+        $evalDesc = $evalType === 'endterm'
+            ? "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their Final OJT Performance Evaluation."
+            : "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their {$monthLabel} performance evaluation.";
 
         // Send AppNotification to company
         AppNotification::send(
@@ -860,7 +915,7 @@ class EvaluationController extends Controller
                 'student_name'  => $student->name,
                 'posting_id'    => $posting?->id,
                 'month_label'   => $monthLabel,
-                'term'          => 'monthly',
+                'term'          => $evalType,
             ]
         );
 
@@ -868,19 +923,19 @@ class EvaluationController extends Controller
         AppNotification::send(
             $student->id,
             'ojt_evaluation_sent',
-            "{$monthLabel} OJT Evaluation Request Sent",
-            "Your OJT Coordinator has requested your {$monthLabel} performance evaluation from {$companyName}. You will be notified once they submit it.",
+            "{$monthLabel} Sent",
+            "Your OJT Coordinator has requested your {$monthLabel} from {$companyName}. You will be notified once they submit it.",
             [
                 'evaluation_id' => $evaluation->id,
                 'company_name'  => $companyName,
                 'month_label'   => $monthLabel,
-                'term'          => 'monthly',
+                'term'          => $evalType,
             ]
         );
 
         return response()->json([
             'success' => true,
-            'message' => "{$monthLabel} evaluation request successfully sent to {$companyName} for {$student->name}.",
+            'message' => "{$monthLabel} request successfully sent to {$companyName} for {$student->name}.",
             'data'    => $evaluation,
         ]);
     }
@@ -986,11 +1041,6 @@ class EvaluationController extends Controller
         $supervisor = $request->user();
         $course = $this->getSupervisorCourse($request);
 
-        $monthLabel = trim($request->month_label ?: $request->term ?: now()->format('F Y'));
-        if (empty($monthLabel)) {
-            $monthLabel = now()->format('F Y');
-        }
-
         // 1. Resolve chosen template
         $templateId = $request->template_id;
         if ($templateId) {
@@ -1003,6 +1053,19 @@ class EvaluationController extends Controller
                 ->findOrFail($templateId);
         } else {
             $template = $this->resolveActiveTemplate($supervisor->id, $course);
+        }
+
+        $evalType = $request->input('evaluation_type')
+            ?? $request->input('term')
+            ?? ($template->term === 'endterm' ? 'endterm' : 'monthly');
+        if (!in_array($evalType, ['endterm', 'monthly', 'midterm'], true)) {
+            $evalType = 'monthly';
+        }
+        $allowEarly = $request->boolean('allow_early');
+
+        $monthLabel = trim((string) ($request->month_label ?? ''));
+        if ($monthLabel === '') {
+            $monthLabel = $evalType === 'endterm' ? 'Final OJT Evaluation' : ($evalType === 'midterm' ? 'Midterm Appraisal' : now()->format('F Y'));
         }
 
         // 2. Query students
@@ -1031,6 +1094,36 @@ class EvaluationController extends Controller
 
         $students = $studentsQuery->get();
 
+        // Check early-completion warning when sending Final (endterm) evaluations in batch
+        if ($evalType === 'endterm' && !$allowEarly) {
+            $incompleteStudents = [];
+            foreach ($students as $student) {
+                $record = $student->ojtRecord;
+                $compHrs = (float) ($record?->completed_hours ?? 0);
+                if ($compHrs == 0 && $record) {
+                    $compHrs = (float) TimeLog::where('user_id', $student->id)
+                        ->where('ojt_record_id', $record->id)
+                        ->sum('hours_rendered');
+                }
+                $reqHrs = (int) ($record?->required_hours ?? 600);
+                $done = $reqHrs > 0 && ($compHrs >= $reqHrs || in_array($record?->status, ['completed', 'finished'], true));
+                if (!$done) {
+                    $incompleteStudents[] = "{$student->name} ({$compHrs}/{$reqHrs}h)";
+                }
+            }
+            if (!empty($incompleteStudents)) {
+                $preview = implode(', ', array_slice($incompleteStudents, 0, 3));
+                $extra = count($incompleteStudents) > 3 ? ' +' . (count($incompleteStudents) - 3) . ' more' : '';
+                return response()->json([
+                    'success'                     => false,
+                    'requires_early_confirmation' => true,
+                    'incomplete_count'            => count($incompleteStudents),
+                    'incomplete_students'         => $incompleteStudents,
+                    'message'                     => count($incompleteStudents) . " selected trainee(s) have not yet finished 100% of required OJT hours ({$preview}{$extra}). Confirm early dispatch to send Final Evaluations anyway.",
+                ], 422);
+            }
+        }
+
         $sentCount = 0;
         $skippedCount = 0;
 
@@ -1058,15 +1151,35 @@ class EvaluationController extends Controller
             }
 
             $completedHours = (float) ($record?->completed_hours ?? 0);
+            if ($completedHours == 0 && $record) {
+                $completedHours = (float) TimeLog::where('user_id', $student->id)
+                    ->where('ojt_record_id', $record->id)
+                    ->sum('hours_rendered');
+            }
             $requiredHours  = (int) ($record?->required_hours ?? 600);
 
-            // Check if student already has a pending evaluation for this exact month
-            $hasPendingForMonth = $student->studentEvaluations
-                ->where('month_label', $monthLabel)
-                ->where('status', 'pending')
-                ->isNotEmpty();
+            if ($evalType === 'endterm') {
+                $hasExistingFinal = $student->studentEvaluations
+                    ->where('company_user_id', $companyUserId)
+                    ->where('term', 'endterm')
+                    ->whereIn('status', ['pending', 'submitted'])
+                    ->isNotEmpty();
+                if ($hasExistingFinal) {
+                    $skippedCount++;
+                    continue;
+                }
+            } else {
+                // Check if student already has a pending evaluation for this exact month
+                $hasPendingForMonth = $student->studentEvaluations
+                    ->where('month_label', $monthLabel)
+                    ->where('status', 'pending')
+                    ->isNotEmpty();
 
-            if ($hasPendingForMonth) continue;
+                if ($hasPendingForMonth) {
+                    $skippedCount++;
+                    continue;
+                }
+            }
 
             $seq = $student->studentEvaluations->where('month_label', $monthLabel)->count() + 1;
 
@@ -1078,7 +1191,7 @@ class EvaluationController extends Controller
                 'supervisor_user_id'  => $supervisor->id,
                 'ojt_record_id'       => $record?->id,
                 'ojt_posting_id'      => $posting?->id,
-                'term'                => 'monthly',
+                'term'                => $evalType,
                 'month_label'         => $monthLabel,
                 'evaluation_sequence' => $seq,
                 'coordinator_notes'   => $request->coordinator_notes ?? null,
@@ -1087,8 +1200,12 @@ class EvaluationController extends Controller
                 'sent_at'             => now(),
             ]);
 
-            $evalTitle = "Monthly OJT Performance Evaluation Request — {$monthLabel}";
-            $evalDesc = "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their {$monthLabel} performance evaluation.";
+            $evalTitle = $evalType === 'endterm'
+                ? 'Final OJT Performance Evaluation Request'
+                : "Monthly OJT Performance Evaluation Request — {$monthLabel}";
+            $evalDesc = $evalType === 'endterm'
+                ? "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their Final OJT Performance Evaluation."
+                : "Trainee {$student->name} ({$completedHours}/{$requiredHours} hrs completed). Please complete their {$monthLabel} performance evaluation.";
 
             AppNotification::send(
                 $companyUserId,
@@ -1100,7 +1217,7 @@ class EvaluationController extends Controller
                     'student_id'    => $student->id,
                     'student_name'  => $student->name,
                     'month_label'   => $monthLabel,
-                    'term'          => 'monthly',
+                    'term'          => $evalType,
                 ]
             );
 
@@ -1108,13 +1225,13 @@ class EvaluationController extends Controller
             AppNotification::send(
                 $student->id,
                 'ojt_evaluation_sent',
-                "{$monthLabel} OJT Evaluation Request Sent",
-                "Your OJT Coordinator has requested your {$monthLabel} performance evaluation from {$companyName}.",
+                "{$monthLabel} Sent",
+                "Your OJT Coordinator has requested your {$monthLabel} from {$companyName}.",
                 [
                     'evaluation_id' => $evaluation->id,
                     'company_name'  => $companyName,
                     'month_label'   => $monthLabel,
-                    'term'          => 'monthly',
+                    'term'          => $evalType,
                 ]
             );
 
@@ -1122,9 +1239,10 @@ class EvaluationController extends Controller
         }
 
         return response()->json([
-            'success'   => true,
-            'message'   => "Successfully dispatched {$sentCount} {$monthLabel} evaluation request(s) to host companies.",
-            'sentCount' => $sentCount,
+            'success'      => true,
+            'message'      => "Successfully dispatched {$sentCount} {$monthLabel} request(s) to host companies." . ($skippedCount > 0 ? " ({$skippedCount} skipped: already pending/finalized or missing company)." : ''),
+            'sentCount'    => $sentCount,
+            'skippedCount' => $skippedCount,
         ]);
     }
 
@@ -1381,30 +1499,90 @@ class EvaluationController extends Controller
             'answers.*.text_value'  => ['nullable', 'string'],
         ]);
 
+        $questionsById = $evaluation->template?->questions?->keyBy('id') ?? collect();
+        $answersByQid  = collect($validated['answers'])->keyBy('question_id');
+
+        // Validate required questions and scale/option bounds
+        foreach ($questionsById as $qid => $q) {
+            $ans = $answersByQid->get($qid);
+            $rVal = $ans['rating_value'] ?? null;
+            $tVal = isset($ans['text_value']) ? trim((string) $ans['text_value']) : '';
+
+            if ($q->question_type === 'rating') {
+                $min = (int) ($q->scale_min ?? 1);
+                $max = (int) ($q->scale_max ?? 5);
+                if ($q->is_required && ($rVal === null || $rVal === '')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Please provide a rating for: \"{$q->question_text}\"",
+                    ], 422);
+                }
+                if ($rVal !== null && ((int) $rVal < $min || (int) $rVal > $max)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Rating for \"{$q->question_text}\" must be between {$min} and {$max}.",
+                    ], 422);
+                }
+            } elseif ($q->question_type === 'multiple_choice') {
+                if ($q->is_required && $tVal === '') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Please select an option for: \"{$q->question_text}\"",
+                    ], 422);
+                }
+                if ($tVal !== '' && is_array($q->options) && !empty($q->options) && !in_array($tVal, $q->options, true)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Invalid option selected for: \"{$q->question_text}\"",
+                    ], 422);
+                }
+            } else {
+                if ($q->is_required && $tVal === '') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Please provide written feedback for: \"{$q->question_text}\"",
+                    ], 422);
+                }
+            }
+        }
+
         DB::beginTransaction();
         try {
-            $ratingSum = 0;
+            $ratingSum = 0.0;
             $ratingCount = 0;
 
             // Delete any existing answers if re-filling
             StudentEvaluationAnswer::where('student_evaluation_id', $evaluation->id)->delete();
 
             foreach ($validated['answers'] as $ans) {
+                $qid = (int) $ans['question_id'];
+                if ($questionsById->isNotEmpty() && !$questionsById->has($qid)) {
+                    continue;
+                }
+                $q = $questionsById->get($qid);
+                $rVal = isset($ans['rating_value']) && $ans['rating_value'] !== '' ? (int) $ans['rating_value'] : null;
+                $tVal = isset($ans['text_value']) && trim((string) $ans['text_value']) !== '' ? trim((string) $ans['text_value']) : null;
+
                 StudentEvaluationAnswer::create([
                     'student_evaluation_id'  => $evaluation->id,
-                    'evaluation_question_id' => $ans['question_id'],
-                    'rating_value'           => $ans['rating_value'] ?? null,
-                    'text_value'             => $ans['text_value'] ?? null,
+                    'evaluation_question_id' => $qid,
+                    'rating_value'           => $rVal,
+                    'text_value'             => $tVal,
                 ]);
 
-                if (isset($ans['rating_value']) && $ans['rating_value'] !== null) {
-                    $ratingSum += (float) $ans['rating_value'];
+                if ($rVal !== null && (!$q || $q->question_type === 'rating')) {
+                    $min = (int) ($q?->scale_min ?? 1);
+                    $max = (int) ($q?->scale_max ?? 5);
+                    $normalized = ($min === 1 && $max === 5) || $max <= $min
+                        ? (float) $rVal
+                        : (1.0 + ((($rVal - $min) / ($max - $min)) * 4.0));
+                    $ratingSum += $normalized;
                     $ratingCount++;
                 }
             }
 
-            // Calculate overall average score (out of 5.0)
-            $overallScore = $ratingCount > 0 ? round($ratingSum / $ratingCount, 2) : 5.00;
+            // Calculate overall average score normalized to 5.0 (null if form has no rating criteria)
+            $overallScore = $ratingCount > 0 ? round($ratingSum / $ratingCount, 2) : null;
 
             $evaluation->update([
                 'status'             => 'submitted',
@@ -1416,9 +1594,10 @@ class EvaluationController extends Controller
                 'submitted_at'       => now(),
             ]);
 
-            // Recalculate simple running average across all submitted evaluations for this student
+            // Recalculate simple running average across all submitted evaluations with numeric scores
             $submittedEvals = StudentEvaluation::where('student_user_id', $evaluation->student_user_id)
                 ->where('status', 'submitted')
+                ->whereNotNull('overall_score')
                 ->get();
             $runningAverage = $submittedEvals->count() > 0 ? round($submittedEvals->avg('overall_score'), 2) : $overallScore;
 
@@ -1436,7 +1615,10 @@ class EvaluationController extends Controller
 
             DB::commit();
 
-            $mLabel = $evaluation->month_label ?: ($evaluation->term === 'midterm' ? 'Midterm' : ($evaluation->term === 'endterm' ? 'Final' : 'Monthly'));
+            $mLabel = $evaluation->month_label ?: ($evaluation->term === 'midterm' ? 'Midterm' : ($evaluation->term === 'endterm' ? 'Final OJT Evaluation' : 'Monthly'));
+            $scoreSummaryText = $overallScore !== null
+                ? "a score of {$overallScore}/5.0" . ($runningAverage !== null ? " (Running Average: {$runningAverage}/5.0)" : '')
+                : 'qualitative & multiple-choice feedback';
 
             // Notify supervisor
             if ($evaluation->supervisor_user_id) {
@@ -1444,8 +1626,8 @@ class EvaluationController extends Controller
                 AppNotification::send(
                     $evaluation->supervisor_user_id,
                     'ojt_evaluation_completed',
-                    "Monthly OJT Evaluation Submitted — {$mLabel}",
-                    "{$compName} has submitted the {$mLabel} performance evaluation for {$evaluation->student->name} with a score of {$overallScore}/5.0 (Running Average: {$runningAverage}/5.0).",
+                    "OJT Evaluation Submitted — {$mLabel}",
+                    "{$compName} has submitted the {$mLabel} for {$evaluation->student->name} with {$scoreSummaryText}.",
                     [
                         'evaluation_id'   => $evaluation->id,
                         'student_id'      => $evaluation->student_user_id,
@@ -1457,12 +1639,14 @@ class EvaluationController extends Controller
             }
 
             // Notify student
-            $studentMsg = "Your host company has completed your {$mLabel} OJT performance evaluation with a rating of {$overallScore}/5.0 (Cumulative Practicum Rating: {$runningAverage}/5.0).";
+            $studentMsg = $overallScore !== null
+                ? "Your host company has completed your {$mLabel} with a rating of {$overallScore}/5.0 (Cumulative Practicum Rating: " . ($runningAverage ?? $overallScore) . "/5.0)."
+                : "Your host company has completed your {$mLabel} with feedback and endorsement.";
 
             AppNotification::send(
                 $evaluation->student_user_id,
                 'ojt_evaluation_completed',
-                'Monthly OJT Evaluation Submitted!',
+                'OJT Evaluation Submitted!',
                 $studentMsg,
                 [
                     'evaluation_id'   => $evaluation->id,
@@ -1545,8 +1729,10 @@ class EvaluationController extends Controller
         }
 
         $submittedEvals = $evaluations->where('status', 'submitted');
-        $runningAverage = $submittedEvals->count() > 0 ? round($submittedEvals->avg('overall_score'), 2) : null;
+        $scoredEvals = $submittedEvals->whereNotNull('overall_score');
+        $runningAverage = $scoredEvals->count() > 0 ? round($scoredEvals->avg('overall_score'), 2) : null;
         $pendingCount   = $evaluations->where('status', 'pending')->count();
+        $hasFinalEvaluation = $evaluations->contains(fn ($e) => $e->term === 'endterm' && ($e->status === 'submitted' || $e->is_waived));
 
         $formatEval = function ($eval) {
             if (!$eval) return null;
@@ -1562,6 +1748,8 @@ class EvaluationController extends Controller
                             'question_type' => $ans->question?->question_type ?? 'rating',
                             'rating_value'  => $ans->rating_value,
                             'text_value'    => $ans->text_value,
+                            'scale_min'     => $ans->question?->scale_min ?? 1,
+                            'scale_max'     => $ans->question?->scale_max ?? 5,
                         ];
                     }),
                 ];
@@ -1612,6 +1800,7 @@ class EvaluationController extends Controller
                 'submitted_count'       => $submittedEvals->count(),
                 'pending_count'         => $pendingCount,
                 'has_pending'           => $pendingCount > 0,
+                'has_final_evaluation'  => $hasFinalEvaluation,
                 'has_dual_evaluations'  => true,
                 'midterm'               => $midtermData,
                 'endterm'               => $endtermData,

@@ -1556,9 +1556,15 @@ function renderEvaluationBannerHtml(evaluation) {
 
                 ${isSub ? `
                   <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                    <div style="font-size:1.5rem;font-weight:800;color:var(--color-primary);">
-                      ${scoreNum.toFixed(1)} <span style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
-                    </div>
+                    ${ev.overall_score !== null && ev.overall_score !== undefined ? `
+                      <div style="font-size:1.5rem;font-weight:800;color:var(--color-primary);">
+                        ${scoreNum.toFixed(1)} <span style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
+                      </div>
+                    ` : `
+                      <div style="font-size:0.95rem;font-weight:700;color:var(--color-primary);">
+                        Feedback &amp; Review Submitted
+                      </div>
+                    `}
                     <div class="text-xs text-secondary">${esc(ev.submitted_at || '')}</div>
                   </div>
                   <p class="text-xs text-secondary" style="margin:0 0 6px;">
@@ -1637,9 +1643,16 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
     || ojt.recordStatus === 'completed'
     || sessionState === 'ojt_completed';
 
+  const monthlyEvals = evaluation?.monthly_evaluations || [];
   const hasPendingEval = Boolean(evaluation?.has_pending_evaluations || (evaluation?.pending_count && evaluation.pending_count > 0));
   const hasSubmittedEval = Boolean((evaluation?.submitted_count && evaluation.submitted_count > 0) || evaluation?.running_average_score !== null || evaluation?.endterm?.status === 'submitted');
-  const isEvaluationCompleted = hasSubmittedEval && !hasPendingEval;
+  const hasFinalEval = Boolean(
+    evaluation?.has_final_evaluation
+    || evaluation?.endterm?.status === 'submitted'
+    || evaluation?.endterm?.is_waived
+    || monthlyEvals.some(e => e.term === 'endterm' && (e.status === 'submitted' || e.is_waived))
+  );
+  const isEvaluationCompleted = !hasPendingEval && (hasFinalEval || ojt.recordStatus === 'completed');
   const isWaitingForEvaluation = isOjtHoursCompleted && !isEvaluationCompleted;
 
   const monthLabel = new Date(year, month, 1).toLocaleString('default', { month: 'long', year: 'numeric' });

@@ -3969,10 +3969,11 @@ class SupervisorController extends Controller
     public function addSupervisorHours(Request $request, $studentId, OjtHoursService $hoursService)
     {
         $validated = $request->validate([
-            'hours'         => 'required|numeric|min:0.25|max:100',
-            'title'         => 'nullable|string|max:150',
-            'reason'        => 'required|string|max:1000',
-            'activity_date' => 'nullable|date',
+            'hours'           => 'required|numeric|min:0.25|max:100',
+            'is_double_hours' => 'nullable|boolean',
+            'title'           => 'nullable|string|max:150',
+            'reason'          => 'required|string|max:1000',
+            'activity_date'   => 'nullable|date',
         ]);
 
         $supervisor = $request->user();
@@ -4008,12 +4009,13 @@ class SupervisorController extends Controller
     public function batchAddSupervisorHours(Request $request, OjtHoursService $hoursService)
     {
         $validated = $request->validate([
-            'student_ids'   => 'required|array|min:1',
-            'student_ids.*' => 'integer|exists:users,id',
-            'hours'         => 'required|numeric|min:0.25|max:100',
-            'title'         => 'nullable|string|max:150',
-            'reason'        => 'required|string|max:1000',
-            'activity_date' => 'nullable|date',
+            'student_ids'     => 'required|array|min:1',
+            'student_ids.*'   => 'integer|exists:users,id',
+            'hours'           => 'required|numeric|min:0.25|max:100',
+            'is_double_hours' => 'nullable|boolean',
+            'title'           => 'nullable|string|max:150',
+            'reason'          => 'required|string|max:1000',
+            'activity_date'   => 'nullable|date',
         ]);
 
         $supervisor = $request->user();
@@ -4062,10 +4064,11 @@ class SupervisorController extends Controller
     public function updateSupervisorHours(Request $request, $entryId, OjtHoursService $hoursService)
     {
         $validated = $request->validate([
-            'hours'         => 'required|numeric|min:0.25|max:100',
-            'title'         => 'nullable|string|max:150',
-            'reason'        => 'required|string|max:1000',
-            'activity_date' => 'nullable|date',
+            'hours'           => 'required|numeric|min:0.25|max:100',
+            'is_double_hours' => 'nullable|boolean',
+            'title'           => 'nullable|string|max:150',
+            'reason'          => 'required|string|max:1000',
+            'activity_date'   => 'nullable|date',
         ]);
 
         $entry = SupervisorHourLog::with(['student.studentProfile', 'student.ojtRecord'])->findOrFail($entryId);

@@ -21,6 +21,8 @@ class SupervisorHourLog extends Model
         'reason',
         'activity_date',
         'hours',
+        'base_hours',
+        'is_double_hours',
         'edited_by_user_id',
         'edited_at',
         'deleted_by_user_id',
@@ -29,9 +31,11 @@ class SupervisorHourLog extends Model
     protected function casts(): array
     {
         return [
-            'activity_date' => 'date',
-            'hours'         => 'decimal:2',
-            'edited_at'     => 'datetime',
+            'activity_date'   => 'date',
+            'hours'           => 'decimal:2',
+            'base_hours'      => 'decimal:2',
+            'is_double_hours' => 'boolean',
+            'edited_at'       => 'datetime',
         ];
     }
 

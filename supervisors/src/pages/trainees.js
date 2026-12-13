@@ -1817,6 +1817,7 @@ export default function traineesPage(container) {
                     <div style="min-width:0;flex:1;">
                       <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                         <span style="font-size:0.76rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(2,132,199,0.12);color:#0369A1;">+${fmtHrs(entry.hours)}h</span>
+                        ${entry.is_double_hours ? `<span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:99px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;" title="Double Hours (2×) credited">2&times; Double (${fmtHrs(entry.base_hours ?? (Number(entry.hours) / 2))}h &times; 2)</span>` : ''}
                         <span style="font-size:0.76rem;font-weight:600;color:var(--text-tertiary);">${escapeHtml(entry.activity_date_fmt || entry.activity_date || '—')}</span>
                         ${entry.title ? `<strong style="font-size:0.84rem;color:var(--text-primary);">${escapeHtml(entry.title)}</strong>` : ''}
                       </div>

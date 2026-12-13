@@ -27,7 +27,17 @@ class SkillController extends Controller
     {
         $q        = (string) $request->query('q', '');
         $category = $request->query('category');
+        $course   = $request->query('course');
         $limit    = min(50, max(1, (int) $request->query('limit', 25)));
+
+        if ($course && trim((string) $course) !== '' && trim($q) === '' && (!$category || $category === 'recommended')) {
+            $courseRes = SkillNormalizer::forCourse($course, $limit);
+            return response()->json([
+                'success'     => true,
+                'course_code' => $courseRes['course_code'],
+                'data'        => $courseRes['skills'],
+            ]);
+        }
 
         $results = SkillNormalizer::search($q, $category, $limit);
 

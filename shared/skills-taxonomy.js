@@ -204,6 +204,33 @@ export const SKILL_TAXONOMY = [
   { canonical: 'Data Analysis', slug: 'data-analysis', category: 'other', aliases: ['data analytics', 'power bi', 'tableau', 'pandas', 'data visualization'] },
   { canonical: 'DevOps', slug: 'devops', category: 'other', aliases: ['cloud infrastructure', 'sre'] },
   { canonical: 'QA & Software Testing', slug: 'qa-testing', category: 'other', aliases: ['qa', 'software testing', 'manual testing', 'automated testing', 'selenium', 'cypress'] },
+
+  // ── Engineering, Hospitality, Education, Criminology & Nursing ──
+  { canonical: 'AutoCAD', slug: 'autocad', category: 'tool', aliases: ['auto cad', 'autocad 2d', 'autocad 3d', 'cad'] },
+  { canonical: 'CAD / Technical Drafting', slug: 'cad-drafting', category: 'design', aliases: ['technical drafting', 'engineering drawing', 'blueprint reading', 'solidworks'] },
+  { canonical: 'Circuit Design & PCB Layout', slug: 'circuit-design', category: 'it_support', aliases: ['pcb layout', 'circuit design', 'schematic capture', 'electronics'] },
+  { canonical: 'Embedded Systems & Microcontrollers', slug: 'embedded-systems', category: 'it_support', aliases: ['arduino', 'raspberry pi', 'microcontrollers', 'iot', 'embedded c'] },
+  { canonical: 'Electrical Installation & Maintenance', slug: 'electrical-maintenance', category: 'other', aliases: ['electrical wiring', 'plc', 'industrial electricity'] },
+  { canonical: 'Structural & Construction Planning', slug: 'structural-planning', category: 'other', aliases: ['structural analysis', 'construction estimation', 'quantity surveying', 'civil engineering'] },
+  { canonical: 'Mechanical Systems & HVAC', slug: 'mechanical-hvac', category: 'other', aliases: ['hvac', 'thermodynamics', 'machine design', 'mechanical maintenance'] },
+  { canonical: 'Food & Beverage Service', slug: 'fb-service', category: 'other', aliases: ['f&b service', 'bartending', 'table service', 'banquet service'] },
+  { canonical: 'Culinary Arts & Kitchen Operations', slug: 'culinary-arts', category: 'other', aliases: ['culinary', 'baking & pastry', 'food preparation', 'food safety', 'haccp'] },
+  { canonical: 'Front Office & Hotel Operations', slug: 'front-office', category: 'other', aliases: ['front desk', 'hotel management', 'pms', 'reservation systems', 'guest relations'] },
+  { canonical: 'Housekeeping Management', slug: 'housekeeping', category: 'other', aliases: ['housekeeping', 'room attendants', 'sanitation protocols'] },
+  { canonical: 'Event Planning & Coordination', slug: 'event-planning', category: 'marketing_management', aliases: ['events management', 'banquet coordination', 'mice'] },
+  { canonical: 'Tour Guiding & Travel Operations', slug: 'tour-guiding', category: 'other', aliases: ['tour operations', 'travel agency operations', 'amadeus', 'itinerary planning'] },
+  { canonical: 'Curriculum & Lesson Planning', slug: 'lesson-planning', category: 'other', aliases: ['lesson planning', 'curriculum design', 'syllabus design'] },
+  { canonical: 'Classroom Management', slug: 'classroom-management', category: 'soft_skill', aliases: ['teaching facilitation', 'student engagement'] },
+  { canonical: 'Instructional Materials Design', slug: 'instructional-design', category: 'design', aliases: ['teaching aids', 'visual aids', 'edtech'] },
+  { canonical: 'Educational Assessment & Grading', slug: 'educational-assessment', category: 'other', aliases: ['rubric design', 'test construction', 'grading'] },
+  { canonical: 'Criminal Investigation & Forensics', slug: 'criminal-investigation', category: 'other', aliases: ['forensics', 'crime scene investigation', 'dactyloscopy', 'questioned documents'] },
+  { canonical: 'Report Writing & Documentation', slug: 'report-writing', category: 'soft_skill', aliases: ['police blotter', 'incident reporting', 'official documentation'] },
+  { canonical: 'Security & Crowd Management', slug: 'security-management', category: 'other', aliases: ['crowd control', 'industrial security', 'traffic management'] },
+  { canonical: 'Emergency First Response', slug: 'emergency-response', category: 'other', aliases: ['disaster response', 'rescue operations', 'first aid'] },
+  { canonical: 'Patient Care & Vital Signs Monitoring', slug: 'patient-care', category: 'other', aliases: ['vital signs', 'bedside care', 'clinical nursing'] },
+  { canonical: 'Clinical Documentation', slug: 'clinical-documentation', category: 'other', aliases: ['nursing charting', 'medical records', 'ehr'] },
+  { canonical: 'First Aid & Basic Life Support', slug: 'first-aid-bls', category: 'other', aliases: ['bls', 'cpr', 'basic life support', 'emergency care'] },
+  { canonical: 'Health Education & Counseling', slug: 'health-education', category: 'soft_skill', aliases: ['patient teaching', 'community health'] },
 ];
 
 // Pre-indexed lookup map for O(1) alias resolution
@@ -326,4 +353,148 @@ export function getSkillsGroupedByCategory() {
   });
 
   return grouped;
+}
+
+/**
+ * Dynamic recommended skills per CHMSU academic program/course.
+ * Every entry resolves to a canonical skill in SKILL_TAXONOMY.
+ */
+export const COURSE_SKILL_MAP = {
+  BSIT: [
+    'HTML/CSS', 'JavaScript', 'PHP', 'Laravel', 'React', 'MySQL', 'Git', 'REST API',
+    'Technical Support', 'Computer Networking', 'Troubleshooting', 'UI/UX Design', 'Figma',
+    'QA & Software Testing', 'Communication Skills', 'Problem Solving',
+  ],
+  BSCS: [
+    'Python', 'Java', 'C++', 'JavaScript', 'TypeScript', 'React', 'Node.js',
+    'PostgreSQL', 'SQL', 'Git', 'Docker', 'REST API', 'Machine Learning', 'Data Analysis',
+    'QA & Software Testing', 'Problem Solving',
+  ],
+  BSIS: [
+    'SQL', 'MySQL', 'PHP', 'JavaScript', 'Microsoft Excel / Spreadsheets', 'Data Analysis',
+    'Project Management', 'UI/UX Design', 'REST API', 'Git', 'System Administration',
+    'Bookkeeping', 'Communication Skills', 'Problem Solving',
+  ],
+  BSCpE: [
+    'C', 'C++', 'Python', 'Embedded Systems & Microcontrollers', 'Circuit Design & PCB Layout',
+    'Computer Hardware & Assembly', 'Computer Networking', 'Linux', 'AutoCAD',
+    'System Administration', 'Troubleshooting', 'Git', 'Problem Solving',
+  ],
+  BSA: [
+    'Microsoft Excel / Spreadsheets', 'Bookkeeping', 'Financial Reporting', 'Financial Analysis',
+    'Auditing', 'Tax Compliance', 'Accounting Software', 'Payroll Processing',
+    'Communication Skills', 'Time Management', 'Problem Solving',
+  ],
+  BSBA: [
+    'Microsoft Excel / Spreadsheets', 'Digital Marketing', 'Project Management', 'Financial Analysis',
+    'Customer Service', 'Human Resources & Recruitment', 'Content Writing', 'SEO',
+    'Canva', 'Communication Skills', 'Leadership', 'Teamwork & Collaboration',
+  ],
+  BSHM: [
+    'Food & Beverage Service', 'Culinary Arts & Kitchen Operations', 'Front Office & Hotel Operations',
+    'Housekeeping Management', 'Event Planning & Coordination', 'Customer Service',
+    'Communication Skills', 'Time Management', 'Teamwork & Collaboration',
+  ],
+  BSTM: [
+    'Tour Guiding & Travel Operations', 'Front Office & Hotel Operations', 'Event Planning & Coordination',
+    'Customer Service', 'Digital Marketing', 'Content Writing', 'Canva',
+    'Communication Skills', 'Time Management', 'Teamwork & Collaboration',
+  ],
+  BSED: [
+    'Curriculum & Lesson Planning', 'Classroom Management', 'Instructional Materials Design',
+    'Educational Assessment & Grading', 'Canva', 'Microsoft Excel / Spreadsheets',
+    'Communication Skills', 'Leadership', 'Time Management', 'Teamwork & Collaboration',
+  ],
+  BEED: [
+    'Curriculum & Lesson Planning', 'Classroom Management', 'Instructional Materials Design',
+    'Educational Assessment & Grading', 'Canva', 'Communication Skills',
+    'Time Management', 'Teamwork & Collaboration',
+  ],
+  BSCrim: [
+    'Criminal Investigation & Forensics', 'Report Writing & Documentation', 'Security & Crowd Management',
+    'Emergency First Response', 'Cybersecurity', 'Communication Skills',
+    'Leadership', 'Problem Solving', 'Teamwork & Collaboration',
+  ],
+  BSN: [
+    'Patient Care & Vital Signs Monitoring', 'Clinical Documentation', 'First Aid & Basic Life Support',
+    'Health Education & Counseling', 'Communication Skills', 'Time Management', 'Teamwork & Collaboration',
+  ],
+  BSCE: [
+    'AutoCAD', 'CAD / Technical Drafting', 'Structural & Construction Planning',
+    'Project Management', 'Microsoft Excel / Spreadsheets', 'Problem Solving', 'Teamwork & Collaboration',
+  ],
+  BSEE: [
+    'AutoCAD', 'CAD / Technical Drafting', 'Electrical Installation & Maintenance',
+    'Circuit Design & PCB Layout', 'Embedded Systems & Microcontrollers', 'Troubleshooting',
+    'Project Management', 'Problem Solving',
+  ],
+  BSME: [
+    'AutoCAD', 'CAD / Technical Drafting', 'Mechanical Systems & HVAC',
+    'Project Management', 'Microsoft Excel / Spreadsheets', 'Troubleshooting', 'Problem Solving',
+  ],
+};
+
+const COURSE_ALIAS_RULES = [
+  { code: 'BSIT', patterns: [/\bbsit\b/i, /information\s+technology/i] },
+  { code: 'BSCS', patterns: [/\bbscs\b/i, /computer\s+science/i] },
+  { code: 'BSIS', patterns: [/\bbsis\b/i, /information\s+systems/i] },
+  { code: 'BSCpE', patterns: [/\bbscpe\b/i, /computer\s+engineering/i] },
+  { code: 'BSA', patterns: [/\bbsa\b/i, /\bbs\s*accountancy\b/i, /accountancy/i] },
+  { code: 'BSBA', patterns: [/\bbsba\b/i, /business\s+administration/i, /marketing\s+management/i, /financial\s+management/i, /human\s+resource/i] },
+  { code: 'BSHM', patterns: [/\bbshm\b/i, /\bbshrm\b/i, /hospitality\s+management/i, /hotel\s+and\s+restaurant/i] },
+  { code: 'BSTM', patterns: [/\bbstm\b/i, /tourism\s+management/i] },
+  { code: 'BEED', patterns: [/\bbeed\b/i, /elementary\s+education/i] },
+  { code: 'BSED', patterns: [/\bbsed\b/i, /\bbtled\b/i, /secondary\s+education/i, /technology\s+and\s+livelihood\s+education/i, /education/i] },
+  { code: 'BSCrim', patterns: [/\bbscrim\b/i, /criminology/i] },
+  { code: 'BSN', patterns: [/\bbsn\b/i, /nursing/i] },
+  { code: 'BSCE', patterns: [/\bbsce\b/i, /civil\s+engineering/i] },
+  { code: 'BSEE', patterns: [/\bbsee\b/i, /electrical\s+engineering/i, /\bbsece\b/i, /electronics\s+engineering/i] },
+  { code: 'BSME', patterns: [/\bbsme\b/i, /mechanical\s+engineering/i, /\bbsie\b/i, /industrial\s+engineering/i] },
+];
+
+/**
+ * Normalize a student's raw course/program string to a CHMSU course code (e.g., "BSIT").
+ */
+export function resolveCourseCode(courseOrProgram) {
+  if (!courseOrProgram || typeof courseOrProgram !== 'string') return '';
+  const trimmed = courseOrProgram.trim();
+  if (!trimmed) return '';
+  if (COURSE_SKILL_MAP[trimmed]) return trimmed;
+  for (const rule of COURSE_ALIAS_RULES) {
+    if (rule.patterns.some(re => re.test(trimmed))) {
+      return rule.code;
+    }
+  }
+  return '';
+}
+
+/**
+ * Return dynamic standardized skill objects tailored to a course/program.
+ * Falls back to cross-discipline core workplace & digital skills if course is unrecognized.
+ */
+export function getSkillsForCourse(courseOrProgram) {
+  const code = resolveCourseCode(courseOrProgram);
+  const rawNames = code && COURSE_SKILL_MAP[code]
+    ? COURSE_SKILL_MAP[code]
+    : [
+        'Communication Skills', 'Teamwork & Collaboration', 'Problem Solving',
+        'Time Management', 'Leadership', 'Microsoft Excel / Spreadsheets',
+        'Canva', 'Project Management', 'Customer Service', 'Data Analysis',
+      ];
+
+  const seen = new Set();
+  const list = [];
+  rawNames.forEach(name => {
+    const norm = normalizeSkill(name);
+    const key = norm.canonical.toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    list.push({
+      canonical: norm.canonical,
+      slug: norm.slug,
+      category: norm.category,
+      courseCode: code || 'GENERAL',
+    });
+  });
+  return { courseCode: code || null, skills: list };
 }

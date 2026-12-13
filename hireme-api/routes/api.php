@@ -182,8 +182,10 @@ Route::middleware('auth:sanctum')->prefix('company')->group(function () {
     Route::get('ojt-trainees',                    [CompanyController::class, 'ojtTrainees']);
     Route::get('ojt-trainees/{studentId}/logs',   [CompanyController::class, 'traineeTimeLogs']);
     Route::post('ojt-trainees/attendance/{logId}/approve', [CompanyController::class, 'approveAttendance']);
+    Route::post('ojt-trainees/attendance/batch-approve', [CompanyController::class, 'batchApproveAttendance']);
     Route::post('ojt-trainees/attendance/{logId}/reject',  [CompanyController::class, 'rejectAttendance']);
     Route::post('ojt-trainees/attendance/{logId}/approve-overtime', [CompanyController::class, 'approveOvertime']);
+    Route::post('ojt-trainees/attendance/batch-approve-overtime', [CompanyController::class, 'batchApproveOvertime']);
     Route::post('ojt-trainees/attendance/{logId}/reject-overtime',  [CompanyController::class, 'rejectOvertime']);
     Route::post('ojt-trainees/attendance/{logId}/excuse',  [CompanyController::class, 'excuseAttendance']);
     Route::post('ojt-trainees/attendance/mark-company-closed', [CompanyController::class, 'markCompanyClosed']);

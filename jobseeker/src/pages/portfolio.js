@@ -11,6 +11,7 @@ import {
   normalizeSkill,
   searchSkills,
   getSkillsGroupedByCategory,
+  getSkillsForCourse,
 } from '@shared/skills-taxonomy.js';
 import {
   CHMSU_CAMPUSES,
@@ -431,6 +432,50 @@ function renderAbout() {
           </button>`}
         </div>
 
+        ${!isPeerView ? (() => {
+          const courseStr = P.graduate_course || P.program || P.course || getState()?.user?.course || EDU[0]?.degree || '';
+          const { courseCode, skills: recSkills } = getSkillsForCourse(courseStr);
+          const existingNames = new Set(SKL.map(s => (s.name || '').toLowerCase().trim()));
+          const availableRecs = recSkills.filter(r => !existingNames.has(r.canonical.toLowerCase()));
+          return `
+            <div class="skills-quick-add-box" style="margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(0,89,48,0.18);background:rgba(0,89,48,0.035);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:${availableRecs.length ? '8px' : '0'};">
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:rgba(0,89,48,0.12);color:#005930;">${icon('sparkles', 13)}</span>
+                  <span style="font-size:0.8rem;font-weight:700;color:var(--text-primary);">
+                    Quick Add${courseCode ? ` &middot; <span style="color:#005930;">${courseCode}</span>` : ' Suggested Skills'}
+                  </span>
+                  <span style="font-size:0.72rem;color:var(--text-tertiary);">
+                    ${availableRecs.length ? '1-click add at Intermediate level' : 'All recommended course skills added!'}
+                  </span>
+                </div>
+                <button type="button" class="btn btn--ghost btn--xs" id="quick-add-browse-btn" style="font-size:0.73rem;color:#005930;font-weight:700;padding:3px 8px;">
+                  Browse All &rarr;
+                </button>
+              </div>
+              ${availableRecs.length ? `
+                <div style="display:flex;flex-wrap:wrap;gap:6px;" id="skills-quick-add-chips">
+                  ${availableRecs.map(r => `
+                    <button
+                      type="button"
+                      class="js-quick-add-skill"
+                      data-skill="${r.canonical}"
+                      data-cat="${r.category}"
+                      style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(0,89,48,0.24);background:var(--bg-card,#fff);color:var(--text-primary);font-size:0.76rem;font-weight:600;cursor:pointer;transition:all 0.15s ease;"
+                      onmouseover="this.style.borderColor='#005930';this.style.background='rgba(0,89,48,0.08)';this.style.color='#005930';"
+                      onmouseout="this.style.borderColor='rgba(0,89,48,0.24)';this.style.background='var(--bg-card,#fff)';this.style.color='var(--text-primary)';"
+                      title="Click to add ${r.canonical} immediately"
+                    >
+                      ${icon('plus', 11)}
+                      <span>${r.canonical}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        })() : ''}
+
         ${SKL.length === 0 ? `
           <div class="skills-empty-card">
             <div class="skills-empty-icon">
@@ -577,8 +622,33 @@ function renderAbout() {
     }));
 
     // ── Skills ──
-    tabContent.querySelectorAll('#add-skill-btn, #empty-add-skill-btn').forEach(b => {
+    tabContent.querySelectorAll('#add-skill-btn, #empty-add-skill-btn, #quick-add-browse-btn').forEach(b => {
       b.onclick = () => openSkillModal(null);
+    });
+    tabContent.querySelectorAll('.js-quick-add-skill').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+        const skillName = btn.dataset.skill;
+        const skillCat = btn.dataset.cat || 'other';
+        btn.disabled = true;
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = `${icon('clock', 11)} <span>Adding…</span>`;
+        try {
+          const payload = { name: skillName, level: 50, category: skillCat };
+          const res = await apiPost('/jobseeker/skills', payload);
+          const existingIdx = SKL.findIndex(s => (s.name || '').toLowerCase() === skillName.toLowerCase());
+          if (existingIdx >= 0) {
+            SKL[existingIdx] = { ...SKL[existingIdx], ...payload, id: res.id || SKL[existingIdx].id };
+          } else {
+            SKL.push({ ...payload, id: res.id, endorsed_count: 0 });
+          }
+          renderAbout();
+        } catch (err) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          alert(err?.message || 'Unable to add skill right now.');
+        }
+      });
     });
     tabContent.querySelectorAll('.edit-skill-btn').forEach(b => b.onclick = () => openSkillModal(SKL.find(s => s.id == b.dataset.id)));
     tabContent.querySelectorAll('.del-skill-btn').forEach(b => b.onclick = () => confirmDelete('Delete this skill?', async () => {
@@ -1772,7 +1842,9 @@ function getCategoryMeta(cat) {
 
 /* ── Skill Modal ── */
 function openSkillModal(skill) {
-  const initCat   = skill?.category || 'language';
+  const courseStr = P.graduate_course || P.program || P.course || getState()?.user?.course || EDU[0]?.degree || '';
+  const { courseCode: userCourseCode, skills: courseRecSkills } = getSkillsForCourse(courseStr);
+  const initCat   = skill?.category || 'recommended';
   const initName  = skill?.name     || '';
   const initLevel = skill?.level    ?? 50;
 
@@ -1798,6 +1870,10 @@ function openSkillModal(skill) {
       </div>
       <div class="skm-layout">
         <nav class="skm-sidebar" id="skm-sidebar">
+          <button type="button" class="skm-cat-btn ${initCat === 'recommended' ? 'skm-cat-btn--active' : ''}" data-cat="recommended">
+            <span class="skm-cat-emoji" style="color:#005930;">${icon('sparkles', 15)}</span>
+            <span class="skm-cat-label">${userCourseCode ? `For ${userCourseCode}` : 'Recommended'}</span>
+          </button>
           <button type="button" class="skm-cat-btn ${initCat === 'all' ? 'skm-cat-btn--active' : ''}" data-cat="all">
             <span class="skm-cat-emoji">${icon('globe', 15)}</span>
             <span class="skm-cat-label">All Skills</span>
@@ -1971,13 +2047,19 @@ function openSkillModal(skill) {
 
     let items = [];
     if (q) {
-      const searchCat = selectedCat === 'all' ? null : selectedCat;
+      const searchCat = (selectedCat === 'all' || selectedCat === 'recommended') ? null : selectedCat;
       items = searchSkills(q, searchCat, 50);
       if (items.length === 0 && searchCat) {
         items = searchSkills(q, null, 50);
       }
     } else {
-      if (selectedCat === 'all') {
+      if (selectedCat === 'recommended') {
+        items = courseRecSkills.map(s => ({
+          canonical: s.canonical,
+          slug: s.slug,
+          category: s.category,
+        }));
+      } else if (selectedCat === 'all') {
         items = SKILL_TAXONOMY.slice(0, 60).map(s => ({
           canonical: s.canonical,
           slug: s.slug,
@@ -2017,7 +2099,7 @@ function openSkillModal(skill) {
     grid.querySelectorAll('.skm-chip').forEach(btn => {
       btn.addEventListener('click', () => {
         selectedName = btn.dataset.skill;
-        if (btn.dataset.cat && selectedCat !== 'all' && selectedCat !== btn.dataset.cat) {
+        if (btn.dataset.cat && selectedCat !== 'all' && selectedCat !== 'recommended' && selectedCat !== btn.dataset.cat) {
           selectedCat = btn.dataset.cat;
           overlay.querySelectorAll('.skm-cat-btn').forEach(b =>
             b.classList.toggle('skm-cat-btn--active', b.dataset.cat === selectedCat));
@@ -2112,7 +2194,7 @@ function openSkillModal(skill) {
 
     const norm = normalizeSkill(selectedName);
     const finalName = norm.canonical;
-    const finalCat = norm.isStandard ? norm.category : (selectedCat === 'all' ? 'other' : (selectedCat || 'other'));
+    const finalCat = norm.isStandard ? norm.category : ((selectedCat === 'all' || selectedCat === 'recommended') ? 'other' : (selectedCat || 'other'));
     const data = { name: finalName, level: selectedLevel, category: finalCat };
 
     try {

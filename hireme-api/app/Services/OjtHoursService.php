@@ -180,6 +180,8 @@ class OjtHoursService
             'activity_date'   => $entry->activity_date?->toDateString(),
             'activity_date_fmt' => $entry->activity_date?->format('M d, Y'),
             'hours'           => (float) $entry->hours,
+            'base_hours'      => (float) ($entry->base_hours ?? $entry->hours),
+            'is_double_hours' => (bool) ($entry->is_double_hours ?? false),
             'added_by'        => $entry->supervisor?->name ?? 'OJT Coordinator',
             'edited_by'       => $entry->editedBy?->name,
             'edited_at'       => $entry->edited_at?->format('M d, Y h:i A'),
@@ -192,6 +194,22 @@ class OjtHoursService
     /**
      * Add supervisor hours for a single active trainee (strictly rejects exceeding 100h).
      */
+    /**
+     * Resolve base vs. credited hours when Double Hours (2x) is enabled.
+     */
+    protected function resolveHoursSpec(array $payload): array
+    {
+        $baseHours = round((float) $payload['hours'], 2);
+        $isDouble = filter_var($payload['is_double_hours'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $creditedHours = $isDouble ? round($baseHours * 2, 2) : $baseHours;
+
+        return [
+            'base_hours'      => $baseHours,
+            'is_double_hours' => $isDouble,
+            'credited_hours'  => $creditedHours,
+        ];
+    }
+
     public function addSingle(User $supervisor, User $student, array $payload): array
     {
         $eligibility = $this->checkEligibility($student);
@@ -203,14 +221,17 @@ class OjtHoursService
             ];
         }
 
-        $requestedHours = round((float) $payload['hours'], 2);
+        $spec = $this->resolveHoursSpec($payload);
+        $baseHours = $spec['base_hours'];
+        $isDouble = $spec['is_double_hours'];
+        $requestedHours = $spec['credited_hours'];
         $title = isset($payload['title']) && trim((string) $payload['title']) !== '' ? trim((string) $payload['title']) : null;
         $reason = trim((string) $payload['reason']);
         $activityDate = !empty($payload['activity_date'])
             ? Carbon::parse($payload['activity_date'])->toDateString()
             : now()->toDateString();
 
-        $result = DB::transaction(function () use ($supervisor, $student, $requestedHours, $title, $reason, $activityDate) {
+        $result = DB::transaction(function () use ($supervisor, $student, $requestedHours, $baseHours, $isDouble, $title, $reason, $activityDate) {
             $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
             $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
             $currentSup = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
@@ -226,10 +247,11 @@ class OjtHoursService
             }
 
             if ($requestedHours > $remaining) {
+                $detail = $isDouble ? " ({$baseHours} hrs × 2)" : '';
                 return [
                     'success'   => false,
                     'status'    => 422,
-                    'message'   => "Cannot add {$requestedHours} hrs. {$student->name} only has {$remaining} coordinator hrs remaining ({$currentSup}/{$supCap} hrs used).",
+                    'message'   => "Cannot add {$requestedHours} hrs{$detail}. {$student->name} only has {$remaining} coordinator hrs remaining ({$currentSup}/{$supCap} hrs used).",
                     'remaining' => $remaining,
                 ];
             }
@@ -242,6 +264,8 @@ class OjtHoursService
                 'reason'             => $reason,
                 'activity_date'      => $activityDate,
                 'hours'              => $requestedHours,
+                'base_hours'         => $baseHours,
+                'is_double_hours'    => $isDouble,
             ]);
 
             $summary = $this->syncSupervisorHours($student, $record);
@@ -257,20 +281,22 @@ class OjtHoursService
             return $result;
         }
 
+        $doubleNote = $isDouble ? " ({$this->fmtHours($baseHours)}h × 2 Double Hours)" : '';
         $this->notifyStudent(
             $student->id,
             'supervisor_hours_added',
             'Coordinator Hours Credited',
             sprintf(
-                '%s credited +%s hrs%s (%s). Coordinator progress: %s/%s hrs.',
+                '%s credited +%s hrs%s%s (%s). Coordinator progress: %s/%s hrs.',
                 $supervisor->name,
                 $this->fmtHours($requestedHours),
+                $doubleNote,
                 $title ? " for \"{$title}\"" : '',
                 $reason,
                 $this->fmtHours($result['summary']['supervisor_hours']),
                 $result['summary']['supervisor_required_hours']
             ),
-            ['entry_id' => $result['entry']->id, 'hours' => $requestedHours]
+            ['entry_id' => $result['entry']->id, 'hours' => $requestedHours, 'base_hours' => $baseHours, 'is_double_hours' => $isDouble]
         );
 
         return [
@@ -286,7 +312,10 @@ class OjtHoursService
      */
     public function addBatch(User $supervisor, array $students, array $payload): array
     {
-        $requestedHours = round((float) $payload['hours'], 2);
+        $spec = $this->resolveHoursSpec($payload);
+        $baseHours = $spec['base_hours'];
+        $isDouble = $spec['is_double_hours'];
+        $requestedHours = $spec['credited_hours'];
         $title = isset($payload['title']) && trim((string) $payload['title']) !== '' ? trim((string) $payload['title']) : null;
         $reason = trim((string) $payload['reason']);
         $activityDate = !empty($payload['activity_date'])
@@ -309,7 +338,7 @@ class OjtHoursService
                 continue;
             }
 
-            $outcome = DB::transaction(function () use ($supervisor, $student, $requestedHours, $title, $reason, $activityDate, $batchId) {
+            $outcome = DB::transaction(function () use ($supervisor, $student, $requestedHours, $baseHours, $isDouble, $title, $reason, $activityDate, $batchId) {
                 $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
                 $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
                 $currentSup = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
@@ -321,6 +350,9 @@ class OjtHoursService
 
                 $appliedHours = min($requestedHours, $remaining);
                 $wasCapped = $appliedHours < $requestedHours;
+                $appliedBaseHours = $isDouble
+                    ? ($wasCapped ? round($appliedHours / 2, 2) : $baseHours)
+                    : $appliedHours;
 
                 $entry = SupervisorHourLog::create([
                     'student_user_id'    => $student->id,
@@ -331,6 +363,8 @@ class OjtHoursService
                     'reason'             => $reason,
                     'activity_date'      => $activityDate,
                     'hours'              => $appliedHours,
+                    'base_hours'         => $appliedBaseHours,
+                    'is_double_hours'    => $isDouble,
                 ]);
 
                 $summary = $this->syncSupervisorHours($student, $record);
@@ -338,6 +372,7 @@ class OjtHoursService
                 return [
                     'type'          => $wasCapped ? 'capped' : 'credited',
                     'applied_hours' => $appliedHours,
+                    'base_hours'    => $appliedBaseHours,
                     'entry'         => $entry,
                     'summary'       => $summary,
                 ];
@@ -353,6 +388,7 @@ class OjtHoursService
             }
 
             $applied = $outcome['applied_hours'];
+            $appliedBase = $outcome['base_hours'];
             $summary = $outcome['summary'];
 
             if ($outcome['type'] === 'capped') {
@@ -370,20 +406,22 @@ class OjtHoursService
                 ];
             }
 
+            $doubleNote = $isDouble ? " ({$this->fmtHours($appliedBase)}h × 2 Double Hours)" : '';
             $this->notifyStudent(
                 $student->id,
                 'supervisor_hours_added',
                 'Coordinator Hours Credited',
                 sprintf(
-                    '%s credited +%s hrs%s (%s). Coordinator progress: %s/%s hrs.',
+                    '%s credited +%s hrs%s%s (%s). Coordinator progress: %s/%s hrs.',
                     $supervisor->name,
                     $this->fmtHours($applied),
+                    $doubleNote,
                     $title ? " for \"{$title}\"" : '',
                     $reason,
                     $this->fmtHours($summary['supervisor_hours']),
                     $summary['supervisor_required_hours']
                 ),
-                ['entry_id' => $outcome['entry']->id, 'batch_id' => $batchId, 'hours' => $applied]
+                ['entry_id' => $outcome['entry']->id, 'batch_id' => $batchId, 'hours' => $applied, 'base_hours' => $appliedBase, 'is_double_hours' => $isDouble]
             );
         }
 
@@ -430,7 +468,10 @@ class OjtHoursService
             return ['success' => false, 'status' => 404, 'message' => 'Associated student not found.'];
         }
 
-        $newHours = round((float) $payload['hours'], 2);
+        $spec = $this->resolveHoursSpec($payload);
+        $newBaseHours = $spec['base_hours'];
+        $newIsDouble = $spec['is_double_hours'];
+        $newHours = $spec['credited_hours'];
         $newTitle = array_key_exists('title', $payload)
             ? (trim((string) $payload['title']) !== '' ? trim((string) $payload['title']) : null)
             : $entry->title;
@@ -439,7 +480,7 @@ class OjtHoursService
             ? Carbon::parse($payload['activity_date'])->toDateString()
             : $entry->activity_date?->toDateString();
 
-        $result = DB::transaction(function () use ($supervisor, $student, $entry, $newHours, $newTitle, $newReason, $newDate) {
+        $result = DB::transaction(function () use ($supervisor, $student, $entry, $newHours, $newBaseHours, $newIsDouble, $newTitle, $newReason, $newDate) {
             $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
             $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
 
@@ -449,10 +490,11 @@ class OjtHoursService
             $maxAllowed = max(0.0, round($supCap - $otherHours, 2));
 
             if ($newHours > $maxAllowed) {
+                $detail = $newIsDouble ? " ({$newBaseHours} hrs × 2)" : '';
                 return [
                     'success' => false,
                     'status'  => 422,
-                    'message' => "Cannot update to {$newHours} hrs. Maximum allowed for this entry is {$maxAllowed} hrs (other entries total {$otherHours}/{$supCap} hrs).",
+                    'message' => "Cannot update to {$newHours} hrs{$detail}. Maximum allowed for this entry is {$maxAllowed} hrs (other entries total {$otherHours}/{$supCap} hrs).",
                 ];
             }
 
@@ -463,6 +505,8 @@ class OjtHoursService
                 'reason'            => $newReason,
                 'activity_date'     => $newDate,
                 'hours'             => $newHours,
+                'base_hours'        => $newBaseHours,
+                'is_double_hours'   => $newIsDouble,
                 'edited_by_user_id' => $supervisor->id,
                 'edited_at'         => now(),
             ]);

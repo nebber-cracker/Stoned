@@ -617,6 +617,158 @@ class SkillNormalizer
             'category'  => 'other',
             'aliases'   => ['qa', 'software testing', 'manual testing', 'automated testing', 'selenium', 'cypress', 'unit testing'],
         ],
+
+        // ── ENGINEERING, HOSPITALITY, EDUCATION, CRIMINOLOGY & NURSING ────────
+        'autocad' => [
+            'canonical' => 'AutoCAD',
+            'slug'      => 'autocad',
+            'category'  => 'tool',
+            'aliases'   => ['auto cad', 'autocad 2d', 'autocad 3d', 'cad'],
+        ],
+        'cad-drafting' => [
+            'canonical' => 'CAD / Technical Drafting',
+            'slug'      => 'cad-drafting',
+            'category'  => 'design',
+            'aliases'   => ['technical drafting', 'engineering drawing', 'blueprint reading', 'solidworks'],
+        ],
+        'circuit-design' => [
+            'canonical' => 'Circuit Design & PCB Layout',
+            'slug'      => 'circuit-design',
+            'category'  => 'it_support',
+            'aliases'   => ['pcb layout', 'circuit design', 'schematic capture', 'electronics'],
+        ],
+        'embedded-systems' => [
+            'canonical' => 'Embedded Systems & Microcontrollers',
+            'slug'      => 'embedded-systems',
+            'category'  => 'it_support',
+            'aliases'   => ['arduino', 'raspberry pi', 'microcontrollers', 'iot', 'embedded c'],
+        ],
+        'electrical-maintenance' => [
+            'canonical' => 'Electrical Installation & Maintenance',
+            'slug'      => 'electrical-maintenance',
+            'category'  => 'other',
+            'aliases'   => ['electrical wiring', 'plc', 'industrial electricity'],
+        ],
+        'structural-planning' => [
+            'canonical' => 'Structural & Construction Planning',
+            'slug'      => 'structural-planning',
+            'category'  => 'other',
+            'aliases'   => ['structural analysis', 'construction estimation', 'quantity surveying', 'civil engineering'],
+        ],
+        'mechanical-hvac' => [
+            'canonical' => 'Mechanical Systems & HVAC',
+            'slug'      => 'mechanical-hvac',
+            'category'  => 'other',
+            'aliases'   => ['hvac', 'thermodynamics', 'machine design', 'mechanical maintenance'],
+        ],
+        'fb-service' => [
+            'canonical' => 'Food & Beverage Service',
+            'slug'      => 'fb-service',
+            'category'  => 'other',
+            'aliases'   => ['f&b service', 'bartending', 'table service', 'banquet service'],
+        ],
+        'culinary-arts' => [
+            'canonical' => 'Culinary Arts & Kitchen Operations',
+            'slug'      => 'culinary-arts',
+            'category'  => 'other',
+            'aliases'   => ['culinary', 'baking & pastry', 'food preparation', 'food safety', 'haccp'],
+        ],
+        'front-office' => [
+            'canonical' => 'Front Office & Hotel Operations',
+            'slug'      => 'front-office',
+            'category'  => 'other',
+            'aliases'   => ['front desk', 'hotel management', 'pms', 'reservation systems', 'guest relations'],
+        ],
+        'housekeeping' => [
+            'canonical' => 'Housekeeping Management',
+            'slug'      => 'housekeeping',
+            'category'  => 'other',
+            'aliases'   => ['housekeeping', 'room attendants', 'sanitation protocols'],
+        ],
+        'event-planning' => [
+            'canonical' => 'Event Planning & Coordination',
+            'slug'      => 'event-planning',
+            'category'  => 'marketing_management',
+            'aliases'   => ['events management', 'banquet coordination', 'mice'],
+        ],
+        'tour-guiding' => [
+            'canonical' => 'Tour Guiding & Travel Operations',
+            'slug'      => 'tour-guiding',
+            'category'  => 'other',
+            'aliases'   => ['tour operations', 'travel agency operations', 'amadeus', 'itinerary planning'],
+        ],
+        'lesson-planning' => [
+            'canonical' => 'Curriculum & Lesson Planning',
+            'slug'      => 'lesson-planning',
+            'category'  => 'other',
+            'aliases'   => ['lesson planning', 'curriculum design', 'syllabus design'],
+        ],
+        'classroom-management' => [
+            'canonical' => 'Classroom Management',
+            'slug'      => 'classroom-management',
+            'category'  => 'soft_skill',
+            'aliases'   => ['teaching facilitation', 'student engagement'],
+        ],
+        'instructional-design' => [
+            'canonical' => 'Instructional Materials Design',
+            'slug'      => 'instructional-design',
+            'category'  => 'design',
+            'aliases'   => ['teaching aids', 'visual aids', 'edtech'],
+        ],
+        'educational-assessment' => [
+            'canonical' => 'Educational Assessment & Grading',
+            'slug'      => 'educational-assessment',
+            'category'  => 'other',
+            'aliases'   => ['rubric design', 'test construction', 'grading'],
+        ],
+        'criminal-investigation' => [
+            'canonical' => 'Criminal Investigation & Forensics',
+            'slug'      => 'criminal-investigation',
+            'category'  => 'other',
+            'aliases'   => ['forensics', 'crime scene investigation', 'dactyloscopy', 'questioned documents'],
+        ],
+        'report-writing' => [
+            'canonical' => 'Report Writing & Documentation',
+            'slug'      => 'report-writing',
+            'category'  => 'soft_skill',
+            'aliases'   => ['police blotter', 'incident reporting', 'official documentation'],
+        ],
+        'security-management' => [
+            'canonical' => 'Security & Crowd Management',
+            'slug'      => 'security-management',
+            'category'  => 'other',
+            'aliases'   => ['crowd control', 'industrial security', 'traffic management'],
+        ],
+        'emergency-response' => [
+            'canonical' => 'Emergency First Response',
+            'slug'      => 'emergency-response',
+            'category'  => 'other',
+            'aliases'   => ['disaster response', 'rescue operations', 'first aid'],
+        ],
+        'patient-care' => [
+            'canonical' => 'Patient Care & Vital Signs Monitoring',
+            'slug'      => 'patient-care',
+            'category'  => 'other',
+            'aliases'   => ['vital signs', 'bedside care', 'clinical nursing'],
+        ],
+        'clinical-documentation' => [
+            'canonical' => 'Clinical Documentation',
+            'slug'      => 'clinical-documentation',
+            'category'  => 'other',
+            'aliases'   => ['nursing charting', 'medical records', 'ehr'],
+        ],
+        'first-aid-bls' => [
+            'canonical' => 'First Aid & Basic Life Support',
+            'slug'      => 'first-aid-bls',
+            'category'  => 'other',
+            'aliases'   => ['bls', 'cpr', 'basic life support', 'emergency care'],
+        ],
+        'health-education' => [
+            'canonical' => 'Health Education & Counseling',
+            'slug'      => 'health-education',
+            'category'  => 'soft_skill',
+            'aliases'   => ['patient teaching', 'community health'],
+        ],
     ];
 
     /**
@@ -948,5 +1100,90 @@ class SkillNormalizer
     public static function all(): array
     {
         return array_values(static::$taxonomy);
+    }
+
+    /**
+     * Resolve a course/program string to a normalized CHMSU program code.
+     */
+    public static function resolveCourseCode(?string $course): ?string
+    {
+        if (!$course || trim($course) === '') {
+            return null;
+        }
+        $clean = trim($course);
+
+        $rules = [
+            'BSIT'   => ['/\bbsit\b/i', '/information\s+technology/i'],
+            'BSCS'   => ['/\bbscs\b/i', '/computer\s+science/i'],
+            'BSIS'   => ['/\bbsis\b/i', '/information\s+systems/i'],
+            'BSCpE'  => ['/\bbscpe\b/i', '/computer\s+engineering/i'],
+            'BSA'    => ['/\bbsa\b/i', '/accountancy/i'],
+            'BSBA'   => ['/\bbsba\b/i', '/business\s+administration/i', '/marketing\s+management/i', '/financial\s+management/i'],
+            'BSHM'   => ['/\bbshm\b/i', '/\bbshrm\b/i', '/hospitality\s+management/i', '/hotel\s+and\s+restaurant/i'],
+            'BSTM'   => ['/\bbstm\b/i', '/tourism\s+management/i'],
+            'BEED'   => ['/\bbeed\b/i', '/elementary\s+education/i'],
+            'BSED'   => ['/\bbsed\b/i', '/\bbtled\b/i', '/secondary\s+education/i', '/education/i'],
+            'BSCrim' => ['/\bbscrim\b/i', '/criminology/i'],
+            'BSN'    => ['/\bbsn\b/i', '/nursing/i'],
+            'BSCE'   => ['/\bbsce\b/i', '/civil\s+engineering/i'],
+            'BSEE'   => ['/\bbsee\b/i', '/\bbsece\b/i', '/electrical\s+engineering/i', '/electronics\s+engineering/i'],
+            'BSME'   => ['/\bbsme\b/i', '/\bbsie\b/i', '/mechanical\s+engineering/i', '/industrial\s+engineering/i'],
+        ];
+
+        foreach ($rules as $code => $patterns) {
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $clean)) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get dynamic recommended skills tailored to an academic course/program.
+     *
+     * @return array{course_code: string|null, skills: array<array{canonical: string, slug: string, category: string}>}
+     */
+    public static function forCourse(?string $course, int $limit = 25): array
+    {
+        $map = [
+            'BSIT'   => ['HTML/CSS', 'JavaScript', 'PHP', 'Laravel', 'React', 'MySQL', 'Git', 'REST API', 'Technical Support', 'Computer Networking', 'Troubleshooting', 'UI/UX Design', 'Figma', 'QA & Software Testing', 'Communication Skills', 'Problem Solving'],
+            'BSCS'   => ['Python', 'Java', 'C++', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'PostgreSQL', 'SQL', 'Git', 'Docker', 'REST API', 'Machine Learning', 'Data Analysis', 'QA & Software Testing', 'Problem Solving'],
+            'BSIS'   => ['SQL', 'MySQL', 'PHP', 'JavaScript', 'Microsoft Excel / Spreadsheets', 'Data Analysis', 'Project Management', 'UI/UX Design', 'REST API', 'Git', 'System Administration', 'Bookkeeping', 'Communication Skills', 'Problem Solving'],
+            'BSCpE'  => ['C', 'C++', 'Python', 'Embedded Systems & Microcontrollers', 'Circuit Design & PCB Layout', 'Computer Hardware & Assembly', 'Computer Networking', 'Linux', 'AutoCAD', 'System Administration', 'Troubleshooting', 'Git', 'Problem Solving'],
+            'BSA'    => ['Microsoft Excel / Spreadsheets', 'Bookkeeping', 'Financial Reporting', 'Financial Analysis', 'Auditing', 'Tax Compliance', 'Accounting Software', 'Payroll Processing', 'Communication Skills', 'Time Management', 'Problem Solving'],
+            'BSBA'   => ['Microsoft Excel / Spreadsheets', 'Digital Marketing', 'Project Management', 'Financial Analysis', 'Customer Service', 'Human Resources & Recruitment', 'Content Writing', 'SEO', 'Canva', 'Communication Skills', 'Leadership', 'Teamwork & Collaboration'],
+            'BSHM'   => ['Food & Beverage Service', 'Culinary Arts & Kitchen Operations', 'Front Office & Hotel Operations', 'Housekeeping Management', 'Event Planning & Coordination', 'Customer Service', 'Communication Skills', 'Time Management', 'Teamwork & Collaboration'],
+            'BSTM'   => ['Tour Guiding & Travel Operations', 'Front Office & Hotel Operations', 'Event Planning & Coordination', 'Customer Service', 'Digital Marketing', 'Content Writing', 'Canva', 'Communication Skills', 'Time Management', 'Teamwork & Collaboration'],
+            'BSED'   => ['Curriculum & Lesson Planning', 'Classroom Management', 'Instructional Materials Design', 'Educational Assessment & Grading', 'Canva', 'Microsoft Excel / Spreadsheets', 'Communication Skills', 'Leadership', 'Time Management', 'Teamwork & Collaboration'],
+            'BEED'   => ['Curriculum & Lesson Planning', 'Classroom Management', 'Instructional Materials Design', 'Educational Assessment & Grading', 'Canva', 'Communication Skills', 'Time Management', 'Teamwork & Collaboration'],
+            'BSCrim' => ['Criminal Investigation & Forensics', 'Report Writing & Documentation', 'Security & Crowd Management', 'Emergency First Response', 'Cybersecurity', 'Communication Skills', 'Leadership', 'Problem Solving', 'Teamwork & Collaboration'],
+            'BSN'    => ['Patient Care & Vital Signs Monitoring', 'Clinical Documentation', 'First Aid & Basic Life Support', 'Health Education & Counseling', 'Communication Skills', 'Time Management', 'Teamwork & Collaboration'],
+            'BSCE'   => ['AutoCAD', 'CAD / Technical Drafting', 'Structural & Construction Planning', 'Project Management', 'Microsoft Excel / Spreadsheets', 'Problem Solving', 'Teamwork & Collaboration'],
+            'BSEE'   => ['AutoCAD', 'CAD / Technical Drafting', 'Electrical Installation & Maintenance', 'Circuit Design & PCB Layout', 'Embedded Systems & Microcontrollers', 'Troubleshooting', 'Project Management', 'Problem Solving'],
+            'BSME'   => ['AutoCAD', 'CAD / Technical Drafting', 'Mechanical Systems & HVAC', 'Project Management', 'Microsoft Excel / Spreadsheets', 'Troubleshooting', 'Problem Solving'],
+        ];
+
+        $code = static::resolveCourseCode($course);
+        $names = $code && isset($map[$code])
+            ? $map[$code]
+            : ['Communication Skills', 'Teamwork & Collaboration', 'Problem Solving', 'Time Management', 'Leadership', 'Microsoft Excel / Spreadsheets', 'Canva', 'Project Management', 'Customer Service', 'Data Analysis'];
+
+        $skills = [];
+        foreach (array_slice($names, 0, $limit) as $name) {
+            $norm = static::normalize($name);
+            $skills[] = [
+                'canonical' => $norm['canonical'],
+                'slug'      => $norm['slug'],
+                'category'  => $norm['category'],
+            ];
+        }
+
+        return [
+            'course_code' => $code,
+            'skills'      => $skills,
+        ];
     }
 }
