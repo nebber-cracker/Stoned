@@ -1830,7 +1830,7 @@ class AdminController extends Controller
         }
 
         return response()->json([
-            'message'    => 'Supervisor registered successfully.',
+            'message'    => 'OJT Coordinator registered successfully.',
             'supervisor' => [
                 'id'         => $user->id,
                 'name'       => $user->name,
@@ -1920,7 +1920,7 @@ class AdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Supervisor {$user->name} has been removed successfully.",
+            'message' => "OJT Coordinator {$user->name} has been removed successfully.",
         ]);
     }
 

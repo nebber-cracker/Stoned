@@ -308,7 +308,7 @@ function renderDashboardData(container, data) {
     {
       label: 'Total Students',
       value: num(kpi.totalStudents),
-      subLabel: `${kpi.totalSupervisors ?? 0} supervisors registered`,
+      subLabel: `${kpi.totalSupervisors ?? 0} OJT coordinators registered`,
       ic: 'users', color: '#6366F1',
     },
     {

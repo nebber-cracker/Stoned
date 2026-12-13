@@ -2699,7 +2699,7 @@ export default function evaluationsPage(container) {
             <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
               Reason for Waiver (Required for Academic Audit) <span style="color:var(--color-error);">*</span>
             </label>
-            <textarea class="form-textarea" id="waive-reason-input" rows="4" placeholder="e.g. Early pull-out under 50% hours rendered; supervisor approved full evaluation to be administered by Host Company B." style="width:100%;padding:10px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;resize:vertical;"></textarea>
+            <textarea class="form-textarea" id="waive-reason-input" rows="4" placeholder="e.g. Early pull-out under 50% hours rendered; OJT Coordinator approved full evaluation to be administered by Host Company B." style="width:100%;padding:10px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;resize:vertical;"></textarea>
           </div>
           <p class="text-xs text-tertiary" style="margin:0;line-height:1.4;">
             This decision will be officially logged in the student's academic OJT audit trail and both the student and admin will be notified.

@@ -180,7 +180,7 @@ class OjtHoursService
             'activity_date'   => $entry->activity_date?->toDateString(),
             'activity_date_fmt' => $entry->activity_date?->format('M d, Y'),
             'hours'           => (float) $entry->hours,
-            'added_by'        => $entry->supervisor?->name ?? 'Supervisor',
+            'added_by'        => $entry->supervisor?->name ?? 'OJT Coordinator',
             'edited_by'       => $entry->editedBy?->name,
             'edited_at'       => $entry->edited_at?->format('M d, Y h:i A'),
             'is_edited'       => $entry->edited_at !== null,
@@ -220,7 +220,7 @@ class OjtHoursService
                 return [
                     'success'   => false,
                     'status'    => 422,
-                    'message'   => "{$student->name} has already reached the maximum {$supCap} supervisor hours.",
+                    'message'   => "{$student->name} has already reached the maximum {$supCap} coordinator hours.",
                     'remaining' => 0.0,
                 ];
             }
@@ -229,7 +229,7 @@ class OjtHoursService
                 return [
                     'success'   => false,
                     'status'    => 422,
-                    'message'   => "Cannot add {$requestedHours} hrs. {$student->name} only has {$remaining} supervisor hrs remaining ({$currentSup}/{$supCap} hrs used).",
+                    'message'   => "Cannot add {$requestedHours} hrs. {$student->name} only has {$remaining} coordinator hrs remaining ({$currentSup}/{$supCap} hrs used).",
                     'remaining' => $remaining,
                 ];
             }
@@ -260,9 +260,9 @@ class OjtHoursService
         $this->notifyStudent(
             $student->id,
             'supervisor_hours_added',
-            'Supervisor Hours Credited',
+            'Coordinator Hours Credited',
             sprintf(
-                '%s credited +%s hrs%s (%s). Supervisor progress: %s/%s hrs.',
+                '%s credited +%s hrs%s (%s). Coordinator progress: %s/%s hrs.',
                 $supervisor->name,
                 $this->fmtHours($requestedHours),
                 $title ? " for \"{$title}\"" : '',
@@ -316,7 +316,7 @@ class OjtHoursService
                 $remaining = max(0.0, round($supCap - $currentSup, 2));
 
                 if ($remaining <= 0) {
-                    return ['type' => 'skipped', 'reason' => "Already at {$supCap}/{$supCap} supervisor hours"];
+                    return ['type' => 'skipped', 'reason' => "Already at {$supCap}/{$supCap} coordinator hours"];
                 }
 
                 $appliedHours = min($requestedHours, $remaining);
@@ -373,9 +373,9 @@ class OjtHoursService
             $this->notifyStudent(
                 $student->id,
                 'supervisor_hours_added',
-                'Supervisor Hours Credited',
+                'Coordinator Hours Credited',
                 sprintf(
-                    '%s credited +%s hrs%s (%s). Supervisor progress: %s/%s hrs.',
+                    '%s credited +%s hrs%s (%s). Coordinator progress: %s/%s hrs.',
                     $supervisor->name,
                     $this->fmtHours($applied),
                     $title ? " for \"{$title}\"" : '',
@@ -392,7 +392,7 @@ class OjtHoursService
             return [
                 'success' => false,
                 'status'  => 422,
-                'message' => 'No selected students were eligible to receive supervisor hours.',
+                'message' => 'No selected students were eligible to receive coordinator hours.',
                 'data'    => compact('batchId', 'credited', 'capped', 'skipped'),
             ];
         }
@@ -484,9 +484,9 @@ class OjtHoursService
         $this->notifyStudent(
             $student->id,
             'supervisor_hours_updated',
-            'Supervisor Hours Updated',
+            'Coordinator Hours Updated',
             sprintf(
-                '%s updated a supervisor hour entry%s from %s hrs to %s hrs (%s). Supervisor progress: %s/%s hrs.',
+                '%s updated a coordinator hour entry%s from %s hrs to %s hrs (%s). Coordinator progress: %s/%s hrs.',
                 $supervisor->name,
                 $newTitle ? " (\"{$newTitle}\")" : '',
                 $this->fmtHours($result['old_hours']),
@@ -535,9 +535,9 @@ class OjtHoursService
             $this->notifyStudent(
                 $student->id,
                 'supervisor_hours_removed',
-                'Supervisor Hours Entry Removed',
+                'Coordinator Hours Entry Removed',
                 sprintf(
-                    '%s removed a supervisor hour entry (-%s hrs%s: %s). Supervisor progress: %s/%s hrs.',
+                    '%s removed a coordinator hour entry (-%s hrs%s: %s). Coordinator progress: %s/%s hrs.',
                     $supervisor->name,
                     $this->fmtHours($removedHours),
                     $removedTitle ? " \"{$removedTitle}\"" : '',

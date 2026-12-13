@@ -128,11 +128,11 @@ export function openSupervisorHoursModal({
           </div>
           <div>
             <h3 style="margin:0;font-size:1.05rem;font-weight:800;color:#fff;line-height:1.25;">
-              ${isBatch ? 'Batch Add Supervisor Hours' : 'Add Supervisor Hours'}
+              ${isBatch ? 'Batch Add Coordinator Hours' : 'Add Coordinator Hours'}
             </h3>
             <p style="margin:3px 0 0;font-size:0.78rem;color:rgba(255,255,255,0.88);">
               ${isBatch
-                ? 'Credit events, seminars, or orientations (100h Supervisor Allocation)'
+                ? 'Credit events, seminars, or orientations (100h Coordinator Allocation)'
                 : `${esc(student.name)} · ${esc(student.studentId || 'Active Trainee')}`}
             </p>
           </div>
@@ -160,7 +160,7 @@ export function openSupervisorHoursModal({
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.8rem;margin-bottom:5px;">
-              <span style="font-weight:600;color:var(--text-secondary);">Supervisor Hours Allocation</span>
+              <span style="font-weight:600;color:var(--text-secondary);">Coordinator Hours Allocation</span>
               <strong style="color:#0284C7;">${fmtHours(singleCurrent)} / ${singleCap} hrs (${fmtHours(singleRemaining)}h remaining)</strong>
             </div>
             <div style="height:8px;border-radius:99px;background:var(--border-default,#e2e8f0);overflow:hidden;">
@@ -307,7 +307,7 @@ export function openSupervisorHoursModal({
           ${!isBatch && !singleEligibility.ok ? 'disabled' : ''}
           style="gap:6px;background:#005930;border-color:#005930;font-weight:700;"
         >
-          ${icon('plus', 14)} <span id="sh-submit-label">${isBatch ? 'Add Hours' : 'Add Supervisor Hours'}</span>
+          ${icon('plus', 14)} <span id="sh-submit-label">${isBatch ? 'Add Hours' : 'Add Coordinator Hours'}</span>
         </button>
       </div>
     </div>
@@ -392,7 +392,7 @@ export function openSupervisorHoursModal({
           );
           if (cappedStudents.length > 0) {
             capNotice.style.display = 'block';
-            capNotice.innerHTML = `<strong>${cappedStudents.length} trainee(s) near 100h cap:</strong> ${cappedStudents.slice(0, 3).map(s => `${esc(s.name)} (+${fmtHours(getSupRemaining(s))}h max)`).join(', ')}${cappedStudents.length > 3 ? ` and ${cappedStudents.length - 3} more` : ''} will be automatically capped at 100 supervisor hours.`;
+            capNotice.innerHTML = `<strong>${cappedStudents.length} trainee(s) near 100h cap:</strong> ${cappedStudents.slice(0, 3).map(s => `${esc(s.name)} (+${fmtHours(getSupRemaining(s))}h max)`).join(', ')}${cappedStudents.length > 3 ? ` and ${cappedStudents.length - 3} more` : ''} will be automatically capped at 100 coordinator hours.`;
           } else {
             capNotice.style.display = 'none';
           }
@@ -498,12 +498,12 @@ export function openSupervisorHoursModal({
       previewEl.style.background = '#FEF2F2';
       previewEl.style.borderColor = '#FECACA';
       previewEl.style.color = '#991B1B';
-      previewEl.innerHTML = `<strong>Exceeds 100h limit:</strong> Only <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in supervisor allocation.`;
+      previewEl.innerHTML = `<strong>Exceeds 100h limit:</strong> Only <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in coordinator allocation.`;
     } else {
       previewEl.style.background = 'rgba(2,132,199,0.06)';
       previewEl.style.borderColor = 'rgba(2,132,199,0.2)';
       previewEl.style.color = '#0369A1';
-      previewEl.innerHTML = `After adding: Supervisor <strong>${fmtHours(singleCurrent)} → ${fmtHours(nextSup)} / ${singleCap} hrs</strong> · Total OJT: <strong>${fmtHours(nextTotal)} / 600 hrs</strong>`;
+      previewEl.innerHTML = `After adding: Coordinator <strong>${fmtHours(singleCurrent)} → ${fmtHours(nextSup)} / ${singleCap} hrs</strong> · Total OJT: <strong>${fmtHours(nextTotal)} / 600 hrs</strong>`;
     }
   }
 
@@ -524,7 +524,7 @@ export function openSupervisorHoursModal({
       return;
     }
     if (!isBatch && hrs > singleRemaining) {
-      errEl.textContent = `Cannot add ${fmtHours(hrs)} hrs. Only ${fmtHours(singleRemaining)} supervisor hrs remaining.`;
+      errEl.textContent = `Cannot add ${fmtHours(hrs)} hrs. Only ${fmtHours(singleRemaining)} coordinator hrs remaining.`;
       errEl.style.display = 'block';
       hoursInput.focus();
       return;
@@ -558,7 +558,7 @@ export function openSupervisorHoursModal({
         : await apiPost(`/supervisor/trainees/${student.id}/supervisor-hours`, payload, { returnErrorBody: true });
 
       if (!res?.success) {
-        errEl.textContent = res?.message || 'Unable to credit supervisor hours. Please verify inputs.';
+        errEl.textContent = res?.message || 'Unable to credit coordinator hours. Please verify inputs.';
         errEl.style.display = 'block';
         submitBtn.disabled = false;
         submitBtn.innerHTML = origHtml;
@@ -568,7 +568,7 @@ export function openSupervisorHoursModal({
       close();
       if (typeof onSaved === 'function') onSaved(res);
     } catch (err) {
-      errEl.textContent = err?.message || 'Network error while saving supervisor hours.';
+      errEl.textContent = err?.message || 'Network error while saving coordinator hours.';
       errEl.style.display = 'block';
       submitBtn.disabled = false;
       submitBtn.innerHTML = origHtml;
@@ -602,7 +602,7 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
             ${icon('edit', 18)}
           </div>
           <div>
-            <h3 style="margin:0;font-size:1rem;font-weight:800;color:#fff;">Edit Supervisor Hour Entry</h3>
+            <h3 style="margin:0;font-size:1rem;font-weight:800;color:#fff;">Edit Coordinator Hour Entry</h3>
             <p style="margin:2px 0 0;font-size:0.76rem;color:rgba(255,255,255,0.88);">${esc(student?.name || 'Trainee')} · Max allowed: ${fmtHours(maxAllowed)}h</p>
           </div>
         </div>
@@ -687,7 +687,7 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
     }, { returnErrorBody: true });
 
     if (!res?.success) {
-      errEl.textContent = res?.message || 'Failed to update supervisor hour entry.';
+      errEl.textContent = res?.message || 'Failed to update coordinator hour entry.';
       errEl.style.display = 'block';
       saveBtn.disabled = false;
       saveBtn.innerHTML = orig;
@@ -719,7 +719,7 @@ export function openDeleteSupervisorHourConfirm({ student, entry, onDeleted } = 
             ${icon('trash2', 18)}
           </div>
           <div>
-            <h3 style="margin:0;font-size:1rem;font-weight:800;color:#fff;">Remove Supervisor Hours</h3>
+            <h3 style="margin:0;font-size:1rem;font-weight:800;color:#fff;">Remove Coordinator Hours</h3>
             <p style="margin:2px 0 0;font-size:0.76rem;color:rgba(255,255,255,0.88);">${esc(student?.name || 'Trainee')}</p>
           </div>
         </div>

@@ -162,7 +162,7 @@ export function openSettingsModal() {
             ${icon('settings', 19)}
           </div>
           <div>
-            <h3 class="modal__title" id="sup-settings-title">Supervisor Portal Settings</h3>
+            <h3 class="modal__title" id="sup-settings-title">OJT Coordinator Portal Settings</h3>
             <p class="text-xs text-secondary" style="margin:2px 0 0;">Manage appearance, notifications, and coordinator preferences</p>
           </div>
         </div>
@@ -176,7 +176,7 @@ export function openSettingsModal() {
         <div class="sup-settings-profile">
           <div class="sup-settings-profile__avatar">${esc(user.initials || 'SP')}</div>
           <div class="sup-settings-profile__info">
-            <div class="sup-settings-profile__name">${esc(user.name || 'OJT Supervisor')}</div>
+            <div class="sup-settings-profile__name">${esc(user.name || 'OJT Coordinator')}</div>
             <div class="sup-settings-profile__meta">
               ${esc(user.course ? `${user.course} Program Coordinator` : (user.role || 'OJT Coordinator'))}
               ${user.department ? ` · ${esc(user.department)}` : ''}
@@ -213,7 +213,7 @@ export function openSettingsModal() {
           <label class="sup-switch-row">
             <div>
               <div class="sup-switch-row__label">Notification Chime Sound</div>
-              <div class="sup-switch-row__desc">Play a subtle audio chime when new supervisor alerts arrive</div>
+              <div class="sup-switch-row__desc">Play a subtle audio chime when new coordinator alerts arrive</div>
             </div>
             <input type="checkbox" class="sup-switch" id="sup-pref-sound" ${soundEnabled ? 'checked' : ''} />
           </label>

@@ -77,7 +77,7 @@
 
   <!-- Preheader text (hidden) -->
   <div style="display: none; font-size: 1px; color: #F0F7F4; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
-    Welcome to CHMSU HireMe, {{ $supervisorName }}! Your OJT Supervisor account has been created. Below are your login credentials and temporary password.
+    Welcome to CHMSU HireMe, {{ $supervisorName }}! Your OJT Coordinator account has been created. Below are your login credentials and temporary password.
     &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
   </div>
 
@@ -126,7 +126,7 @@
                           </div>
                           <div style="font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em; line-height: 1.2;">
                             Hire<span style="color: #34D399;">Me</span>
-                            <span style="display: inline-block; font-size: 11px; font-weight: 600; color: #D1FAE5; background: rgba(0, 89, 48, 0.45); border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 8px; border-radius: 6px; margin-left: 6px; vertical-align: 2px;">Supervisor Portal</span>
+                            <span style="display: inline-block; font-size: 11px; font-weight: 600; color: #D1FAE5; background: rgba(0, 89, 48, 0.45); border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 8px; border-radius: 6px; margin-left: 6px; vertical-align: 2px;">OJT Coordinator Portal</span>
                           </div>
                         </td>
                       </tr>
@@ -144,7 +144,7 @@
                             <tr>
                               <td style="width: 7px; height: 7px; background-color: #34D399; border-radius: 50%; font-size: 0; line-height: 0;">&nbsp;</td>
                               <td style="font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 700; color: #A7F3D0; text-transform: uppercase; letter-spacing: 0.11em; padding-left: 8px;">
-                                OJT Supervisor Account Ready
+                                OJT Coordinator Account Ready
                               </td>
                             </tr>
                           </table>
@@ -162,7 +162,7 @@
                       <span style="color: #34D399;">{{ $supervisorName }}!</span>
                     </h1>
                     <p style="margin: 0; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13.5px; color: #A7D7BC; line-height: 1.6; max-width: 480px;">
-                      Your OJT Supervisor and Academic Coordinator account has been registered by the CIER Administrator.
+                      Your OJT Coordinator account has been registered by the CIER Administrator.
                     </p>
                   </td>
                 </tr>
@@ -181,8 +181,8 @@
               </p>
 
               <p style="margin: 0 0 28px 0; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.75; color: #4E5372;">
-                Welcome to the <strong style="color: #005930;">CHMSU HireMe OJT Supervision Portal</strong>.
-                As an assigned academic supervisor, you can oversee student internship placements, approve endorsement requests, review daily time records (DTR), and monitor trainee milestones.
+                Welcome to the <strong style="color: #005930;">CHMSU HireMe OJT Coordinator Portal</strong>.
+                As an assigned OJT Coordinator, you can oversee student internship placements, approve endorsement requests, review daily time records (DTR), and monitor trainee milestones.
               </p>
 
               <!-- SECTION 1: ACCOUNT CREDENTIALS CARD -->
@@ -280,7 +280,7 @@
                           Portal Role
                         </td>
                         <td style="padding: 12px 20px; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13.5px; font-weight: 500; color: #1E293B; border-bottom: 1px solid #F1F5F9;">
-                          OJT Supervisor & Academic Coordinator
+                          OJT Coordinator
                         </td>
                       </tr>
                       <tr>
@@ -308,7 +308,7 @@
                         <td style="padding-left: 12px; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; line-height: 1.6; color: #92400E;">
                           <strong style="color: #78350F;">Mandatory Password Setup:</strong>
                           Your temporary password is <strong style="color: #78350F; font-family: 'Courier New', monospace;">{{ $temporaryPassword }}</strong>.
-                          Upon your first login, the system will automatically prompt you to establish a personal, secure password before accessing supervisor tools.
+                          Upon your first login, the system will automatically prompt you to establish a personal, secure password before accessing OJT Coordinator tools.
                         </td>
                       </tr>
                     </table>
@@ -324,16 +324,16 @@
                 <tr>
                   <td style="padding: 30px 24px; text-align: center;">
                     <h2 style="margin: 0 0 8px 0; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 18px; font-weight: 800; color: #004020;">
-                      Access Your Supervisor Dashboard
+                      Access Your OJT Coordinator Dashboard
                     </h2>
                     <p style="margin: 0 0 20px 0; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13.5px; color: #4E5372; line-height: 1.6; max-width: 440px; margin-left: auto; margin-right: auto;">
-                      Sign in using your institutional email and temporary password to begin supervising your student trainees.
+                      Sign in using your institutional email and temporary password to begin coordinating and monitoring your student trainees.
                     </p>
                     <table role="presentation" border="0" cellspacing="0" cellpadding="0" align="center">
                       <tr>
                         <td align="center">
                           <a href="{{ $loginUrl }}" class="cta-btn" style="display: inline-block; background-color: #005930; background: linear-gradient(135deg, #005930 0%, #1A7A4A 100%); color: #FFFFFF !important; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14.5px; font-weight: 700; text-decoration: none; padding: 13px 36px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 89, 48, 0.32); letter-spacing: 0.01em;">
-                            Log In to Supervisor Portal &rarr;
+                            Log In to OJT Coordinator Portal &rarr;
                           </a>
                         </td>
                       </tr>

@@ -32,7 +32,7 @@ class OjtPullOutController extends Controller
     private function requireSupervisor(Request $request): void
     {
         if ($request->user()?->role !== 'supervisor') {
-            abort(403, 'Academic Supervisor / Coordinator access required.');
+            abort(403, 'OJT Coordinator access required.');
         }
     }
 
@@ -190,7 +190,7 @@ class OjtPullOutController extends Controller
 
         return response()->json([
             'success'  => true,
-            'message'  => 'Your OJT pull-out request and letter have been submitted to your academic supervisor for recommendation.',
+            'message'  => 'Your OJT pull-out request and letter have been submitted to your OJT Coordinator for recommendation.',
             'pull_out' => $pullOut->fresh(['student', 'ojtRecord']),
         ]);
     }
@@ -324,7 +324,7 @@ class OjtPullOutController extends Controller
         if (!in_array($pullOut->status, ['pending_supervisor'])) {
             return response()->json([
                 'success' => false,
-                'message' => 'This request has already been processed by a supervisor.',
+                'message' => 'This request has already been processed by an OJT Coordinator.',
             ], 422);
         }
 
@@ -373,7 +373,7 @@ class OjtPullOutController extends Controller
             AppNotification::send(
                 $student->id,
                 'pull_out_recommended_student',
-                'OJT Pull-Out Recommended by Supervisor',
+                'OJT Pull-Out Recommended by Coordinator',
                 "Your academic coordinator recommended approval for your OJT pull-out from {$companyName}. Request forwarded to the Program Chair (Admin) for Dean's letter generation.",
                 ['pull_out_id' => $pullOut->id]
             );

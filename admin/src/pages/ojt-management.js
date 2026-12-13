@@ -249,7 +249,7 @@ export default async function OjtManagementPage(container) {
         <h1 class="page-header__title">OJT Management</h1>
         <p class="page-header__subtitle">Track and manage on-the-job training deployments</p>
       </div>
-      <button class="btn btn--primary" id="btn-register-supervisor" style="gap:6px;">${icon('user-check',15)} Register Supervisor</button>
+      <button class="btn btn--primary" id="btn-register-supervisor" style="gap:6px;">${icon('user-check',15)} Register OJT Coordinator</button>
     </div>
     <div class="stats-grid stats-grid--4 anim-stagger" id="ojt-stats">
       ${Array(4).fill(`<div class="stat-card" style="opacity:.35;min-height:90px;"></div>`).join('')}
@@ -317,7 +317,7 @@ export default async function OjtManagementPage(container) {
           </div>
           <div>
             <h3 class="ojt-table-card__title">Program Coordinators</h3>
-            <p class="ojt-table-card__subtitle">Academic supervisors designated to oversee student internships by campus &amp; discipline (3 per page)</p>
+            <p class="ojt-table-card__subtitle">OJT coordinators designated to oversee student internships by campus &amp; discipline (3 per page)</p>
           </div>
         </div>
         <div class="ojt-table-card__actions">
@@ -1466,7 +1466,7 @@ export default async function OjtManagementPage(container) {
               ${icon('user-check', 20)}
             </div>
             <div>
-              <h3 class="ac-modal__title">Register Supervisor</h3>
+              <h3 class="ac-modal__title">Register OJT Coordinator</h3>
               <p class="ac-modal__subtitle">Create an OJT coordinator account for a program</p>
             </div>
           </div>
@@ -1476,7 +1476,7 @@ export default async function OjtManagementPage(container) {
         <!-- Status Banner -->
         <div class="ac-modal__status-banner">
           ${icon('shield', 14)}
-          <span>Supervisor will receive a <strong>temporary password</strong> to log in and manage assigned trainees.</span>
+          <span>OJT Coordinator will receive a <strong>temporary password</strong> to log in and manage assigned trainees.</span>
         </div>
 
         <div class="ac-modal__body">
@@ -1501,7 +1501,7 @@ export default async function OjtManagementPage(container) {
                   <label class="ac-label">Email Address <span class="ac-req">*</span></label>
                   <div class="ac-input-wrap" id="wrap-sup-email">
                     <span class="ac-input-icon">${icon('mail', 15)}</span>
-                    <input class="ac-input" id="sup-email" type="email" placeholder="supervisor@company.com" autocomplete="email" />
+                    <input class="ac-input" id="sup-email" type="email" placeholder="coordinator@chmsu.edu.ph" autocomplete="email" />
                   </div>
                   <span class="ac-error" id="err-sup-email"></span>
                 </div>
@@ -1611,7 +1611,7 @@ export default async function OjtManagementPage(container) {
           </div>
           <div class="ac-modal__footer-actions">
             <button class="btn btn--outline btn--sm" id="sup-cancel">Cancel</button>
-            <button class="btn btn--primary" id="sup-submit">${icon('user-check', 15)} Register Supervisor</button>
+            <button class="btn btn--primary" id="sup-submit">${icon('user-check', 15)} Register OJT Coordinator</button>
           </div>
         </div>
 
@@ -2047,7 +2047,7 @@ export default async function OjtManagementPage(container) {
           serverErr.textContent = msg;
           serverErr.style.display = 'block';
           btn.disabled = false;
-          btn.innerHTML = `${icon('user-check', 15)} Register Supervisor`;
+          btn.innerHTML = `${icon('user-check', 15)} Register OJT Coordinator`;
           renderIcons();
         }
       } catch {
@@ -2055,7 +2055,7 @@ export default async function OjtManagementPage(container) {
         serverErr.textContent = 'Could not connect to server.';
         serverErr.style.display = 'block';
         btn.disabled = false;
-        btn.innerHTML = `${icon('user-check', 15)} Register Supervisor`;
+        btn.innerHTML = `${icon('user-check', 15)} Register OJT Coordinator`;
         renderIcons();
       }
     });

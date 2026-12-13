@@ -222,7 +222,7 @@ class OjtController extends Controller
             ['interest_id' => null, 'posting_id' => $posting->id, 'student_name' => $user->name]
         );
 
-        return response()->json(['success' => true, 'message' => 'Interest recorded. Your supervisor will review and endorse you to the company.']);
+        return response()->json(['success' => true, 'message' => 'Interest recorded. Your OJT Coordinator will review and endorse you to the company.']);
     }
 
     /**

@@ -30,7 +30,7 @@ export default function interestsPage(container) {
           <div>
             <div class="ojts-header__title-row">
               <h1 class="ojts-header__title">OJT Management &amp; Endorsements</h1>
-              <span class="ojts-live-badge"><span class="ojts-live-dot"></span>Supervisor Portal</span>
+              <span class="ojts-live-badge"><span class="ojts-live-dot"></span>OJT Coordinator Portal</span>
             </div>
             <p class="ojts-header__sub">Review partner listings, endorse student applications, upload official endorsement letters, and monitor host company placements.</p>
           </div>

@@ -270,7 +270,7 @@ class SupervisorController extends Controller
                     'initials' => collect(explode(' ', $user->name))
                         ->map(fn($w) => strtoupper(mb_substr($w, 0, 1)))
                         ->join(''),
-                    'position'     => $profile?->position ?? 'OJT Supervisor',
+                    'position'     => $profile?->position ?? 'OJT Coordinator',
                     'course'       => $course ?? $profile?->course ?? '',
                     'campus'       => $campus ?? $profile?->campus ?? '',
                     'company_name' => $profile?->company_name ?? '',
@@ -596,7 +596,7 @@ class SupervisorController extends Controller
             $interest->posting->company_user_id,
             'endorsement_sent',
             'Endorsement Letter Received',
-            "The endorsement letter for {$interest->student->name} applying to \"{$interest->posting->title}\" has been sent by the supervisor. You can now start their OJT.",
+            "The endorsement letter for {$interest->student->name} applying to \"{$interest->posting->title}\" has been sent by the OJT Coordinator. You can now start their OJT.",
             ['interest_id' => $interest->id, 'posting_id' => $interest->ojt_posting_id, 'student_name' => $interest->student->name]
         );
 
@@ -605,7 +605,7 @@ class SupervisorController extends Controller
             $interest->student_user_id,
             'endorsement_sent',
             'Endorsement Letter Sent',
-            "Your supervisor has sent the endorsement letter to {$interest->posting->company_name} for \"{$interest->posting->title}\". Waiting for OJT confirmation.",
+            "Your OJT Coordinator has sent the endorsement letter to {$interest->posting->company_name} for \"{$interest->posting->title}\". Waiting for OJT confirmation.",
             ['posting_id' => $interest->ojt_posting_id, 'interest_id' => $interest->id]
         );
 
@@ -739,7 +739,7 @@ class SupervisorController extends Controller
                     $interest->student_user_id,
                     'endorsement_sent',
                     'Endorsement Letter Sent',
-                    "Your supervisor has sent your endorsement letter to {$posting->company_name} for \"{$posting->title}\". Waiting for company interview/confirmation.",
+                    "Your OJT Coordinator has sent your endorsement letter to {$posting->company_name} for \"{$posting->title}\". Waiting for company interview/confirmation.",
                     ['posting_id' => $posting->id, 'interest_id' => $interest->id]
                 );
 
@@ -803,7 +803,7 @@ class SupervisorController extends Controller
             $interest->student_user_id,
             'supervisor_rejected',
             'Endorsement Not Approved',
-            "Your supervisor was unable to process your endorsement letter for \"{$interest->posting->title}\" at {$interest->posting->company_name}. Please contact your supervisor for details.",
+            "Your OJT Coordinator was unable to process your endorsement letter for \"{$interest->posting->title}\" at {$interest->posting->company_name}. Please contact your OJT Coordinator for details.",
             ['posting_id' => $interest->ojt_posting_id, 'interest_id' => $interest->id]
         );
 
@@ -1200,7 +1200,7 @@ class SupervisorController extends Controller
                     'activity_date'     => $entry->activity_date?->toDateString(),
                     'activity_date_fmt' => $entry->activity_date?->format('M d, Y'),
                     'hours'             => (float) $entry->hours,
-                    'added_by'          => $entry->supervisor?->name ?? 'Supervisor',
+                    'added_by'          => $entry->supervisor?->name ?? 'OJT Coordinator',
                     'edited_by'         => $entry->editedBy?->name,
                     'edited_at'         => $entry->edited_at?->format('M d, Y h:i A'),
                     'is_edited'         => $entry->edited_at !== null,
@@ -2111,7 +2111,7 @@ class SupervisorController extends Controller
     public function importStudents(Request $request)
     {
         if ($request->user()->role !== 'supervisor') {
-            return response()->json(['message' => 'Unauthorized: Supervisor access required.'], 403);
+            return response()->json(['message' => 'Unauthorized: OJT Coordinator access required.'], 403);
         }
 
         $request->validate([
@@ -3598,7 +3598,7 @@ class SupervisorController extends Controller
             return response()->json(['message' => 'Student profile not found.'], 404);
         }
 
-        $reason = trim($request->input('reason', 'Application rejected by supervisor.'));
+        $reason = trim($request->input('reason', 'Application rejected by OJT Coordinator.'));
         $isSelfRegistered = ($profile->registration_source === 'self');
         $wipeRequested = $request->boolean('wipe_data', true);
 
@@ -3995,7 +3995,7 @@ class SupervisorController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Added {$result['entry']['hours']} supervisor hrs to {$student->name}.",
+            'message' => "Added {$result['entry']['hours']} coordinator hrs to {$student->name}.",
             'entry'   => $result['entry'],
             'summary' => $result['summary'],
         ]);
@@ -4087,7 +4087,7 @@ class SupervisorController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Supervisor hour entry updated successfully.',
+            'message' => 'Coordinator hour entry updated successfully.',
             'entry'   => $result['entry'],
             'summary' => $result['summary'],
         ]);
@@ -4112,7 +4112,7 @@ class SupervisorController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Supervisor hour entry removed.',
+            'message' => 'Coordinator hour entry removed.',
             'summary' => $result['summary'],
         ]);
     }

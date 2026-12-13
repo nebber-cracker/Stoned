@@ -31,7 +31,7 @@ const LEGAL_CONTENT = {
         heading: 'Agreement to Terms & Institutional Scope',
         content: `Welcome to CHMSU HireMe, the official On-the-Job Training (OJT), Career Placement, and Alumni Career Tracking platform of Carlos Hilado Memorial State University ("CHMSU", "University", "we", "us", or "our").
 
-By creating an account, accessing, or using this platform as a Student, Alumni/Jobseeker, Faculty Internship Supervisor, Company Partner Employer, or Administrator, you acknowledge that you have read, understood, and legally agree to be bound by these Terms of Service. These Terms operate in harmony with CHMSU University Student Handbook, CHED Memorandum Order (CMO) No. 104, Series of 2017 (Revised Guidelines for Student Internship Program in the Philippines - SIPP), and existing laws of the Republic of the Philippines.`
+By creating an account, accessing, or using this platform as a Student, Alumni/Jobseeker, OJT Coordinator, Company Partner Employer, or Administrator, you acknowledge that you have read, understood, and legally agree to be bound by these Terms of Service. These Terms operate in harmony with CHMSU University Student Handbook, CHED Memorandum Order (CMO) No. 104, Series of 2017 (Revised Guidelines for Student Internship Program in the Philippines - SIPP), and existing laws of the Republic of the Philippines.`
       },
       {
         num: '2',
@@ -43,8 +43,8 @@ By creating an account, accessing, or using this platform as a Student, Alumni/J
       {
         num: '3',
         heading: 'OJT Deployment, Matching & SIPP Guidelines',
-        content: `• The platform facilitates internship discovery, applications, supervisor endorsements, and requirement tracking.
-• Application Acceptance: An accepted application on CHMSU HireMe constitutes an institutional endorsement subject to formal confirmation by the College OJT Supervisor and CIER Coordinator.
+        content: `• The platform facilitates internship discovery, applications, OJT Coordinator endorsements, and requirement tracking.
+• Application Acceptance: An accepted application on CHMSU HireMe constitutes an institutional endorsement subject to formal confirmation by the College OJT Coordinator and CIER Coordinator.
 • Student Obligations: Trainees must adhere to workplace health, safety, ethical standards, and confidentiality rules set by the Host Training Establishment during the full duration of their prescribed internship hours (e.g., 600 hours for BSIT or as designated by curriculum).`
       },
       {
@@ -56,10 +56,10 @@ By creating an account, accessing, or using this platform as a Student, Alumni/J
       },
       {
         num: '5',
-        heading: 'Employer & Supervisor Ethical Responsibilities',
+        heading: 'Employer & OJT Coordinator Ethical Responsibilities',
         content: `• Partner Employers agree to provide genuine, substantive technical learning experiences aligned with the student's program curriculum, refrain from hazardous or purely menial assignments, and submit fair, objective performance evaluations.
 • Non-Discrimination & Equal Opportunity: Employers agree not to discriminate against any applicant or intern on grounds of race, gender, socio-economic background, religious beliefs, or physical abilities.
-• Supervisors agree to regularly monitor intern activities, review digital logsheets, conduct periodic on-site or remote check-ins, and validate trainee attendance in an expeditious manner.`
+• OJT Coordinators agree to regularly monitor intern activities, review digital logsheets, conduct periodic on-site or remote check-ins, and validate trainee attendance in an expeditious manner.`
       },
       {
         num: '6',
@@ -91,7 +91,7 @@ This Privacy Policy explains what personal data CHMSU HireMe collects, how it is
         content: `Depending on your platform role, CHMSU HireMe collects and processes the following categories of data:
 • Student & Alumni Data: Full name, student ID number, institutional/personal email address, contact number, permanent/current home address, college degree program, year level, academic status, resume, skills, emergency contact details, and uploaded verification documents.
 • Partner Company / Employer Data: Company legal business name, trade name, SEC/DTI registration number, business address, company profile, official website, contact person name, designation, corporate email address, contact number, and Memorandum of Agreement (MOA) documents.
-• Faculty Supervisor Data: Full name, university employee credentials, department, academic title, and institutional email.
+• OJT Coordinator Data: Full name, university employee credentials, department, academic title, and institutional email.
 • System & Log Data: IP address, device user agent, session timestamps, and audit log records.`
       },
       {
@@ -107,7 +107,7 @@ This Privacy Policy explains what personal data CHMSU HireMe collects, how it is
         content: `Your data is collected and processed solely for legitimate educational and institutional objectives, including:
 1. Facilitating OJT placement, company matching, and interview coordination.
 2. Accurately tracking, verifying, and computing internship hours toward degree graduation.
-3. Conducting supervisor and employer competency evaluations.
+3. Conducting OJT Coordinator and employer competency evaluations.
 4. Monitoring alumni career outcomes, job placements, and national accreditation reporting.
 5. Verifying user authenticity and maintaining platform information security.`
       },
@@ -116,7 +116,7 @@ This Privacy Policy explains what personal data CHMSU HireMe collects, how it is
         heading: 'Data Sharing & Third-Party Disclosure',
         content: `Your data is treated with strict confidentiality. It is shared strictly on a need-to-know basis:
 • Student resumes and profiles are made accessible only to verified partner companies to which the student has voluntarily applied or been matched by CIER.
-• Trainee performance reviews and attendance records are accessible strictly to the student, their assigned faculty supervisor, and authorized CIER coordinators.
+• Trainee performance reviews and attendance records are accessible strictly to the student, their assigned OJT Coordinator, and authorized CIER coordinators.
 • CHMSU will never sell, lease, monetize, or disclose your personal data to unauthorized third parties unless required by statutory legal orders or judicial mandates.`
       },
       {

@@ -33,7 +33,7 @@ export function createNavbar() {
         <a class="navbar__logo" href="#/" data-route="/">
           <div class="navbar__logo-icon">H</div>
           <span class="navbar__logo-text">HireMe</span>
-          <span class="navbar__logo-badge">Supervisor</span>
+          <span class="navbar__logo-badge">OJT Coordinator</span>
         </a>
       </div>
 

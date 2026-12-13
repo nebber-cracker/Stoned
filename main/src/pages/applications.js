@@ -86,7 +86,7 @@ const OJT_STEP_COLOR = {
 const OJT_STEP_GUIDANCE = {
   interested:            'Your application is under review. The host company will evaluate your portfolio and credentials.',
   company_reviewed:      'The company reviewed your application! They will request an official endorsement letter from your coordinator.',
-  endorsement_requested: 'The company requested an endorsement letter. Your school supervisor/coordinator has been notified to upload it.',
+  endorsement_requested: 'The company requested an endorsement letter. Your OJT Coordinator has been notified to upload it.',
   endorsed:              'Your endorsement letter was received by the company. They will schedule your interview next.',
   interview_scheduled:   'An interview has been scheduled. Check your interview details below and prepare well.',
   company_accepted:      'Congratulations! The company accepted you after the interview. Waiting for your OJT Coordinator\'s final approval.',
@@ -263,7 +263,7 @@ function openApplicationDetailsModal(item, onWithdrawSuccess, existingOverlay = 
                     ${icon('xCircle', 18)} Application Closed · Not Selected
                   </div>
                   <p style="margin:0 0 8px; font-size:0.85rem; color:var(--text-secondary); line-height:1.5;">
-                    This OJT placement application was not selected by the host company or supervisor. You may browse and apply to other active OJT postings.
+                    This OJT placement application was not selected by the host company or OJT Coordinator. You may browse and apply to other active OJT postings.
                   </p>
                   ${item.companyNote ? `
                     <div style="margin-top:8px; padding:8px 12px; background:rgba(0,0,0,0.03); border-radius:6px; font-size:0.82rem; color:var(--text-primary);">
@@ -833,7 +833,7 @@ function openApplicationDetailsModal(item, onWithdrawSuccess, existingOverlay = 
 
           ${item.coordinatorNote ? `
             <div class="app-details-note-box" style="border-left-color:var(--color-info); background:var(--color-info-bg); margin-top:8px;">
-              <strong style="color:var(--color-info); display:block; margin-bottom:4px;">Supervisor / Coordinator Note:</strong>
+              <strong style="color:var(--color-info); display:block; margin-bottom:4px;">OJT Coordinator Note:</strong>
               <p style="margin:0;">${escapeHtml(item.coordinatorNote)}</p>
             </div>
           ` : ''}
@@ -1066,7 +1066,7 @@ function unifiedApplicationCard(item, idx) {
               ${icon('xCircle', 15)} Application Not Selected
             </div>
             <p style="margin:0 0 4px; font-size:0.8rem; color:var(--text-secondary); line-height:1.4;">
-              Your application for this OJT placement was not selected by the host company or supervisor. You may apply to other open OJT postings.
+              Your application for this OJT placement was not selected by the host company or OJT Coordinator. You may apply to other open OJT postings.
             </p>
             ${item.companyNote ? `
               <div style="margin-top:6px; padding:6px 10px; background:rgba(0,0,0,0.03); border-radius:4px; font-size:0.78rem; color:var(--text-primary);">

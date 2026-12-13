@@ -36,7 +36,7 @@ function populateDashboardData(container, apiData) {
   const greetEl = container.querySelector('#db-greeting');
   const scopeEl = container.querySelector('#db-scope');
   if (greetEl) {
-    const name = user?.name || 'Supervisor';
+    const name = user?.name || 'OJT Coordinator';
     greetEl.textContent = `${greeting()}, ${name}`;
   }
   if (scopeEl && user?.company_name) {
@@ -161,7 +161,7 @@ function populateDashboardData(container, apiData) {
       actEl.innerHTML = `
         <div class="db-empty">
           <div class="db-empty__icon">${icon('inbox', 22)}</div>
-          <p class="db-empty__text">No recent supervisory activity recorded.</p>
+          <p class="db-empty__text">No recent coordinator activity recorded.</p>
         </div>`;
     } else {
       const cfgMap = {
@@ -287,7 +287,7 @@ export default async function dashboardPage(container) {
           <p class="db-header__sub">
             <span class="db-header__date">${icon('calendar', 13)} ${todayLabel()}</span>
             <span class="db-header__dot-sep">·</span>
-            <span class="db-header__scope" id="db-scope">Supervisory Overview</span>
+            <span class="db-header__scope" id="db-scope">OJT Coordinator Overview</span>
           </p>
         </div>
         <div class="db-header__actions">

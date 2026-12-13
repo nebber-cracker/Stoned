@@ -604,7 +604,7 @@ export async function renderOjtSlots(container) {
         <div class="ojts-page-header__icon">${icon('graduationCap', 22)}</div>
         <div>
           <h2 class="ojts-page-header__title">OJT Postings</h2>
-          <p class="ojts-page-header__sub">Post and manage trainee slots — students can apply directly or be recommended by their supervisors</p>
+          <p class="ojts-page-header__sub">Post and manage trainee slots — students can apply directly or be recommended by their OJT Coordinators</p>
         </div>
       </div>
       <button class="btn btn--primary" id="btn-post-slot" style="gap:8px;height:40px;padding:0 18px;">
@@ -657,7 +657,7 @@ export async function renderOjtSlots(container) {
     <!-- ── Notice ── -->
     <div class="ojts-notice anim-fade-in-up">
       ${icon('alertCircle', 14)}
-      <p>Students can apply directly to your OJT postings. Supervisors may also recommend (endorse) students — recommended applicants are highlighted with an indicator.</p>
+      <p>Students can apply directly to your OJT postings. OJT Coordinators may also recommend (endorse) students — recommended applicants are highlighted with an indicator.</p>
     </div>
 
     <!-- ── Toolbar ── -->

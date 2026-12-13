@@ -52,7 +52,7 @@ export default function monitoringMapPage(container) {
           </p>
         </div>
         <div class="mon-page-head__actions">
-          <button id="mon-batch-add-hours-btn" class="btn btn--outline btn--sm tr2-btn-sky" title="Batch credit supervisor hours (seminars, events, orientations) to active trainees">
+          <button id="mon-batch-add-hours-btn" class="btn btn--outline btn--sm tr2-btn-sky" title="Batch credit coordinator hours (seminars, events, orientations) to active trainees">
             ${icon('award', 14)} Add Hours
           </button>
           <button id="mon-refresh-btn" class="btn btn--outline btn--sm" title="Refresh monitoring data">
@@ -176,7 +176,7 @@ async function openMonitoringSupervisorHours({
       allTrainees: resolvedAll,
       selectedStudents: preselected,
       onSaved: async (res) => {
-        showToast(res?.message || 'Supervisor hours credited successfully!', 'success');
+        showToast(res?.message || 'Coordinator hours credited successfully!', 'success');
         if (typeof onAfterSave === 'function') {
           await onAfterSave(res);
         }
@@ -676,7 +676,7 @@ function openCompanyDetail(container, company) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               ${students.length ? `
-                <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-co-add-hours-btn" style="gap:4px;font-size:0.74rem;font-weight:700;padding:4px 10px;" title="Credit supervisor hours to trainees at this company">
+                <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-co-add-hours-btn" style="gap:4px;font-size:0.74rem;font-weight:700;padding:4px 10px;" title="Credit coordinator hours to trainees at this company">
                   ${icon('award', 12)} Add Site Hours
                 </button>
               ` : ''}
@@ -969,7 +969,7 @@ async function openStudentDetail(container, company, student) {
               <span class="mon-panel__meta-pill" id="mon-logs-meta" style="display:none;"></span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-student-add-hours-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;" title="Credit supervisor hours (events, seminars) for this trainee">
+              <button type="button" class="btn btn--outline btn--xs tr2-btn-sky" id="mon-student-add-hours-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;" title="Credit coordinator hours (events, seminars) for this trainee">
                 ${icon('award', 12)} Add Hours
               </button>
               <button type="button" class="btn btn--outline btn--xs" id="mon-print-dtr-btn" style="gap:5px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;cursor:pointer;">

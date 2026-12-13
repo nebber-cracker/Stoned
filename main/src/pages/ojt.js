@@ -145,7 +145,7 @@ const STATE_NEXT_ACTION = {
   applied:               'Your application is under review. The host company will evaluate your portfolio and credentials.',
   interested:            'Your application is under review. The host company will evaluate your portfolio and credentials.',
   company_reviewed:      'The company reviewed your application and will request an official endorsement letter.',
-  endorsement_requested: 'Your supervisor has been asked to send your endorsement letter to the company.',
+  endorsement_requested: 'Your OJT Coordinator has been asked to send your endorsement letter to the company.',
   endorsed:              'Your endorsement letter was received by the company. They will schedule your interview next.',
   interview_scheduled:   'An interview has been scheduled. Check your Applications page for details.',
   company_accepted:      'The company accepted you after the interview! Waiting for your OJT Coordinator\'s final approval.',
@@ -1018,7 +1018,7 @@ async function renderBrowsingState(container, empStatus = null) {
               ></iframe>
             </div>
             <p class="text-xs text-tertiary" style="margin-top:6px;display:flex;align-items:center;gap:4px;">
-              ${icon('alertCircle', 11)} Official deployment address is confirmed upon supervisor endorsement.
+              ${icon('alertCircle', 11)} Official deployment address is confirmed upon OJT Coordinator endorsement.
             </p>
           </div>
 

@@ -113,9 +113,9 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
 
   // 1. Institutional Metadata Header
   lines.push('# CARLOS HILADO MEMORIAL STATE UNIVERSITY (CHMSU)');
-  lines.push('# Office of Student Internship & Supervisory Oversight');
+  lines.push('# Office of Student Internship & OJT Coordination');
   lines.push('# OFFICIAL OJT COHORT PERFORMANCE & PROGRESS AUDIT');
-  lines.push(`# Faculty Supervisor / Coordinator: "${supervisorName.replace(/"/g, '""')}"`);
+  lines.push(`# OJT Coordinator: "${supervisorName.replace(/"/g, '""')}"`);
   lines.push(`# Department / College: "${supervisorDept.replace(/"/g, '""')}"`);
   lines.push(`# Academic Year: 2025-2026 | Term: Second Semester`);
   lines.push(`# Report Generated: ${dateStr} ${timeStr}`);
@@ -154,7 +154,7 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
     'Remaining Hours',
     'Completion Rate (%)',
     'Cohort Pacing Status',
-    'Supervisory Flags & Remarks'
+    'Coordinator Flags & Remarks'
   ];
   lines.push(rosterHeaders.join(','));
 
@@ -224,9 +224,9 @@ function exportAttendanceAuditCsv(data, supervisorName, supervisorDept) {
   const lines = [];
 
   lines.push('# CARLOS HILADO MEMORIAL STATE UNIVERSITY (CHMSU)');
-  lines.push('# Office of Student Internship & Supervisory Oversight');
+  lines.push('# Office of Student Internship & OJT Coordination');
   lines.push('# ATTENDANCE & GEOFENCE VERIFICATION LEDGER AUDIT');
-  lines.push(`# Faculty Supervisor: "${supervisorName.replace(/"/g, '""')}"`);
+  lines.push(`# OJT Coordinator: "${supervisorName.replace(/"/g, '""')}"`);
   lines.push(`# Department / College: "${supervisorDept.replace(/"/g, '""')}"`);
   lines.push(`# Export Date: ${dateStr}`);
   lines.push('# Geofence Standard Radius: <= 50 Meters from registered worksite coordinates');
@@ -276,8 +276,8 @@ function exportExecutiveSummaryCsv(data, supervisorName, supervisorDept) {
   const inSitePct = Math.round(((locationStats.inSite || 0) / locTotal) * 100);
 
   lines.push('# CARLOS HILADO MEMORIAL STATE UNIVERSITY (CHMSU)');
-  lines.push('# OJT SUPERVISORY EXECUTIVE ANALYTICS DIGEST');
-  lines.push(`# Faculty Supervisor: "${supervisorName.replace(/"/g, '""')}" | College: "${supervisorDept.replace(/"/g, '""')}"`);
+  lines.push('# OJT COORDINATOR EXECUTIVE ANALYTICS DIGEST');
+  lines.push(`# OJT Coordinator: "${supervisorName.replace(/"/g, '""')}" | College: "${supervisorDept.replace(/"/g, '""')}"`);
   lines.push(`# Export Date: ${dateStr}`);
   lines.push('#');
   lines.push('Category,Metric Indicator,Value,Institutional Remarks');
@@ -290,8 +290,8 @@ function exportExecutiveSummaryCsv(data, supervisorName, supervisorDept) {
   lines.push(`Hours Completion,Average Progress Percentage,${avgPct}%,Overall cohort pacing metric`);
   lines.push(`Attendance Verification,On-Site Geofence Compliance,${inSitePct}%,Verified within 50m registered worksite`);
   lines.push(`Attendance Verification,Out-of-Bounds Check-Ins,${locationStats.tooFar || 0},Exceeded distance threshold (flagged)`);
-  lines.push(`Supervisory Oversight,Pending Endorsement Letters,${kpi.pendingLetters || 0},Awaiting coordinator sign-off`);
-  lines.push(`Supervisory Oversight,Flagged Trainees,${kpi.flaggedCount || 0},Requires remedial interview or doc review`);
+  lines.push(`Coordinator Oversight,Pending Endorsement Letters,${kpi.pendingLetters || 0},Awaiting coordinator sign-off`);
+  lines.push(`Coordinator Oversight,Flagged Trainees,${kpi.flaggedCount || 0},Requires remedial interview or doc review`);
 
   const csvContent = '\uFEFF' + lines.join('\r\n');
   downloadBlob(csvContent, `CHMSU_OJT_Executive_Summary_${dateStr}.csv`);
@@ -555,7 +555,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
       badgeClass: locationStats.tooFar > 0 ? 'an-hero-badge--warn' : 'an-hero-badge--good'
     },
     {
-      label: 'Supervisory Action Items',
+      label: 'Coordinator Action Items',
       val: `${totalActionRequired} Action Items`,
       sub: `${k.pendingLetters || 0} pending letters · ${k.flaggedCount || flagged.length} flagged`,
       trend: totalActionRequired > 0 ? 'Review & audit required' : 'All trainees compliant',
@@ -991,21 +991,21 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
           <div class="an-sheet-office">OFFICE OF STUDENT INTERNSHIP &amp; ON-THE-JOB TRAINING PROGRAM</div>
           <div class="an-sheet-address">Mabini Street, Talisay City, Negros Occidental 6115 · Tel: (034) 712-0005</div>
           <div class="an-sheet-divider"></div>
-          <div class="an-sheet-doc-title">OFFICIAL OJT COHORT PERFORMANCE &amp; SUPERVISORY AUDIT REPORT</div>
+          <div class="an-sheet-doc-title">OFFICIAL OJT COHORT PERFORMANCE &amp; COORDINATOR AUDIT REPORT</div>
           <div class="an-sheet-term">Academic Year 2025–2026 · Second Semester</div>
         </div>
 
         <!-- Administrative Meta Grid -->
         <div class="an-sheet-meta-grid">
           <div class="an-sheet-meta-col">
-            <div><strong>Faculty Supervisor:</strong> ${supervisorName}</div>
+            <div><strong>OJT Coordinator:</strong> ${supervisorName}</div>
             <div><strong>Academic Department:</strong> ${supervisorDept}</div>
             <div><strong>Curricular Hour Standard:</strong> 600 Hours (CHED CMO 104)</div>
           </div>
           <div class="an-sheet-meta-col">
             <div><strong>Report Generation Date:</strong> ${todayFormatted}</div>
             <div><strong>Total Enrolled Cohort:</strong> ${trainees.length} Student Trainees</div>
-            <div><strong>Verification Framework:</strong> HireMe OJT Supervisory Suite 2.0</div>
+            <div><strong>Verification Framework:</strong> HireMe OJT Coordinator Suite 2.0</div>
           </div>
         </div>
 
@@ -1127,7 +1127,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
             <div class="an-sheet-sig-block">
               <div class="an-sheet-sig-line"></div>
               <div class="an-sheet-sig-name">${supervisorName.toUpperCase()}</div>
-              <div class="an-sheet-sig-title">Faculty OJT Supervisor / Coordinator</div>
+              <div class="an-sheet-sig-title">Faculty OJT Coordinator</div>
               <div class="an-sheet-sig-date">Date Signed: ________________________</div>
             </div>
 

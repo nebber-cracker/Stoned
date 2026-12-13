@@ -732,7 +732,7 @@ class StudentController extends Controller
 
         return response()->json([
             'success'                => true,
-            'message'                => 'OJT requirements drive folder submitted successfully. Your supervisor has been notified.',
+            'message'                => 'OJT requirements drive folder submitted successfully. Your OJT Coordinator has been notified.',
             'requirements_drive_url' => $driveUrl,
             'requirement'            => $reqRecord ? $reqRecord->fresh(['supervisor:id,name', 'posting:id,title']) : null,
         ]);

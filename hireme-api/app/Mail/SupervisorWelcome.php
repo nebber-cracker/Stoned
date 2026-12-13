@@ -28,7 +28,7 @@ class SupervisorWelcome extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Welcome to CHMSU HireMe — Your OJT Supervisor Account is Ready',
+            subject: 'Welcome to CHMSU HireMe — Your OJT Coordinator Account is Ready',
         );
     }
 

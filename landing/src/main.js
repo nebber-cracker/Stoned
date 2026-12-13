@@ -223,7 +223,7 @@ function renderMarquee() {
   section.className = 'landing-marquee';
   const items = [
     'Portfolio Builder', 'Job Matching', 'OJT Tracking',
-    'Interview Prep', 'Supervisor Tools', 'Alumni Network',
+    'Interview Prep', 'OJT Coordinator Tools', 'Alumni Network',
     'Resume Export', 'Analytics', 'Company Dashboard', 'Career Roadmap',
   ];
   const repeated = [...items, ...items]; // duplicate for seamless loop
@@ -276,14 +276,14 @@ function renderFeatures() {
     { icon: icons.ojt, color: '#34C759', gradient: 'linear-gradient(135deg,#34C759,#6EE7A0)',
       title: 'OJT Tracking', tag: 'Tracking', num: '03',
       desc: 'Log hours, track progress, and manage evaluations for your On-the-Job Training in one place.',
-      bullets: ['Hour logging', 'Progress reports', 'Supervisor tools'] },
+      bullets: ['Hour logging', 'Progress reports', 'Coordinator tools'] },
     { icon: icons.calendar, color: '#06b6d4', gradient: 'linear-gradient(135deg,#06b6d4,#22d3ee)',
       title: 'Interview Scheduling', tag: 'Scheduling', num: '04',
       desc: 'Seamlessly schedule, prepare for, and manage interviews with partner companies.',
       bullets: ['Calendar sync', 'Reminders', 'Video prep tips'] },
     { icon: icons.dashboard, color: '#f59e0b', gradient: 'linear-gradient(135deg,#f59e0b,#fbbf24)',
-      title: 'Supervisor Dashboard', tag: 'Management', num: '05',
-      desc: 'Supervisors can monitor student progress, review portfolios and provide evaluations effortlessly.',
+      title: 'OJT Coordinator Dashboard', tag: 'Management', num: '05',
+      desc: 'OJT Coordinators can monitor student progress, review portfolios, and oversee evaluations effortlessly.',
       bullets: ['Batch reviews', 'Analytics', 'Evaluation forms'],
       type: 'wide' },
     { icon: icons.alumni, color: '#ec4899', gradient: 'linear-gradient(135deg,#ec4899,#f472b6)',
@@ -310,7 +310,7 @@ function renderFeatures() {
       <div class="ft-header reveal">
         <span class="landing-section__label">${icons.sparkle} Features</span>
         <h2 class="landing-section__title">Everything You Need<br/>to <span class="ft-gradient-text">Succeed</span></h2>
-        <p class="landing-section__subtitle">Powerful tools designed specifically for CHMSU students, companies, and supervisors.</p>
+        <p class="landing-section__subtitle">Powerful tools designed specifically for CHMSU students, companies, and OJT coordinators.</p>
         <div class="ft-header__line" aria-hidden="true"></div>
       </div>
 
@@ -438,7 +438,7 @@ function renderRoles() {
       desc: 'Build portfolios, find jobs & OJT placements, schedule interviews, and track your career progress.', color: '#4A6CF7' },
     { icon: icons.building, title: 'Companies',
       desc: 'Post job openings, browse student talent, schedule interviews, and manage applicants in one place.', color: '#8B5CF6' },
-    { icon: icons.shield, title: 'Supervisors',
+    { icon: icons.shield, title: 'OJT Coordinators',
       desc: 'Monitor OJT progress, evaluate student performance, review portfolios, and submit assessments.', color: '#06b6d4' },
   ];
 
@@ -450,7 +450,7 @@ function renderRoles() {
       <div class="landing-roles__header reveal">
         <span class="landing-section__label">${icons.sparkle} Who It's For</span>
         <h2 class="landing-section__title">Built for Every Stakeholder</h2>
-        <p class="landing-section__subtitle">Whether you're a student, employer, or supervisor — HireMe has the tools you need.</p>
+        <p class="landing-section__subtitle">Whether you're a student, employer, or OJT coordinator — HireMe has the tools you need.</p>
       </div>
       <div class="landing-roles__grid stagger">
         ${roles.map(r => `
@@ -505,7 +505,7 @@ function renderFooter() {
             <span class="landing-footer__brand-name">HireMe</span>
           </div>
           <p class="landing-footer__brand-desc">
-            The all-in-one career platform built exclusively for CHMSU students, companies, and supervisors.
+            The all-in-one career platform built exclusively for CHMSU students, companies, and OJT coordinators.
           </p>
           <div class="landing-footer__socials">
             <a href="#" class="landing-footer__social" aria-label="Facebook">${icons.facebook}</a>

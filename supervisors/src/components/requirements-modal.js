@@ -1127,7 +1127,7 @@ export function openReviewRequirementsModal({
                     <!-- Feedback Note if in revision -->
                     ${isRevision && itRemarks ? `
                       <div style="margin-top:8px;padding:8px 10px;background:rgba(239,68,68,0.08);border-left:3px solid #ef4444;border-radius:6px;font-size:0.76rem;color:#EF4444;line-height:1.45;">
-                        <strong>Supervisor Note:</strong> "${escapeHtml(itRemarks)}"
+                        <strong>Coordinator Note:</strong> "${escapeHtml(itRemarks)}"
                       </div>
                     ` : ''}
 

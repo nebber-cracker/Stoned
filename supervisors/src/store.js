@@ -6,7 +6,7 @@ const state = {
   user: {
     name: 'Prof. Maria Garcia',
     initials: 'MG',
-    role: 'OJT Supervisor',
+    role: 'OJT Coordinator',
     department: 'BSIT / BSCS',
     employeeId: 'SUP-2024-001',
   },

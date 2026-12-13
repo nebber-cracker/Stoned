@@ -1153,7 +1153,7 @@ export default function traineesPage(container) {
                 <div style="display:flex;align-items:center;gap:8px;margin-top:4px;font-size:0.71rem;color:var(--text-tertiary);font-weight:600;">
                   <span style="color:#005930;">Co: ${fmtHrs(t.companyHours ?? t.completedHours)}/${t.companyRequiredHours ?? 500}h</span>
                   <span>&middot;</span>
-                  <span style="color:#0284C7;">Sup: ${fmtHrs(t.supervisorHours ?? 0)}/${t.supervisorRequiredHours ?? 100}h</span>
+                  <span style="color:#0284C7;">Coord: ${fmtHrs(t.supervisorHours ?? 0)}/${t.supervisorRequiredHours ?? 100}h</span>
                 </div>
               </div>
             ` : `
@@ -1529,7 +1529,7 @@ export default function traineesPage(container) {
                     ${icon('clock', 20)}
                   </div>
                   <div>
-                    <h4 class="sp-pending-banner__title">Awaiting Supervisor Verification &amp; Approval</h4>
+                    <h4 class="sp-pending-banner__title">Awaiting OJT Coordinator Verification &amp; Approval</h4>
                     <p class="sp-pending-banner__desc">This student self-registered and is waiting for your authorization before they can log in, access assignments, and submit daily time records.</p>
                   </div>
                 </div>
@@ -1646,7 +1646,7 @@ export default function traineesPage(container) {
                     <!-- Supervisor Bucket (100h) -->
                     <div style="background:var(--bg-card,#fff);border:1px solid rgba(2,132,199,0.28);border-radius:10px;padding:10px 12px;">
                       <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.76rem;margin-bottom:6px;gap:6px;">
-                        <span style="font-weight:700;color:var(--text-secondary);">Supervisor (Events)</span>
+                        <span style="font-weight:700;color:var(--text-secondary);">Coordinator (Events)</span>
                         <strong style="color:#0284C7;">${fmtHrs(supHrs)} / ${supCap}h</strong>
                       </div>
                       <div class="tr2-prog-track" style="height:6px;background:var(--border-default);margin-bottom:8px;">
@@ -1659,7 +1659,7 @@ export default function traineesPage(container) {
                             href="#/map"
                             class="tr2-goto-map-hours"
                             style="font-size:0.72rem;font-weight:700;color:#0284C7;text-decoration:none;display:inline-flex;align-items:center;gap:4px;"
-                            title="Credit supervisor hours from Monitoring Map"
+                            title="Credit coordinator hours from Monitoring Map"
                           >
                             ${icon('map', 12)} Add on Map
                           </a>
@@ -1803,13 +1803,13 @@ export default function traineesPage(container) {
             <!-- Flag alert -->
             ${t.flag ? `
               <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px;color:#DC2626;font-size:0.85rem;margin-bottom:20px;">
-                ${icon('alertTriangle', 16)} <strong>Needs Review:</strong> Student time logs or progress require supervisor attention.
+                ${icon('alertTriangle', 16)} <strong>Needs Review:</strong> Student time logs or progress require coordinator attention.
               </div>` : ''}
 
             <!-- Supervisor Hours History (Events & Seminars) -->
             <div class="tr2-modal-section" style="margin-bottom:20px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-                <h4 class="tr2-modal-sec-title" style="margin-bottom:0;">${icon('award', 16)} Supervisor Hours History (${fmtHrs(t.supervisorHours ?? 0)} / ${t.supervisorRequiredHours ?? 100}h)</h4>
+                <h4 class="tr2-modal-sec-title" style="margin-bottom:0;">${icon('award', 16)} Coordinator Hours History (${fmtHrs(t.supervisorHours ?? 0)} / ${t.supervisorRequiredHours ?? 100}h)</h4>
               </div>
               <div id="tr2-sup-hours-history" style="display:flex;flex-direction:column;gap:8px;">
                 ${Array.isArray(t.supervisorHourLogs) && t.supervisorHourLogs.length ? t.supervisorHourLogs.map(entry => `
@@ -1822,7 +1822,7 @@ export default function traineesPage(container) {
                       </div>
                       <div style="font-size:0.81rem;color:var(--text-secondary);margin-top:4px;line-height:1.4;">${escapeHtml(entry.reason || '')}</div>
                       <div style="font-size:0.71rem;color:var(--text-tertiary);margin-top:4px;">
-                        Added by ${escapeHtml(entry.added_by || 'Supervisor')}${entry.is_edited ? ` · Edited by ${escapeHtml(entry.edited_by || 'Supervisor')} (${escapeHtml(entry.edited_at || '')})` : ''}
+                        Added by ${escapeHtml(entry.added_by || 'OJT Coordinator')}${entry.is_edited ? ` · Edited by ${escapeHtml(entry.edited_by || 'OJT Coordinator')} (${escapeHtml(entry.edited_at || '')})` : ''}
                       </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
@@ -1835,7 +1835,7 @@ export default function traineesPage(container) {
                     </div>
                   </div>
                 `).join('') : `
-                  <p class="text-sm text-tertiary" style="padding:8px 0;margin:0;">No supervisor-credited hours recorded yet.</p>
+                  <p class="text-sm text-tertiary" style="padding:8px 0;margin:0;">No coordinator-credited hours recorded yet.</p>
                 `}
               </div>
             </div>
@@ -2086,7 +2086,7 @@ export default function traineesPage(container) {
         openEditSupervisorHourModal({
           student: t,
           entry,
-          onSaved: (res) => refreshAndReopenModal(res?.message || 'Supervisor hour entry updated!'),
+          onSaved: (res) => refreshAndReopenModal(res?.message || 'Coordinator hour entry updated!'),
         });
       });
     });
@@ -2099,7 +2099,7 @@ export default function traineesPage(container) {
         openDeleteSupervisorHourConfirm({
           student: t,
           entry,
-          onDeleted: (res) => refreshAndReopenModal(res?.message || 'Supervisor hour entry removed.', 'warning'),
+          onDeleted: (res) => refreshAndReopenModal(res?.message || 'Coordinator hour entry removed.', 'warning'),
         });
       });
     });

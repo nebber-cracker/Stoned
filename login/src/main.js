@@ -150,7 +150,7 @@ function render() {
               ? 'Register your company and connect with talented CHMSU students ready for OJT and career opportunities.'
               : (isForgot || isForgotSuccess
                 ? 'Verify your registered email address to receive a secure link and reset your password.'
-                : 'CHMSU\'s official OJT and career management platform — built for students, supervisors, and companies to collaborate seamlessly.')}
+                : 'CHMSU\'s official OJT and career management platform — built for students, OJT coordinators, and companies to collaborate seamlessly.')}
           </p>
 
           ${isCompanySignup || isSuccess ? `
@@ -190,7 +190,7 @@ function render() {
             <div class="lp-deck-card" style="--dur:5s;--delay:-1.5s">
               <div class="lp-deck-card__icon" style="background:rgba(6,182,212,0.15);color:#38bdf8">${icon('shield', 19)}</div>
               <div class="lp-deck-card__text">
-                <div class="lp-deck-card__title">Supervisors</div>
+                <div class="lp-deck-card__title">OJT Coordinators</div>
                 <div class="lp-deck-card__desc">Evaluate interns, submit assessments</div>
               </div>
               <div class="lp-deck-card__pill">Ready</div>
@@ -701,7 +701,7 @@ function renderForgotPasswordForm() {
 
       <div style="font-size: 0.76rem; color: var(--text-tertiary); line-height: 1.5; padding: 0 2px; display: flex; align-items: flex-start; gap: 6px;">
         <span style="display: inline-flex; flex-shrink: 0; color: var(--color-primary); margin-top: 1px;">${icon('lightbulb', 14)}</span>
-        <span>Works for students, supervisors, company partners, and alumni. Make sure to enter your official registered email.</span>
+        <span>Works for students, OJT coordinators, company partners, and alumni. Make sure to enter your official registered email.</span>
       </div>
 
       <button class="login-submit" id="forgot-submit-btn" type="submit">
