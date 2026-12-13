@@ -5,6 +5,7 @@ import { icon } from '../components/icons.js';
 import { apiGet, apiCache } from '../api/client.js';
 import { navigate } from '../router.js';
 import { getState } from '../store.js';
+import { renderPeoSectionSkeleton, hydratePeoSection } from '../components/peo-survey.js';
 
 function renderStatsHtml(stats = {}) {
   return `
@@ -119,6 +120,9 @@ export async function renderHome(container) {
         </div>
       </section>
 
+      <!-- Program Educational Objectives (PEO) Tracer -->
+      ${renderPeoSectionSkeleton()}
+
       <!-- Recent Applications -->
       <section class="page-section">
         <div class="section-header">
@@ -150,6 +154,7 @@ export async function renderHome(container) {
   container.querySelector('#start-applying-btn')?.addEventListener('click', () => navigate('/jobs'));
 
   loadDashboardData(container);
+  hydratePeoSection(container);
 }
 
 async function loadDashboardData(container) {

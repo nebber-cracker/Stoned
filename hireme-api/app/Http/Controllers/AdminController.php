@@ -2963,53 +2963,14 @@ class AdminController extends Controller
     }
 
     /**
-     * POST /api/admin/seed-live-cohort
-     * Allows seeding or reseeding the live BSIT student cohort on-demand with admin credentials.
+     * POST /api/admin/complete-graduate-profiles
+     * Seed or refresh the 20 BSIT Section A graduates (2022-2023 & 2024-2025) idempotently.
      */
-    public function seedLiveCohort(Request $request)
-    {
-        $this->requireAdmin($request);
-
-        $seeder = new \Database\Seeders\LiveStudentOjtCohortSeeder();
-        $seeder->run();
-
-        $emails = [
-            'angelo.perez.bsit4a@chmsu.edu.ph',
-            'bea.santos.bsit4a@chmsu.edu.ph',
-            'carlos.reyes.bsit4a@chmsu.edu.ph',
-            'diana.mendoza.bsit4a@chmsu.edu.ph',
-            'eduardo.lim.bsit4a@chmsu.edu.ph',
-            'faye.villanueva.bsit4b@chmsu.edu.ph',
-            'gabriel.torres.bsit4b@chmsu.edu.ph',
-            'hannah.cruz.bsit4b@chmsu.edu.ph',
-            'ian.garcia.bsit4b@chmsu.edu.ph',
-            'julia.aguilar.bsit4b@chmsu.edu.ph',
-        ];
-
-        $students = User::whereIn('email', $emails)
-            ->with(['studentProfile', 'ojtRecords'])
-            ->get();
-
-        return response()->json([
-            'success'  => true,
-            'message'  => 'Live cohort seeded successfully.',
-            'count'    => $students->count(),
-            'students' => $students->map(fn($s) => [
-                'id'             => $s->id,
-                'name'           => $s->name,
-                'email'          => $s->email,
-                'section'        => $s->studentProfile?->section,
-                'ojt_status'     => $s->ojtRecords?->first()?->status,
-                'hours_rendered' => $s->ojtRecords?->first()?->hours_rendered,
-            ]),
-        ]);
-    }
-
     public function completeGraduateProfiles(Request $request)
     {
         $this->requireAdmin($request);
 
-        $seeder = new \Database\Seeders\CompleteGraduateProfilesSeeder();
+        $seeder = new \Database\Seeders\SeedBsitGraduatesSeeder();
         $seeder->run();
 
         $graduates = User::where('role', 'graduate')
@@ -3018,7 +2979,7 @@ class AdminController extends Controller
 
         return response()->json([
             'success'   => true,
-            'message'   => 'Graduate profiles completed and enriched successfully.',
+            'message'   => 'Graduate profiles seeded and enriched successfully.',
             'count'     => $graduates->count(),
             'graduates' => $graduates->map(fn($g) => [
                 'id'                => $g->id,

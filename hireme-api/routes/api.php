@@ -471,6 +471,10 @@ Route::middleware('auth:sanctum')->prefix('jobseeker')->group(function () {
 
     // Employment status gate (used by jobs page)
     Route::get('employment-status',     [JobseekerController::class, 'employmentStatus']);
+
+    // Alumni PEO Survey & Self-Assessment
+    Route::get('peo-survey',            [StudentController::class, 'getPeoSurvey']);
+    Route::post('peo-survey',           [StudentController::class, 'submitPeoSurvey']);
 });
 
 // ── Company Public Profile (any authenticated user) ───────────────────────────
@@ -559,8 +563,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
     Route::post('pull-out-requests/{id}/send-email',        [OjtPullOutController::class, 'adminSendEmail']);
     Route::post('pull-out-requests/{id}/finalize',          [OjtPullOutController::class, 'adminFinalize']);
 
-    // Live Student Cohort Seeder (Triggerable on Render via Admin Token)
-    Route::post('seed-live-cohort',                         [AdminController::class, 'seedLiveCohort']);
+    // Seeders (Triggerable via Admin Token)
     Route::post('complete-graduate-profiles',               [AdminController::class, 'completeGraduateProfiles']);
     Route::post('seed-bsit4b-attendance',                   [AdminController::class, 'seedBsit4bAttendance']);
     Route::post('seed-student-portraits',                   [AdminController::class, 'seedStudentPortraits']);

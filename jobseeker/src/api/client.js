@@ -49,6 +49,8 @@ function handleMutationInvalidation(path) {
       '/auth/me*',
       '/jobseeker/jobs*'
     ]);
+  } else if (p.includes('/peo-survey')) {
+    apiCache.invalidate(['/jobseeker/peo-survey*']);
   } else if (p.includes('/interview')) {
     apiCache.invalidate([
       '/jobseeker/interviews*',

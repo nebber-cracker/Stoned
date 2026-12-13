@@ -176,7 +176,7 @@ const scrollPositions = new Map();
 let activeRouteKey = null;
 
 const routeEndpointMap = {
-  '/':             ['/jobseeker/dashboard'],
+  '/':             ['/jobseeker/dashboard', '/jobseeker/peo-survey'],
   '/portfolio':    ['/jobseeker/portfolio', '/jobseeker/profile-completeness'],
   '/jobs':         ['/jobseeker/employment-status', '/jobseeker/jobs', '/jobseeker/applications'],
   '/applications': ['/jobseeker/applications'],

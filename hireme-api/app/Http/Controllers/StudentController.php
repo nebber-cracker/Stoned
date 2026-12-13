@@ -3565,8 +3565,9 @@ class StudentController extends Controller
         $peoService = new \App\Services\PeoAnalyticsService();
         $peoService->ensurePeoDefinitions();
 
+        $course = $user->graduateProfile?->course ?? $user->studentProfile?->program ?? '';
         $program = 'Bachelor of Science in Information Technology';
-        if ($user->studentProfile && stripos($user->studentProfile->program, 'CS') !== false) {
+        if ($course !== '' && stripos($course, 'CS') !== false) {
             $program = 'Bachelor of Science in Computer Science';
         }
 
