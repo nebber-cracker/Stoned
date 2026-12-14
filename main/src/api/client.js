@@ -121,7 +121,16 @@ export async function apiRequest(method, path, body = null, options = {}) {
         return null;
       }
 
-      const data = await res.json();
+      if (res.status === 413) {
+        throw new Error('Uploaded photo is too large for the server. Please try a smaller photo.');
+      }
+
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(res.ok ? 'Invalid response from server.' : `Server error (HTTP ${res.status}). Please try again.`);
+      }
 
       // On successful GET, update cache (exempt chat endpoints from caching)
       if (method === 'GET' && res.ok && data) {

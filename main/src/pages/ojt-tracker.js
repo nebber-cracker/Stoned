@@ -2157,6 +2157,25 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   container.querySelector('#cal-next').addEventListener('click', () => onMonthChange(nextM.y, nextM.m));
 
   // Helper to re-render after log action
+  function deriveSessionStateAfterLog(resLog) {
+    const hasLunch = sched.hasLunchBreak !== false;
+    if (!hasLunch) {
+      return (resLog.timeOut || resLog.afternoonOut) ? 'day_completed' : 'morning_active';
+    }
+    if (resLog.afternoonOut) return 'day_completed';
+    if (resLog.afternoonIn) return 'afternoon_active';
+    if (resLog.morningOut) {
+      const nowHM = formatDateHHMM(getSyncedNow(ojt));
+      const shiftStart24 = parseTimeTo24(sched.shiftStart || '08:00') || '08:00';
+      const lunchEnd24 = parseTimeTo24(sched.lunchEnd || '13:00') || '13:00';
+      return getShiftOffsetMinutes(nowHM, shiftStart24) < getShiftOffsetMinutes(lunchEnd24, shiftStart24)
+        ? 'on_lunch'
+        : 'ready_afternoon_in';
+    }
+    if (resLog.morningIn || resLog.timeIn) return 'morning_active';
+    return sched.sessionState || 'ready_morning_in';
+  }
+
   function refreshAfterLog(resLog, lat, lon, toastMsg) {
     if (resLog) {
       const idx = logs.findIndex(l => l.date === resLog.date);
@@ -2164,13 +2183,45 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
       else logs.unshift(resLog);
       logMap[resLog.date] = resLog;
       if (lat != null) { ojt._studentLat = lat; ojt._studentLon = lon; }
+      if (!ojt.schedule) ojt.schedule = {};
+      ojt.schedule.todayLog = resLog;
+      ojt.schedule.sessionState = deriveSessionStateAfterLog(resLog);
       ojt.hoursRendered = logs.reduce((sum, l) => {
         const isApproved = (l.approvalStatus ?? 'approved') === 'approved';
         return sum + (isApproved && l.status !== 'absent' ? (parseFloat(l.hoursCredited ?? l.hours) || 0) : 0);
       }, 0);
       ojt.daysCompleted = new Set(logs.filter(l => l.status !== 'absent' && (parseFloat(l.hoursCredited ?? l.hours) > 0)).map(l => l.date)).size;
       showToast(toastMsg || 'Attendance recorded.');
-      renderTrackerPage(container, ojt, logs, year, month, onMonthChange);
+      renderTrackerPage(container, ojt, logs, year, month, onMonthChange, evaluation);
+    }
+  }
+
+  async function submitAttendancePunch(endpoint, { timeKey, timeVal, session, lat, lon, extraData, successMsg, errorMsg }) {
+    const body = { [timeKey]: timeVal };
+    if (session) body.session = session;
+    if (lat != null) { body.latitude = lat; body.longitude = lon; }
+    if (extraData?.out_of_range_reason) {
+      body.out_of_range_reason = extraData.out_of_range_reason;
+      body.proof_image = extraData.proof_image;
+    }
+    if (extraData?.overtime_reason) {
+      body.overtime_reason = extraData.overtime_reason;
+    }
+    try {
+      const res = await apiPost(endpoint, body);
+      if (res && res.log) {
+        refreshAfterLog(res.log, lat, lon, res.message || successMsg);
+        return true;
+      }
+      if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
+        showOutsideGeofenceModal(res);
+        return true;
+      }
+      showToast(res?.message || errorMsg, 'error');
+      return false;
+    } catch (err) {
+      showToast(err?.message || errorMsg, 'error');
+      return false;
     }
   }
 
@@ -2178,25 +2229,18 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   const btnMorningIn = container.querySelector('#btn-morning-in');
   if (btnMorningIn) {
     btnMorningIn.addEventListener('click', () => {
-      showLogInModal('Time In (Morning)', ojt, async (timeIn24, lat, lon, extraData) => {
-        const body = { time_in: timeIn24, session: 'morning' };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-in', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time In (Morning) recorded!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log in. Please try again.', 'error');
-        }
-      });
+      showLogInModal('Time In (Morning)', ojt, (timeIn24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-in', {
+          timeKey: 'time_in',
+          timeVal: timeIn24,
+          session: 'morning',
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time In (Morning) recorded!',
+          errorMsg: 'Failed to log in. Please try again.',
+        })
+      );
     });
   }
 
@@ -2204,25 +2248,18 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   const btnMorningOut = container.querySelector('#btn-morning-out');
   if (btnMorningOut) {
     btnMorningOut.addEventListener('click', () => {
-      showLogOutModal(todayLog, 'Time Out (Morning)', ojt, async (timeOut24, lat, lon, extraData) => {
-        const body = { time_out: timeOut24, session: 'morning' };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-out', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time Out (Morning) recorded. Enjoy your break!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log out.', 'error');
-        }
-      });
+      showLogOutModal(todayLog, 'Time Out (Morning)', ojt, (timeOut24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-out', {
+          timeKey: 'time_out',
+          timeVal: timeOut24,
+          session: 'morning',
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time Out (Morning) recorded. Enjoy your break!',
+          errorMsg: 'Failed to log out.',
+        })
+      );
     });
   }
 
@@ -2230,25 +2267,18 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   const btnAfternoonIn = container.querySelector('#btn-afternoon-in');
   if (btnAfternoonIn) {
     btnAfternoonIn.addEventListener('click', () => {
-      showLogInModal('Time In (Afternoon)', ojt, async (timeIn24, lat, lon, extraData) => {
-        const body = { time_in: timeIn24, session: 'afternoon' };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-in', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time In (Afternoon) recorded!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log in. Please try again.', 'error');
-        }
-      });
+      showLogInModal('Time In (Afternoon)', ojt, (timeIn24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-in', {
+          timeKey: 'time_in',
+          timeVal: timeIn24,
+          session: 'afternoon',
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time In (Afternoon) recorded!',
+          errorMsg: 'Failed to log in. Please try again.',
+        })
+      );
     });
   }
 
@@ -2256,25 +2286,18 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   const btnAfternoonOut = container.querySelector('#btn-afternoon-out');
   if (btnAfternoonOut) {
     btnAfternoonOut.addEventListener('click', () => {
-      showLogOutModal(todayLog, 'Time Out (Afternoon)', ojt, async (timeOut24, lat, lon, extraData) => {
-        const body = { time_out: timeOut24, session: 'afternoon' };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-out', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time Out (Afternoon) recorded. Great work today!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log out.', 'error');
-        }
-      });
+      showLogOutModal(todayLog, 'Time Out (Afternoon)', ojt, (timeOut24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-out', {
+          timeKey: 'time_out',
+          timeVal: timeOut24,
+          session: 'afternoon',
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time Out (Afternoon) recorded. Great work today!',
+          errorMsg: 'Failed to log out.',
+        })
+      );
     });
   }
 
@@ -2282,50 +2305,34 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
   const fallbackLogIn = container.querySelector('#btn-log-in');
   if (fallbackLogIn) {
     fallbackLogIn.addEventListener('click', () => {
-      showLogInModal('Time In', ojt, async (timeIn24, lat, lon, extraData) => {
-        const body = { time_in: timeIn24 };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-in', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time-in recorded!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log in.', 'error');
-        }
-      });
+      showLogInModal('Time In', ojt, (timeIn24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-in', {
+          timeKey: 'time_in',
+          timeVal: timeIn24,
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time-in recorded!',
+          errorMsg: 'Failed to log in.',
+        })
+      );
     });
   }
 
   const fallbackLogOut = container.querySelector('#btn-log-out');
   if (fallbackLogOut) {
     fallbackLogOut.addEventListener('click', () => {
-      showLogOutModal(todayLog, 'Time Out', ojt, async (timeOut24, lat, lon, extraData) => {
-        const body = { time_out: timeOut24 };
-        if (lat != null) { body.latitude = lat; body.longitude = lon; }
-        if (extraData?.out_of_range_reason) {
-          body.out_of_range_reason = extraData.out_of_range_reason;
-          body.proof_image = extraData.proof_image;
-        }
-        if (extraData?.overtime_reason) {
-          body.overtime_reason = extraData.overtime_reason;
-        }
-        const res = await apiPost('/student/ojt-tracker/log-out', body);
-        if (res && res.log) {
-          refreshAfterLog(res.log, lat, lon, res.message || 'Time-out recorded!');
-        } else if (res && res.error_code === 'OUTSIDE_GEOFENCE') {
-          showOutsideGeofenceModal(res);
-        } else {
-          showToast(res?.message || 'Failed to log out.', 'error');
-        }
-      });
+      showLogOutModal(todayLog, 'Time Out', ojt, (timeOut24, lat, lon, extraData) =>
+        submitAttendancePunch('/student/ojt-tracker/log-out', {
+          timeKey: 'time_out',
+          timeVal: timeOut24,
+          lat,
+          lon,
+          extraData,
+          successMsg: 'Time-out recorded!',
+          errorMsg: 'Failed to log out.',
+        })
+      );
     });
   }
 
@@ -3746,12 +3753,22 @@ function setupOffSiteEvidence(panelEl, onEvidenceChange) {
   function handleFile(file) {
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      showToast('Could not read the selected file. Please try another photo.', 'error');
+    };
     reader.onload = e => {
       const img = new Image();
+      img.onerror = () => {
+        showToast('Unsupported or invalid image format. Please use JPG, PNG, or WebP, or take a live photo.', 'error');
+      };
       img.onload = () => {
         const maxDim = 800;
         let w = img.width;
         let h = img.height;
+        if (!w || !h) {
+          showToast('Could not process that image. Please try another photo.', 'error');
+          return;
+        }
         if (w > maxDim || h > maxDim) {
           if (w > h) {
             h = Math.round((h * maxDim) / w);
@@ -3806,6 +3823,7 @@ function setupOffSiteEvidence(panelEl, onEvidenceChange) {
   fileInput.addEventListener('change', e => {
     if (e.target.files && e.target.files[0]) {
       handleFile(e.target.files[0]);
+      fileInput.value = '';
     }
   });
 
@@ -3858,6 +3876,7 @@ function showLogInModal(sessionLabelOrSuccess, ojtContextOrSuccess, onSuccessMay
   let computedDistance = null;
   let evidenceData = null;
   let evidenceController = null;
+  let isSubmitting = false;
   const isAfternoon = sessionLabel.toLowerCase().includes('afternoon');
   const initialSynced = getSyncedNow(ojtContext);
   const liSched = ojtContext?.schedule || {};
@@ -4077,16 +4096,19 @@ function showLogInModal(sessionLabelOrSuccess, ojtContextOrSuccess, onSuccessMay
   retryBtn.addEventListener('click', attemptGeo);
   attemptGeo();
 
+  const closeBtn  = bd.querySelector('#li-close');
+  const cancelBtn = bd.querySelector('#li-cancel');
   const close = () => {
     clearInterval(clockInterval);
     if (evidenceController) evidenceController.destroy();
     bd.remove();
   };
-  bd.querySelector('#li-close').addEventListener('click', close);
-  bd.querySelector('#li-cancel').addEventListener('click', close);
-  bd.addEventListener('click', e => { if (e.target === bd) close(); });
+  closeBtn.addEventListener('click', () => { if (!isSubmitting) close(); });
+  cancelBtn.addEventListener('click', () => { if (!isSubmitting) close(); });
+  bd.addEventListener('click', e => { if (e.target === bd && !isSubmitting) close(); });
 
-  submitBtn.addEventListener('click', () => {
+  submitBtn.addEventListener('click', async () => {
+    if (isSubmitting) return;
     const timeVal = formatDateHHMM(getSyncedNow(ojtContext));
     if (isAfternoon && getShiftOffsetMinutes(timeVal, shiftStart24In) < getShiftOffsetMinutes(breakEnd24, shiftStart24In)) {
       showToast(`Cannot time in before ${breakEnd12} because it is break time.`, 'warning');
@@ -4101,8 +4123,30 @@ function showLogInModal(sessionLabelOrSuccess, ojtContextOrSuccess, onSuccessMay
       showToast('Please take a live photo and provide an assignment reason.', 'warning');
       return;
     }
-    close();
-    onSuccess(timeVal, geoResult.lat, geoResult.lon, evidenceData);
+
+    const prevHtml = submitBtn.innerHTML;
+    isSubmitting = true;
+    submitBtn.disabled = true;
+    cancelBtn.disabled = true;
+    closeBtn.disabled = true;
+    submitBtn.innerHTML = `<span style="display:inline-block;animation:spin 1s linear infinite;">${icon('loader', 16)}</span> Submitting…`;
+
+    try {
+      const ok = await onSuccess(timeVal, geoResult.lat, geoResult.lon, evidenceData);
+      if (ok !== false) {
+        isSubmitting = false;
+        close();
+        return;
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to submit attendance. Please try again.', 'error');
+    }
+
+    isSubmitting = false;
+    submitBtn.disabled = false;
+    cancelBtn.disabled = false;
+    closeBtn.disabled = false;
+    submitBtn.innerHTML = prevHtml;
   });
 }
 
@@ -4169,6 +4213,7 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
   let isWithinGeofence = true;
   let evidenceData = null;
   let evidenceController = null;
+  let isSubmitting = false;
 
   const isMorning = sessionLabel.toLowerCase().includes('lunch') || sessionLabel.toLowerCase().includes('morning');
   const loggedInAt = isMorning ? (todayLog?.morningIn || todayLog?.timeIn || '—') : (todayLog?.afternoonIn || todayLog?.timeIn || '—');
@@ -4394,7 +4439,7 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
     } else {
       warningEl.style.display = 'none';
       checkOvertime();
-      if (updateBtn) {
+      if (updateBtn && !isSubmitting) {
         if (geoResult && geoResult.lat != null && geoResult.lon != null) {
           if (isWithinGeofence) {
             submitBtn.disabled = false;
@@ -4512,19 +4557,22 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
   retryBtn.addEventListener('click', attemptGeo);
   attemptGeo();
 
+  const closeBtn  = bd.querySelector('#lo-close');
+  const cancelBtn = bd.querySelector('#lo-cancel');
   const close = () => {
     clearInterval(clockInterval);
     if (evidenceController) evidenceController.destroy();
     bd.remove();
   };
-  bd.querySelector('#lo-close').addEventListener('click', close);
-  bd.querySelector('#lo-cancel').addEventListener('click', close);
-  bd.addEventListener('click', e => { if (e.target === bd) close(); });
+  closeBtn.addEventListener('click', () => { if (!isSubmitting) close(); });
+  cancelBtn.addEventListener('click', () => { if (!isSubmitting) close(); });
+  bd.addEventListener('click', e => { if (e.target === bd && !isSubmitting) close(); });
 
-  submitBtn.addEventListener('click', () => {
+  submitBtn.addEventListener('click', async () => {
+    if (isSubmitting) return;
     const timeVal = getCurrentOutHHMM();
     if (!timeVal) return;
-    if (loggedIn24 && timeVal < loggedIn24) {
+    if (loggedIn24 && getShiftOffsetMinutes(timeVal, shiftStart24) < getShiftOffsetMinutes(loggedIn24, shiftStart24)) {
       showToast(`Time Out cannot be earlier than Time In (${loggedInAt}).`, 'error');
       return;
     }
@@ -4547,8 +4595,30 @@ function showLogOutModal(todayLog, sessionLabelOrOjt, ojtContextOrSuccess, onSuc
         return;
       }
     }
-    close();
-    onSuccess(timeVal, geoResult.lat, geoResult.lon, { ...(evidenceData || {}), overtime_reason: otReason });
+
+    const prevHtml = submitBtn.innerHTML;
+    isSubmitting = true;
+    submitBtn.disabled = true;
+    cancelBtn.disabled = true;
+    closeBtn.disabled = true;
+    submitBtn.innerHTML = `<span style="display:inline-block;animation:spin 1s linear infinite;">${icon('loader', 16)}</span> Submitting…`;
+
+    try {
+      const ok = await onSuccess(timeVal, geoResult.lat, geoResult.lon, { ...(evidenceData || {}), overtime_reason: otReason });
+      if (ok !== false) {
+        isSubmitting = false;
+        close();
+        return;
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to submit attendance. Please try again.', 'error');
+    }
+
+    isSubmitting = false;
+    cancelBtn.disabled = false;
+    closeBtn.disabled = false;
+    submitBtn.innerHTML = prevHtml;
+    checkTimeValidity(true);
   });
 }
 

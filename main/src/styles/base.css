@@ -101,6 +101,13 @@ h6 { font-size: var(--text-base); font-weight: var(--weight-medium); }
 }
 
 .btn:active { transform: scale(0.97); }
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none;
+  box-shadow: none;
+}
 
 .btn--primary {
   background: var(--color-primary);
