@@ -6,8 +6,12 @@ use App\Models\OjtPosting;
 use App\Models\StudentOjtInterest;
 use App\Models\StudentProfile;
 use App\Models\AppNotification;
+use App\Models\User;
+use App\Services\CourseNormalizer;
+use App\Services\PlacementEligibilityService;
 use App\Services\RecommendationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OjtController extends Controller
 {
@@ -34,12 +38,12 @@ class OjtController extends Controller
             $query->where('status', $request->status);
         }
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = mb_strtolower($request->search);
             $query->where(function ($q) use ($search) {
-                $q->where('title', 'ilike', "%{$search}%")
-                  ->orWhere('company_name', 'ilike', "%{$search}%")
-                  ->orWhere('department', 'ilike', "%{$search}%")
-                  ->orWhere('industry', 'ilike', "%{$search}%");
+                $q->whereRaw('LOWER(title) LIKE ?', ["%{$search}%"])
+                  ->orWhereRaw('LOWER(company_name) LIKE ?', ["%{$search}%"])
+                  ->orWhereRaw('LOWER(department) LIKE ?', ["%{$search}%"])
+                  ->orWhereRaw('LOWER(industry) LIKE ?', ["%{$search}%"]);
             });
         }
 
@@ -115,87 +119,17 @@ class OjtController extends Controller
             return response()->json(['success' => false, 'message' => 'This posting is closed.'], 422);
         }
 
-        // Block if no slots are available
-        $remainingSlots = $posting->calculateSlotsRemaining();
-        if ($remainingSlots <= 0 || ($posting->slots_remaining !== null && $posting->slots_remaining <= 0)) {
-            if ($posting->slots_remaining !== 0) {
-                $posting->slots_remaining = 0;
-                $posting->saveQuietly();
-            }
-            return response()->json([
+        $eligibility = PlacementEligibilityService::evaluateOjtEligibility($user, $posting, requireVerifiedDocs: true);
+        if (!$eligibility['eligible']) {
+            $payload = [
                 'success' => false,
-                'code'    => 'NO_SLOTS_AVAILABLE',
-                'message' => 'This OJT listing has no available slots remaining. Applications are currently closed.',
-            ], 422);
-        }
-
-        // Block if student is already in or past the acceptance pipeline
-        $hasActiveOjt = \App\Models\StudentOjtInterest::where('student_user_id', $user->id)
-                            ->whereIn('status', ['company_accepted', 'endorsement_requested', 'endorsed', 'ojt_started', 'accepted'])
-                            ->exists()
-                        || \App\Models\OjtRecord::where('user_id', $user->id)
-                            ->where('status', 'active')
-                            ->exists();
-        if ($hasActiveOjt) {
-            return response()->json(['success' => false, 'message' => 'You already have an active OJT training.'], 403);
-        }
-
-        // Block if student is currently hired for a job
-        $isHired = \App\Models\JobApplication::where('applicant_user_id', $user->id)
-            ->where('status', 'hired')
-            ->exists();
-        if ($isHired) {
-            return response()->json(['success' => false, 'message' => 'You are currently employed. You cannot apply for OJT while hired.'], 403);
-        }
-
-        // Block if student does not have verified OJT requirements
-        $latestReq = \App\Models\StudentOjtRequirement::where('student_user_id', $user->id)
-            ->orderByDesc('id')
-            ->first();
-
-        if (!$latestReq || $latestReq->status !== 'verified') {
-            $status = $latestReq?->status ?? 'unassigned';
-            $msg = match ($status) {
-                'submitted'      => 'Your OJT requirements have been submitted and are currently awaiting review & verification by your coordinator. You can apply once verified.',
-                'needs_revision' => 'Your OJT requirements need revision per your coordinator\'s feedback. Please update your documents in your Portfolio before applying.',
-                'pending'        => 'You must submit your OJT requirements in your Portfolio and have them verified by your OJT Coordinator before applying.',
-                default          => 'Your OJT Coordinator must first assign, review, and verify your pre-deployment requirements packet before you can apply for OJT slots.',
-            };
-
-            return response()->json([
-                'success'            => false,
-                'code'               => 'REQUIREMENTS_UNVERIFIED',
-                'requirement_status' => $status,
-                'message'            => $msg,
-            ], 403);
-        }
-
-        // Enforce university curriculum target and carry-forward deduction
-        $curriculumTarget = 600;
-        $accreditedHours  = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $user->id)
-            ->where('status', 'approved')
-            ->sum('credited_hours');
-
-        $remainingRequired = max(0, $curriculumTarget - $accreditedHours);
-
-        // Parse posting's duration in hours
-        $postingHours = 600;
-        if ($posting->duration) {
-            if (preg_match('/(\d+)\s*h(?:ours?|rs?)/i', $posting->duration, $m)) {
-                $postingHours = (int) $m[1];
-            } elseif (preg_match('/^\s*(\d+)\s*$/', trim($posting->duration), $m)) {
-                $postingHours = (int) $m[1];
+                'code'    => $eligibility['blocker_code'],
+                'message' => $eligibility['blocker_message'],
+            ];
+            if ($eligibility['blocker_code'] === 'REQUIREMENTS_UNVERIFIED') {
+                $payload['requirement_status'] = $eligibility['requirement_status'];
             }
-        }
-
-        // Student can only apply if the listing has enough or equal hours
-        if ($postingHours < $remainingRequired) {
-            $creditNote = $accreditedHours > 0 ? " (You have {$accreditedHours} hours accredited from prior OJT)" : "";
-            return response()->json([
-                'success' => false,
-                'code'    => 'INSUFFICIENT_HOURS',
-                'message' => "This OJT listing offers {$postingHours} hours, but you require at least {$remainingRequired} remaining hours to satisfy your university curriculum requirement of {$curriculumTarget} hours{$creditNote}.",
-            ], 422);
+            return response()->json($payload, $eligibility['http_status']);
         }
 
         $exists = StudentOjtInterest::where('student_user_id', $user->id)
@@ -210,6 +144,7 @@ class OjtController extends Controller
             'student_user_id' => $user->id,
             'ojt_posting_id'  => $id,
             'status'          => 'interested',
+            'initiated_by'    => 'student',
             'student_message' => $request->message,
         ]);
 
@@ -244,6 +179,132 @@ class OjtController extends Controller
     }
 
     /**
+     * POST /ojt/invitations/{interestId}/accept
+     * Student accepts a company-initiated OJT invitation.
+     * Re-validates eligibility (including verified requirements & open slots)
+     * and transitions directly to endorsement_requested so the coordinator
+     * can issue the official endorsement letter.
+     */
+    public function acceptInvitation(Request $request, $interestId)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'message' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $interest = StudentOjtInterest::where('id', $interestId)
+            ->where('student_user_id', $user->id)
+            ->where('status', 'company_invited')
+            ->with(['posting', 'student.studentProfile'])
+            ->firstOrFail();
+
+        $posting = $interest->posting;
+        if (!$posting) {
+            return response()->json(['success' => false, 'message' => 'This OJT posting is no longer available.'], 404);
+        }
+
+        $eligibility = PlacementEligibilityService::evaluateOjtEligibility($user, $posting, requireVerifiedDocs: true);
+        if (!$eligibility['eligible']) {
+            $payload = [
+                'success' => false,
+                'code'    => $eligibility['blocker_code'],
+                'message' => $eligibility['blocker_message'],
+            ];
+            if ($eligibility['blocker_code'] === 'REQUIREMENTS_UNVERIFIED') {
+                $payload['requirement_status'] = $eligibility['requirement_status'];
+            }
+            return response()->json($payload, $eligibility['http_status']);
+        }
+
+        DB::transaction(function () use ($interest, $posting, $user, $validated) {
+            $interest->update([
+                'status'                   => 'endorsement_requested',
+                'invite_responded_at'      => now(),
+                'company_accepted_at'      => $interest->company_accepted_at ?? now(),
+                'endorsement_requested_at' => now(),
+                'student_message'          => $validated['message'] ?? $interest->student_message,
+            ]);
+
+            PlacementEligibilityService::expireOtherPendingOjtInvites($user->id, $interest->id, $user->name);
+        });
+
+        // Notify company
+        AppNotification::send(
+            $posting->company_user_id,
+            'ojt_invite_accepted',
+            'OJT Invitation Accepted!',
+            "{$user->name} accepted your invitation for \"{$posting->title}\". Their OJT Coordinator has been notified to upload the endorsement letter.",
+            ['posting_id' => $posting->id, 'interest_id' => $interest->id]
+        );
+
+        // Notify matching course coordinator(s)
+        $program = $interest->student?->studentProfile?->program;
+        $normalizedProgram = $program ? CourseNormalizer::normalize($program) : null;
+        $allSupervisors = User::where('role', 'supervisor')->with('supervisorProfile')->get();
+        $coordinators = $normalizedProgram
+            ? $allSupervisors->filter(fn ($sup) => strcasecmp((string) $sup->supervisorProfile?->getAssignedCourse(), $normalizedProgram) === 0)->values()
+            : collect();
+        if ($coordinators->isEmpty()) {
+            $coordinators = $allSupervisors;
+        }
+        foreach ($coordinators as $sup) {
+            AppNotification::send(
+                $sup->id,
+                'endorsement_requested',
+                'Endorsement Letter Requested (Company-Invited)',
+                "{$posting->company_name} invited {$user->name} to \"{$posting->title}\" and the student accepted. Please upload the official endorsement letter.",
+                ['interest_id' => $interest->id, 'posting_id' => $posting->id, 'initiated_by' => 'company']
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation accepted! Your OJT Coordinator has been notified to upload your endorsement letter.',
+            'data'    => $interest->fresh('posting'),
+        ]);
+    }
+
+    /**
+     * POST /ojt/invitations/{interestId}/decline
+     * Student declines a company-initiated OJT invitation.
+     */
+    public function declineInvitation(Request $request, $interestId)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $interest = StudentOjtInterest::where('id', $interestId)
+            ->where('student_user_id', $user->id)
+            ->where('status', 'company_invited')
+            ->with('posting')
+            ->firstOrFail();
+
+        $interest->update([
+            'status'              => 'invite_declined',
+            'invite_responded_at' => now(),
+            'student_message'     => $validated['reason'] ?? $interest->student_message,
+        ]);
+
+        if ($interest->posting) {
+            $reasonSuffix = !empty($validated['reason']) ? " Reason: {$validated['reason']}" : '';
+            AppNotification::send(
+                $interest->posting->company_user_id,
+                'ojt_invite_declined',
+                'OJT Invitation Declined',
+                "{$user->name} declined your invitation for \"{$interest->posting->title}\".{$reasonSuffix}",
+                ['posting_id' => $interest->ojt_posting_id, 'interest_id' => $interest->id]
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation declined.',
+        ]);
+    }
+
+    /**
      * GET /ojt/my-interests
      * Student's own interest records with posting details.
      */
@@ -252,7 +313,15 @@ class OjtController extends Controller
         $interests = StudentOjtInterest::with('posting')
             ->where('student_user_id', $request->user()->id)
             ->latest()
-            ->get();
+            ->get()
+            ->map(function ($i) {
+                $arr = $i->toArray();
+                $arr['initiated_by'] = $i->initiated_by ?? 'student';
+                $arr['invite_message'] = $i->invite_message;
+                $arr['invited_at'] = $i->invited_at?->toIso8601String();
+                $arr['invite_responded_at'] = $i->invite_responded_at?->toIso8601String();
+                return $arr;
+            });
 
         return response()->json(['success' => true, 'data' => $interests]);
     }

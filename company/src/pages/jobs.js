@@ -6,6 +6,7 @@ import { apiGet, apiDelete } from '../api/client.js';
 import { navigate } from '../router.js';
 import { getState } from '../store.js';
 import { showPostingRestrictedModal, openMoaRequestModal } from '../components/moa-modal.js';
+import { openInviteCandidateModal } from '../components/invite-candidate-modal.js';
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Remote'];
 const PH_CITIES = [
@@ -510,6 +511,11 @@ function renderJobCards(container, jobs, allJobs) {
         </div>
 
         <div class="jp-card__actions">
+          ${job.status === 'open' ? `
+            <button class="btn btn--outline btn--sm btn--invite-job" data-id="${job.id}" title="Manually pick and invite a candidate" style="color:#005930;border-color:rgba(0,89,48,0.35);">
+              ${icon('userPlus', 13)} <span>Invite</span>
+            </button>
+          ` : ''}
           <button class="btn btn--outline btn--sm btn--view-job" data-id="${job.id}" title="View Details">
             ${icon('eye', 13)} <span>View</span>
           </button>
@@ -524,6 +530,26 @@ function renderJobCards(container, jobs, allJobs) {
     </div>
   `}).join('');
 
+  grid.querySelectorAll('.btn--invite-job').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const curCo = getState('company') || {};
+    const curMoa = (curCo.moaStatus || '').toLowerCase();
+    const curCanPost = curCo.canPostOpportunities !== undefined
+      ? Boolean(curCo.canPostOpportunities)
+      : (Boolean(curCo.profileCompleted) && ['active', 'expiring soon'].includes(curMoa));
+    if (!curCanPost) {
+      showPostingRestrictedModal('invite candidates to job vacancies');
+      return;
+    }
+    const job = allJobs.find(j => String(j.id) === b.dataset.id);
+    if (job) {
+      openInviteCandidateModal({
+        context: 'job',
+        posting: job,
+        onInvited: () => renderJobs(container),
+      });
+    }
+  }));
   grid.querySelectorAll('.btn--view-job').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     showJobDetail(container, allJobs.find(j=>String(j.id)===b.dataset.id));
@@ -606,6 +632,7 @@ function showJobDetail(container, job) {
       </div>
       <div class="modal__footer">
         <button class="btn btn--outline" id="modal-cancel">Close</button>
+        ${job.status === 'open' ? `<button class="btn btn--outline" id="modal-invite" style="color:#005930;border-color:rgba(0,89,48,0.35);">${icon('userPlus',14)} Invite Candidate</button>` : ''}
         <button class="btn btn--primary" id="modal-edit">${icon('edit',14)} Edit Job</button>
       </div>
     </div>
@@ -614,6 +641,14 @@ function showJobDetail(container, job) {
   document.body.appendChild(backdrop);
   backdrop.querySelector('#modal-close').addEventListener('click', () => backdrop.remove());
   backdrop.querySelector('#modal-cancel').addEventListener('click', () => backdrop.remove());
+  backdrop.querySelector('#modal-invite')?.addEventListener('click', () => {
+    backdrop.remove();
+    openInviteCandidateModal({
+      context: 'job',
+      posting: job,
+      onInvited: () => renderJobs(container),
+    });
+  });
   backdrop.querySelector('#modal-edit').addEventListener('click', () => { backdrop.remove(); navigate('/post-job?edit='+job.id); });
   backdrop.addEventListener('click', e => { if (e.target===backdrop) backdrop.remove(); });
 }

@@ -198,6 +198,9 @@ class OjtScheduleRequestTest extends TestCase
             $table->decimal('time_out_lat', 10, 7)->nullable();
             $table->decimal('time_out_lon', 10, 7)->nullable();
             $table->decimal('hours_rendered', 5, 2)->default(0);
+            $table->decimal('overtime_hours', 5, 2)->default(0);
+            $table->string('overtime_status', 20)->default('none');
+            $table->string('approval_status')->default('approved');
             $table->text('description')->nullable();
             $table->string('status')->default('approved');
             $table->timestamps();

@@ -10,6 +10,11 @@ class JobApplication extends Model
         'job_listing_id',
         'applicant_user_id',
         'status',
+        'initiated_by',
+        'invited_by_user_id',
+        'invited_at',
+        'invite_message',
+        'invite_responded_at',
         'match_score',
         'cover_letter',
         'custom_resume_url',
@@ -26,6 +31,8 @@ class JobApplication extends Model
     protected $casts = [
         'offer_details'        => 'array',
         'offer_decided_at'     => 'datetime',
+        'invited_at'           => 'datetime',
+        'invite_responded_at'  => 'datetime',
         'onboarding_checklist' => 'array',
         'earliest_start_date'  => 'date',
     ];
@@ -43,5 +50,10 @@ class JobApplication extends Model
     public function interviews()
     {
         return $this->hasMany(Interview::class);
+    }
+
+    public function invitedBy()
+    {
+        return $this->belongsTo(User::class, 'invited_by_user_id');
     }
 }

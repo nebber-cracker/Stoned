@@ -15,6 +15,7 @@ use App\Models\JobListing;
 use App\Services\RecommendationService;
 use App\Services\PeerPortfolioService;
 use App\Services\ExternalJobService;
+use App\Services\PlacementEligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -334,6 +335,10 @@ class JobseekerController extends Controller
                     'id'             => $app->id,
                     'job_listing_id' => $app->job_listing_id,
                     'status'         => $app->status,
+                    'initiated_by'   => $app->initiated_by ?? 'applicant',
+                    'invited_at'     => $app->invited_at?->toIso8601String(),
+                    'invite_message' => $app->invite_message,
+                    'invite_responded_at' => $app->invite_responded_at?->toIso8601String(),
                     'cover_letter'   => $app->cover_letter,
                     'custom_resume_url'    => $app->custom_resume_url,
                     'earliest_start_date'  => $app->earliest_start_date?->toDateString(),
@@ -414,11 +419,12 @@ class JobseekerController extends Controller
         // Auto-withdraw all other active (non-final) applications
         JobApplication::where('applicant_user_id', $user->id)
             ->where('id', '!=', $id)
-            ->whereNotIn('status', ['hired', 'withdrawn', 'rejected'])
+            ->whereNotIn('status', ['hired', 'withdrawn', 'rejected', 'invite_declined', 'invite_expired', 'invited'])
             ->update([
                 'status'            => 'withdrawn',
                 'withdrawal_reason' => 'Candidate accepted an employment offer from another company.',
             ]);
+        PlacementEligibilityService::expireOtherPendingJobInvites($user->id, $app->id, $user->name);
 
         // Notify the company that the offer was accepted and onboarding has commenced
         if ($app->jobListing) {
@@ -599,6 +605,89 @@ class JobseekerController extends Controller
         }
 
         return response()->json(['success' => true, 'message' => 'Offer declined.']);
+    }
+
+    /* ── POST /jobseeker/applications/{id}/accept-invite ── */
+    public function acceptJobInvitation(Request $request, $id)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'message' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $app = JobApplication::where('applicant_user_id', $user->id)
+            ->where('id', $id)
+            ->where('status', 'invited')
+            ->with('jobListing')
+            ->firstOrFail();
+
+        if (!$app->jobListing) {
+            return response()->json(['success' => false, 'message' => 'This job listing is no longer available.'], 404);
+        }
+
+        $elig = PlacementEligibilityService::evaluateJobEligibility($user, $app->jobListing);
+        if (!$elig['eligible']) {
+            return response()->json([
+                'success' => false,
+                'code'    => $elig['blocker_code'],
+                'message' => $elig['blocker_message'],
+            ], $elig['http_status']);
+        }
+
+        $app->update([
+            'status'              => 'reviewed',
+            'invite_responded_at' => now(),
+            'cover_letter'        => $validated['message'] ?? $app->cover_letter,
+        ]);
+
+        $jobTitle = $app->jobListing->title ?? 'a position';
+        AppNotification::send(
+            $app->jobListing->company_user_id,
+            'job_invite_accepted',
+            'Job Invitation Accepted!',
+            "{$user->name} accepted your invitation for \"{$jobTitle}\". You can now schedule an interview or proceed with your hiring pipeline.",
+            ['application_id' => $app->id, 'job_title' => $jobTitle, 'applicant_name' => $user->name]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation accepted! The company has been notified and will review next steps.',
+        ]);
+    }
+
+    /* ── POST /jobseeker/applications/{id}/decline-invite ── */
+    public function declineJobInvitation(Request $request, $id)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $app = JobApplication::where('applicant_user_id', $user->id)
+            ->where('id', $id)
+            ->where('status', 'invited')
+            ->with('jobListing')
+            ->firstOrFail();
+
+        $app->update([
+            'status'              => 'invite_declined',
+            'invite_responded_at' => now(),
+            'withdrawal_reason'   => $validated['reason'] ?? null,
+        ]);
+
+        if ($app->jobListing) {
+            $jobTitle = $app->jobListing->title ?? 'a position';
+            $reasonSuffix = !empty($validated['reason']) ? " Reason: {$validated['reason']}" : '';
+            AppNotification::send(
+                $app->jobListing->company_user_id,
+                'job_invite_declined',
+                'Job Invitation Declined',
+                "{$user->name} declined your invitation for \"{$jobTitle}\".{$reasonSuffix}",
+                ['application_id' => $app->id, 'job_title' => $jobTitle, 'applicant_name' => $user->name]
+            );
+        }
+
+        return response()->json(['success' => true, 'message' => 'Invitation declined.']);
     }
 
     /* ── GET /jobseeker/external-jobs — Live remote feeds + curated industry partner listings ── */

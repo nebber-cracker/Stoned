@@ -142,7 +142,11 @@ class OvertimeAndOffsiteApprovalTest extends TestCase
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();
             $table->integer('required_hours')->default(600);
+            $table->unsignedInteger('company_required_hours')->default(500);
+            $table->unsignedInteger('supervisor_required_hours')->default(100);
             $table->decimal('completed_hours', 8, 2)->default(0);
+            $table->decimal('company_hours', 6, 2)->default(0);
+            $table->decimal('supervisor_hours', 6, 2)->default(0);
             $table->string('status')->default('active');
             $table->text('company_instructions')->nullable();
             $table->json('schedule_days')->nullable();
@@ -906,7 +910,11 @@ class OvertimeAndOffsiteApprovalTest extends TestCase
 
     public function test_overtime_and_regular_hours_cap_cleanly_at_required_hours_and_undo_accurately(): void
     {
-        $this->ojtRecord->update(['completed_hours' => 591.00]);
+        $this->ojtRecord->update([
+            'company_hours'    => 491.00,
+            'supervisor_hours' => 100.00,
+            'completed_hours'  => 591.00,
+        ]);
 
         Sanctum::actingAs($this->studentUser);
         $this->setServerTime('08:00');
@@ -964,7 +972,11 @@ class OvertimeAndOffsiteApprovalTest extends TestCase
 
     public function test_already_at_100_percent_caps_pending_ot_approval_at_zero_additional_hours(): void
     {
-        $this->ojtRecord->update(['completed_hours' => 592.00]);
+        $this->ojtRecord->update([
+            'company_hours'    => 492.00,
+            'supervisor_hours' => 100.00,
+            'completed_hours'  => 592.00,
+        ]);
 
         Sanctum::actingAs($this->studentUser);
         $this->setServerTime('08:00');

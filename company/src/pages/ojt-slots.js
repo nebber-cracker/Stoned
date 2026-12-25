@@ -1,8 +1,9 @@
 import { icon } from '../components/icons.js';
-import { apiFetch, apiGet, apiPost, apiPut, resolveStorageUrl } from '../api/client.js';
+import { apiFetch, apiGet, apiPost, apiPut, apiDelete, resolveStorageUrl } from '../api/client.js';
 import { openSetOjtScheduleModal } from '../components/ojt-schedule-modal.js';
 import { getState } from '../store.js';
 import { showPostingRestrictedModal, openMoaRequestModal } from '../components/moa-modal.js';
+import { openInviteCandidateModal } from '../components/invite-candidate-modal.js';
 import { normalizeSkill, searchSkills } from '@shared/skills-taxonomy.js';
 
 export const POPULAR_OJT_SKILLS = [
@@ -238,6 +239,7 @@ function normalizeSlot(p) {
     deployed:             p.deployed_count   || 0,
     interests_count:      p.interests_count  || 0,
     endorsed_count:       p.endorsed_count   || 0,
+    pending_invites_count:p.pending_invites_count || 0,
   };
 }
 
@@ -909,6 +911,9 @@ function renderSlotCards(container, slots) {
             }
           </div>
           <div class="ojts-card__actions">
+            ${slot.status !== 'closed' && slot.status !== 'draft' && (slot.slotsRemaining || 0) > 0
+              ? `<button class="btn btn--outline btn--sm btn--invite-student" data-id="${slot.id}" title="Manually pick and invite a student" style="color:#005930;border-color:rgba(0,89,48,0.35);gap:4px;">${icon('userPlus', 13)} Invite</button>`
+              : ''}
             <button class="btn btn--ghost btn--sm btn--edit-slot" data-id="${slot.id}" title="Edit posting">${icon('edit', 13)} Edit</button>
             <button class="btn btn--primary btn--sm btn--view-slot" data-id="${slot.id}">View ${icon('arrowRight', 13)}</button>
           </div>
@@ -928,6 +933,28 @@ function renderSlotCards(container, slots) {
       e.stopPropagation();
       const slot = slots.find(s => String(s.id) === btn.dataset.id);
       if (slot) showEditSlotModal(slot, container, slots);
+    });
+  });
+  grid.querySelectorAll('.btn--invite-student').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const curCo = getState('company') || {};
+      const curMoa = (curCo.moaStatus || '').toLowerCase();
+      const curCanPost = curCo.canPostOpportunities !== undefined
+        ? Boolean(curCo.canPostOpportunities)
+        : (Boolean(curCo.profileCompleted) && ['active', 'expiring soon'].includes(curMoa));
+      if (!curCanPost) {
+        showPostingRestrictedModal('invite students to OJT slots');
+        return;
+      }
+      const slot = slots.find(s => String(s.id) === btn.dataset.id);
+      if (slot) {
+        openInviteCandidateModal({
+          context: 'ojt',
+          posting: slot,
+          onInvited: () => renderOjtSlots(container),
+        });
+      }
     });
   });
   grid.querySelectorAll('.btn--view-applicants').forEach(btn => {
@@ -1119,6 +1146,11 @@ function showSlotDetail(slot, container, allSlots) {
       <div class="modal__footer ojts-detail-footer" style="padding: 14px 24px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
         <button class="btn btn--outline" id="sd-close-btn" style="height: 38px; padding: 0 16px;">Close</button>
         <div class="ojts-detail-footer-actions" style="display: flex; gap: 8px;">
+          ${slot.status !== 'closed' && slot.status !== 'draft' && (slot.slotsRemaining || 0) > 0 ? `
+            <button class="btn btn--outline" id="sd-invite-btn" style="height: 38px; padding: 0 14px; color: #005930; border-color: rgba(0,89,48,0.35); font-weight: 600; display: flex; align-items: center; gap: 6px;">
+              ${icon('userPlus', 14)} Invite Student
+            </button>
+          ` : ''}
           ${(slot.interests_count || 0) > 0 ? `
             <button class="btn btn--ghost" id="sd-view-apps-btn" style="height: 38px; padding: 0 14px; color: #005930; font-weight: 600; display: flex; align-items: center; gap: 6px;">
               ${icon('users', 14)} View Applicants (${slot.interests_count})
@@ -1140,6 +1172,23 @@ function showSlotDetail(slot, container, allSlots) {
     if (typeof showEditSlotModal === 'function') {
       showEditSlotModal(slot, container, allSlots);
     }
+  });
+  backdrop.querySelector('#sd-invite-btn')?.addEventListener('click', () => {
+    backdrop.remove();
+    const curCo = getState('company') || {};
+    const curMoa = (curCo.moaStatus || '').toLowerCase();
+    const curCanPost = curCo.canPostOpportunities !== undefined
+      ? Boolean(curCo.canPostOpportunities)
+      : (Boolean(curCo.profileCompleted) && ['active', 'expiring soon'].includes(curMoa));
+    if (!curCanPost) {
+      showPostingRestrictedModal('invite students to OJT slots');
+      return;
+    }
+    openInviteCandidateModal({
+      context: 'ojt',
+      posting: slot,
+      onInvited: () => renderOjtSlots(container),
+    });
   });
   backdrop.querySelector('#sd-view-apps-btn')?.addEventListener('click', () => {
     backdrop.remove();
@@ -1215,6 +1264,7 @@ function emptyApplicantsState() {
 }
 
 function renderApplicantsList(body, students, slot, backdrop, container, allSlots) {
+  const companyInvited       = students.filter(s => s.status === 'company_invited');
   const newApplicants        = students.filter(s => s.status === 'interested');
   const companyReviewed      = students.filter(s => s.status === 'company_reviewed');
   const awaitingLetter       = students.filter(s => s.status === 'endorsement_requested');
@@ -1224,7 +1274,7 @@ function renderApplicantsList(body, students, slot, backdrop, container, allSlot
   const coordinatorApproved  = students.filter(s => s.status === 'accepted');
   const ojtConfirmed         = students.filter(s => s.status === 'ojt_confirmed');
   const ojtActive            = students.filter(s => s.status === 'ojt_started' || s.status === 'accepted');
-  const rejected             = students.filter(s => s.status === 'rejected');
+  const rejected             = students.filter(s => ['rejected', 'invite_declined', 'invite_expired'].includes(s.status));
 
   if (!students.length) {
     body.innerHTML = emptyApplicantsState();
@@ -1234,13 +1284,14 @@ function renderApplicantsList(body, students, slot, backdrop, container, allSlot
   // ── Stage Filter Pills ───────────────────────────────────────────────────
   const stages = [
     { key: 'all', label: 'All Applicants', count: students.length },
+    { key: 'company_invited', label: 'Invited', count: companyInvited.length },
     { key: 'interview_scheduled', label: 'Interview Scheduled', count: interviewScheduled.length },
     { key: 'endorsed', label: 'Ready for Interview', count: endorsed.length },
     { key: 'awaiting_letter', label: 'Awaiting Letter', count: awaitingLetter.length },
     { key: 'company_reviewed', label: 'Reviewed', count: companyReviewed.length },
     { key: 'new_applicant', label: 'New Applicants', count: newApplicants.length },
     { key: 'active', label: 'Active / Confirmed', count: ojtActive.length + companyAccepted.length + coordinatorApproved.length + ojtConfirmed.length },
-    { key: 'rejected', label: 'Rejected', count: rejected.length },
+    { key: 'rejected', label: 'Rejected / Declined', count: rejected.length },
   ].filter(st => st.key === 'all' || st.count > 0);
 
   let html = `
@@ -1363,12 +1414,21 @@ function renderApplicantsList(body, students, slot, backdrop, container, allSlot
     html += `</div></div>`;
   }
 
+  // ── 7a. COMPANY-INVITED (Awaiting Student Acceptance) ────────────────────
+  if (companyInvited.length) {
+    html += `<div class="ojt-stage-group" data-stage="company_invited">`;
+    html += sectionHeader(`${icon('send', 14)} Invited by Your Company — Awaiting Response`, '#6d28d9', 'rgba(139,92,246,0.08)', companyInvited.length);
+    html += `<div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">`;
+    companyInvited.forEach(s => { html += applicantCard(s, 'company_invited'); });
+    html += `</div></div>`;
+  }
+
   // ── 8. REJECTED ──────────────────────────────────────────────────────────
   if (rejected.length) {
     html += `<div class="ojt-stage-group" data-stage="rejected">`;
     html += sectionHeader(`${icon('x', 14)} Rejected / Closed`, '#64748B', '#f1f5f9', rejected.length);
     html += `<div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">`;
-    rejected.forEach(s => { html += applicantCard(s, 'rejected'); });
+    rejected.forEach(s => { html += applicantCard(s, s.status === 'invite_declined' ? 'invite_declined' : (s.status === 'invite_expired' ? 'invite_expired' : 'rejected')); });
     html += `</div></div>`;
   }
 
@@ -1444,6 +1504,32 @@ function renderApplicantsList(body, students, slot, backdrop, container, allSlot
             }
           })
           .catch(() => { /* silent */ });
+      }
+    });
+  });
+
+  // ── Withdraw Pending Company Invitation ───────────────────────────────────
+  body.querySelectorAll('.btn--withdraw-invite').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const interestId = btn.dataset.id;
+      const studentName = btn.dataset.name || 'this student';
+      if (!confirm(`Withdraw your pending OJT invitation for ${studentName}?`)) return;
+      btn.disabled = true;
+      try {
+        const res = await apiDelete(`/company/ojt-postings/${slot.id}/invites/${interestId}`);
+        if (res?.success) {
+          const updated = await apiGet(`/company/ojt-postings/${slot.id}/interests`, { bypassCache: true, skipDedup: true });
+          if (updated?.success) {
+            renderApplicantsList(body, updated.data || [], slot, backdrop, container, allSlots);
+          }
+          renderOjtSlots(container);
+        } else {
+          alert(res?.message || 'Unable to withdraw invitation.');
+          btn.disabled = false;
+        }
+      } catch {
+        alert('Network error while withdrawing invitation.');
+        btn.disabled = false;
       }
     });
   });
@@ -1563,6 +1649,7 @@ function applicantCard(s, state) {
   const extraCoordCount = Math.max(0, coordinators.length - 1);
 
   const BADGE = {
+    company_invited:      { bg: 'rgba(139,92,246,0.1)',   color: '#6d28d9',         border: 'rgba(139,92,246,0.28)', label: 'Invited — Awaiting Student',           ico: 'send' },
     new_applicant:        { bg: 'rgba(0,89,48,0.08)',     color: '#005930',         border: 'rgba(0,89,48,0.2)',     label: 'New Applicant',                        ico: 'clock' },
     company_reviewed:     { bg: 'rgba(245,158,11,0.1)',   color: '#D97706',         border: 'rgba(245,158,11,0.25)', label: 'Reviewed',                             ico: 'userCheck' },
     awaiting_letter:      { bg: 'rgba(168,85,247,0.1)',   color: 'rgb(168,85,247)', border: 'rgba(168,85,247,0.25)',label: 'Awaiting Letter',                      ico: 'fileText' },
@@ -1573,6 +1660,8 @@ function applicantCard(s, state) {
     ojt_confirmed:        { bg: 'rgba(139,92,246,0.12)',  color: 'rgb(139,92,246)', border: 'rgba(139,92,246,0.25)',label: 'OJT Confirmed',                        ico: 'calendar' },
     ojt_started:          { bg: 'rgba(16,185,129,0.16)',  color: '#005930',         border: 'rgba(16,185,129,0.35)', label: 'OJT Active',                          ico: 'graduationCap' },
     accepted:             { bg: 'rgba(16,185,129,0.16)',  color: '#005930',         border: 'rgba(16,185,129,0.35)', label: 'OJT Active',                          ico: 'graduationCap' },
+    invite_declined:      { bg: '#f1f5f9',                color: '#64748b',         border: '#e2e8f0',               label: 'Invite Declined',                      ico: 'x' },
+    invite_expired:       { bg: '#f1f5f9',                color: '#64748b',         border: '#e2e8f0',               label: 'Invite Expired',                       ico: 'clock' },
     rejected:             { bg: '#f1f5f9',                color: '#64748b',         border: '#e2e8f0',               label: 'Rejected',                            ico: 'x' },
     pending:              { bg: 'rgba(0,89,48,0.08)',     color: '#005930',         border: 'rgba(0,89,48,0.2)',     label: 'Pending',                             ico: 'clock' },
   };
@@ -1585,7 +1674,29 @@ function applicantCard(s, state) {
 
   // ── Detailed Stage / Appointment Box ────────────────────────────────────
   let stageDetailsBox = '';
-  if (state === 'interview_scheduled') {
+  if (state === 'company_invited') {
+    stageDetailsBox = `
+      <div style="margin:0 20px 14px;padding:12px 14px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.24);border-radius:8px;display:flex;flex-direction:column;gap:5px;">
+        <span style="display:flex;align-items:center;gap:7px;font-size:0.78rem;font-weight:700;color:#6d28d9;">
+          ${icon('send', 14)} Invitation Sent ${s.invited_at ? `on ${escapeHtml(s.invited_at)}` : ''}
+        </span>
+        <span style="font-size:0.76rem;color:#475569;">
+          Waiting for the student to accept. Once accepted, the OJT Coordinator will be notified to issue the endorsement letter.
+        </span>
+        ${s.invite_message ? `<span style="font-size:0.74rem;color:#64748b;font-style:italic;">Your invite: "${escapeHtml(s.invite_message)}"</span>` : ''}
+      </div>`;
+  } else if (state === 'invite_declined') {
+    stageDetailsBox = `
+      <div style="margin:0 20px 14px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.76rem;color:#64748b;">
+        <span>Student declined your invitation${s.invite_responded_at ? ` on ${escapeHtml(s.invite_responded_at)}` : ''}.</span>
+        ${studentMessage ? `<span style="display:block;margin-top:3px;font-style:italic;">"${escapeHtml(studentMessage)}"</span>` : ''}
+      </div>`;
+  } else if (state === 'invite_expired') {
+    stageDetailsBox = `
+      <div style="margin:0 20px 14px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.76rem;color:#64748b;">
+        <span>Invitation expired because the student accepted another OJT placement.</span>
+      </div>`;
+  } else if (state === 'interview_scheduled') {
     const typeLabel = interviewType === 'face_to_face' ? 'Face-to-Face / On-site' : (interviewType === 'online' ? 'Online Video Meeting' : 'Interview');
     const isOnline = interviewType === 'online';
     stageDetailsBox = `
@@ -1738,7 +1849,10 @@ function applicantCard(s, state) {
 
   // ── Action buttons per stage ──────────────────────────────────────────────
   let actionButtons = '';
-  if (state === 'new_applicant' || state === 'pending') {
+  if (state === 'company_invited') {
+    actionButtons = `
+      <button class="btn btn--sm btn--outline btn--withdraw-invite" data-id="${s.id}" data-name="${escapeHtml(name)}" style="color:#ef4444;border-color:#fca5a5;background:#fef2f2;border-radius:8px;height:34px;padding:0 14px;font-size:0.78rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;">${icon('x', 12)} Withdraw Invite</button>`;
+  } else if (state === 'new_applicant' || state === 'pending') {
     actionButtons = `
       <button class="btn btn--sm btn--outline btn--reject-modal" data-id="${s.id}" data-name="${name}" style="color:#ef4444;border-color:#fca5a5;background:#fef2f2;border-radius:8px;height:34px;padding:0 14px;font-size:0.78rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;">${icon('x', 12)} Reject</button>
       <button class="btn btn--sm btn--primary btn--review-student" data-id="${s.id}" data-name="${name}" style="height:34px;padding:0 18px;font-size:0.78rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;background:#005930;border-color:#005930;border-radius:8px;${!resumeViewed ? 'opacity:0.5;cursor:not-allowed;' : 'box-shadow:0 2px 8px rgba(0,89,48,0.2);'}" ${!resumeViewed ? 'disabled title="View portfolio first"' : ''}>${icon('userCheck', 12)} Review</button>`;
@@ -1783,7 +1897,10 @@ function applicantCard(s, state) {
         </div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
-            <p style="font-weight:800;font-size:0.98rem;color:#0f172a;margin:0;">${name}</p>
+            <p style="font-weight:800;font-size:0.98rem;color:#0f172a;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${escapeHtml(name)}
+              ${s.initiated_by === 'company' ? `<span style="background:rgba(139,92,246,0.12);color:#6d28d9;font-size:0.65rem;font-weight:700;padding:2px 7px;border-radius:99px;">Company-Invited</span>` : ''}
+            </p>
             ${statusBadgeHtml}
           </div>
           ${headline ? `<p style="font-size:0.8rem;color:#64748b;margin:0 0 3px;font-style:italic;">${headline}</p>` : ''}

@@ -33,6 +33,9 @@ function showToast(message, type = 'success') {
    ───────────────────────────────────────────────────────────────────────────── */
 const jobStatusConfig = {
   applied:     { label: 'Applied',    color: 'var(--color-primary, #005930)', bg: 'rgba(0,89,48,0.08)', icon: 'inbox',       gradient: 'linear-gradient(135deg, #005930, #10B981)', step: 1 },
+  invited:     { label: 'Invited',    color: '#6d28d9',            bg: 'rgba(139,92,246,0.12)', icon: 'send',      gradient: 'linear-gradient(135deg, #7c3aed, #a78bfa)', step: 1 },
+  invite_declined: { label: 'Invite Declined', color: '#64748b',   bg: '#f1f5f9',                icon: 'x',          gradient: 'linear-gradient(135deg, #64748b, #94a3b8)', step: 0 },
+  invite_expired:  { label: 'Invite Expired',  color: '#64748b',   bg: '#f1f5f9',                icon: 'clock',      gradient: 'linear-gradient(135deg, #64748b, #94a3b8)', step: 0 },
   screened:    { label: 'Reviewed',   color: 'var(--color-info)',  bg: 'var(--color-info-bg)',   icon: 'eye',         gradient: 'linear-gradient(135deg, #005930, #16a34a)', step: 2 },
   interview:   { label: 'Interview',  color: '#d97706',            bg: '#fef3c7',                icon: 'video',       gradient: 'linear-gradient(135deg, #FFB547, #FFCC70)', step: 3 },
   interviewed: { label: 'Interview',  color: '#d97706',            bg: '#fef3c7',                icon: 'video',       gradient: 'linear-gradient(135deg, #FFB547, #FFCC70)', step: 3 },
@@ -48,6 +51,9 @@ const jobStatusAlias = { reviewed: 'screened', interviewed: 'interview', offer: 
 
 const jobGuidance = {
   applied:    'Your application has been received and is currently under review by the hiring team.',
+  invited:    'A partner company manually selected you for this role! Accept the invitation to proceed to review and interview.',
+  invite_declined: 'You declined this job invitation.',
+  invite_expired:  'This invitation expired because you accepted another opportunity.',
   screened:   'Your application has been screened and shortlisted! The company will contact you for the next interview step.',
   interview:  'An interview has been scheduled! Review the schedule, format, and venue or meeting link below, and confirm your attendance.',
   offered:    'Congratulations! The employer has extended a formal job offer. Review the compensation and details below to accept.',
@@ -1268,6 +1274,9 @@ export async function renderApplications(container) {
         </div>
       </section>
 
+      <!-- Company Invitations Panel -->
+      <section id="js-company-invitations-panel" style="display:none;margin-top:16px;"></section>
+
       <!-- Applications Feed -->
       <section class="app-list" id="application-feed" style="margin-top:16px;">
         <div class="app-card--skeleton"></div>
@@ -1468,8 +1477,10 @@ export async function renderApplications(container) {
     } else if (filterType === 'offered') {
       filtered = allApplications.filter(a => a.status === 'offered' || a.status === 'onboarding' || a.status === 'hired');
     } else if (filterType === 'rejected') {
-      filtered = allApplications.filter(a => a.status === 'rejected' || a.status === 'withdrawn' || a.offerDecision === 'rejected');
+      filtered = allApplications.filter(a => a.status === 'rejected' || a.status === 'withdrawn' || a.rawStatus === 'invite_declined' || a.rawStatus === 'invite_expired' || a.offerDecision === 'rejected');
     }
+
+    renderJobseekerInvitationsBanner(filterType);
 
     if (filtered.length === 0) {
       feed.innerHTML = '';
@@ -1500,6 +1511,96 @@ export async function renderApplications(container) {
     if (emptyEl) emptyEl.style.display = 'none';
     feed.innerHTML = filtered.map((item, idx) => unifiedApplicationCard(item, idx)).join('');
     attachActions();
+  }
+
+  function renderJobseekerInvitationsBanner(currentFilter) {
+    const panel = container.querySelector('#js-company-invitations-panel');
+    if (!panel) return;
+    const invites = allApplications.filter(a => a.rawStatus === 'invited');
+    if (!invites.length) {
+      panel.style.display = 'none';
+      panel.innerHTML = '';
+      return;
+    }
+    panel.style.display = 'block';
+    panel.innerHTML = `
+      <div style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(0,89,48,0.06));border:1px solid rgba(124,58,237,0.28);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;color:#5b21b6;font-weight:800;font-size:0.95rem;">
+            ${icon('send', 16)} Job Invitations (${invites.length})
+          </div>
+          <span style="font-size:0.75rem;color:#64748b;">Companies manually invited you to consider these roles.</span>
+        </div>
+        ${invites.map(inv => `
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;">
+              <div style="font-weight:800;font-size:0.96rem;color:#0f172a;margin-bottom:3px;">${escapeHtml(inv.title)}</div>
+              <div style="font-size:0.8rem;color:#475569;margin-bottom:6px;">${escapeHtml(inv.company || 'Company')}${inv.location ? ` &middot; ${escapeHtml(inv.location)}` : ''}</div>
+              ${inv.raw?.invite_message ? `
+                <div style="font-size:0.8rem;color:#334155;background:#f8fafc;border-left:3px solid #7c3aed;padding:7px 10px;border-radius:4px;font-style:italic;">
+                  &ldquo;${escapeHtml(inv.raw.invite_message)}&rdquo;
+                </div>
+              ` : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+              <button type="button" class="btn btn--sm btn--outline js-btn-decline-invite" data-id="${inv.id}" style="color:#dc2626;border-color:#fca5a5;">
+                Decline
+              </button>
+              <button type="button" class="btn btn--sm btn--primary js-btn-accept-invite" data-id="${inv.id}" style="background:#005930;border-color:#005930;">
+                ${icon('checkCircle', 13)} Accept Invitation
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    panel.querySelectorAll('.js-btn-accept-invite').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Accepting...';
+        try {
+          const res = await apiPost(`/jobseeker/applications/${btn.dataset.id}/accept-invite`, {});
+          if (res?.success) {
+            showToast(res.message || 'Invitation accepted!', 'success');
+            await loadData();
+            renderStats();
+            renderFeed(currentFilter);
+          } else {
+            showToast(res?.message || 'Unable to accept invitation.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = `${icon('checkCircle', 13)} Accept Invitation`;
+          }
+        } catch {
+          showToast('Network error while accepting invitation.', 'error');
+          btn.disabled = false;
+          btn.innerHTML = `${icon('checkCircle', 13)} Accept Invitation`;
+        }
+      });
+    });
+
+    panel.querySelectorAll('.js-btn-decline-invite').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const reason = prompt('Optional reason for declining this invitation (leave blank to skip):');
+        if (reason === null) return;
+        btn.disabled = true;
+        try {
+          const res = await apiPost(`/jobseeker/applications/${btn.dataset.id}/decline-invite`, { reason: reason.trim() || null });
+          if (res?.success) {
+            showToast('Invitation declined.', 'info');
+            await loadData();
+            renderStats();
+            renderFeed(currentFilter);
+          } else {
+            showToast(res?.message || 'Unable to decline invitation.', 'error');
+            btn.disabled = false;
+          }
+        } catch {
+          showToast('Network error while declining invitation.', 'error');
+          btn.disabled = false;
+        }
+      });
+    });
   }
 
   // Offer Decision Handler

@@ -125,6 +125,9 @@ function normalizePosting(p, studentSkills = []) {
 // ── State labels ──────────────────────────────────────────────────────────────
 const STATUS_META = {
   browsing:              { label: 'No Active OJT',          color: 'var(--text-tertiary)',  bg: 'var(--bg-tertiary)' },
+  company_invited:       { label: 'Invited by Company',     color: '#6D28D9',               bg: 'rgba(139,92,246,0.12)' },
+  invite_declined:       { label: 'Invitation Declined',    color: '#64748B',               bg: '#F1F5F9' },
+  invite_expired:        { label: 'Invitation Expired',     color: '#64748B',               bg: '#F1F5F9' },
   applied:               { label: 'Applied',                color: '#10B981',               bg: 'rgba(16,185,129,0.1)' },
   interested:            { label: 'Applied',                color: '#10B981',               bg: 'rgba(16,185,129,0.1)' },
   company_reviewed:      { label: 'Reviewed by Company',    color: '#10B981',               bg: 'rgba(16,185,129,0.1)' },
@@ -142,6 +145,9 @@ const STATUS_META = {
 };
 
 const STATE_NEXT_ACTION = {
+  company_invited:       'A company invited you directly! Go to My Applications to accept or decline.',
+  invite_declined:       'You declined this company invitation.',
+  invite_expired:        'This invitation expired after you accepted another OJT placement.',
   applied:               'Your application is under review. The host company will evaluate your portfolio and credentials.',
   interested:            'Your application is under review. The host company will evaluate your portfolio and credentials.',
   company_reviewed:      'The company reviewed your application and will request an official endorsement letter.',

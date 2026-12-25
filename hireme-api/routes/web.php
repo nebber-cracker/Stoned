@@ -9,7 +9,15 @@ Route::get('/', function () {
     $dbStatus = 'Testing...';
     try {
         \Illuminate\Support\Facades\DB::connection()->getPdo();
-        $dbStatus = 'Connected to PostgreSQL successfully';
+        $driver = \Illuminate\Support\Facades\DB::getDriverName();
+        $driverLabel = match ($driver) {
+            'mysql'   => 'MySQL',
+            'mariadb' => 'MariaDB',
+            'pgsql'   => 'PostgreSQL',
+            'sqlite'  => 'SQLite',
+            default   => $driver,
+        };
+        $dbStatus = "Connected to {$driverLabel} successfully";
     } catch (\Throwable $e) {
         $dbStatus = app()->environment('local')
             ? 'Database connection error: ' . $e->getMessage()
@@ -29,12 +37,13 @@ Route::get('/', function () {
 if (app()->environment('local')) {
     Route::get('/debug-db', function () {
         try {
-            $tables = \Illuminate\Support\Facades\DB::select("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;");
-            $tableList = array_map(fn($t) => $t->table_name, $tables);
+            $tableList = \Illuminate\Support\Facades\Schema::getTableListing(schemaQualified: false);
+            sort($tableList);
             $userCount = in_array('users', $tableList) ? \App\Models\User::count() : 0;
             $hasTokens = in_array('personal_access_tokens', $tableList);
             return response()->json([
                 'database_connected' => true,
+                'driver'             => \Illuminate\Support\Facades\DB::getDriverName(),
                 'table_count'        => count($tableList),
                 'tables'             => $tableList,
                 'users_count'        => $userCount,

@@ -34,6 +34,9 @@ function showToast(message, type = 'success') {
 // Job Status
 const jobStatusConfig = {
   applied:    { label: 'Applied',      color: 'var(--color-primary, #005930)', bg: 'rgba(0,89,48,0.08)', icon: 'inbox',       gradient: 'linear-gradient(135deg, #005930, #10B981)', step: 1 },
+  invited:    { label: 'Invited',      color: '#6d28d9',            bg: 'rgba(139,92,246,0.12)', icon: 'send',      gradient: 'linear-gradient(135deg, #7c3aed, #a78bfa)', step: 1 },
+  invite_declined: { label: 'Invite Declined', color: '#64748b',    bg: '#f1f5f9',                icon: 'x',          gradient: 'linear-gradient(135deg, #64748b, #94a3b8)', step: 0 },
+  invite_expired:  { label: 'Invite Expired',  color: '#64748b',    bg: '#f1f5f9',                icon: 'clock',      gradient: 'linear-gradient(135deg, #64748b, #94a3b8)', step: 0 },
   reviewed:   { label: 'Reviewed',     color: 'var(--color-info)',  bg: 'var(--color-info-bg)',   icon: 'eye',         gradient: 'linear-gradient(135deg, #005930, #16a34a)', step: 2 },
   interview:  { label: 'Interview',    color: '#d97706',            bg: '#fef3c7',                icon: 'video',       gradient: 'linear-gradient(135deg, #FFB547, #FFCC70)', step: 3 },
   offered:    { label: 'Offered',      color: '#16a34a',            bg: '#dcfce7',                icon: 'checkCircle', gradient: 'linear-gradient(135deg, #34C759, #30D158)', step: 4 },
@@ -71,6 +74,7 @@ const OJT_STATUS_ORDER = {
 };
 
 const OJT_STEP_COLOR = {
+  company_invited:       '#7C3AED',
   interested:            '#10B981',
   company_reviewed:      '#10B981',
   endorsement_requested: '#10B981',
@@ -80,10 +84,13 @@ const OJT_STEP_COLOR = {
   accepted:              '#10B981',
   ojt_confirmed:         '#10B981',
   ojt_started:           '#10B981',
+  invite_declined:       '#64748B',
+  invite_expired:        '#64748B',
   rejected:              '#EF4444',
 };
 
 const OJT_STEP_GUIDANCE = {
+  company_invited:       'A partner company manually selected you for this OJT slot! Accept the invitation to notify your OJT Coordinator to issue your endorsement letter.',
   interested:            'Your application is under review. The host company will evaluate your portfolio and credentials.',
   company_reviewed:      'The company reviewed your application! They will request an official endorsement letter from your coordinator.',
   endorsement_requested: 'The company requested an endorsement letter. Your OJT Coordinator has been notified to upload it.',
@@ -93,6 +100,8 @@ const OJT_STEP_GUIDANCE = {
   accepted:              'The OJT Coordinator has approved your OJT! The host company will set your official start date and instructions soon.',
   ojt_confirmed:         'Your OJT is confirmed! Check the instructions from your company and prepare for your start date.',
   ojt_started:           'Congratulations! Your OJT has officially started. Check your OJT Tracker.',
+  invite_declined:       'You declined this company invitation.',
+  invite_expired:        'This invitation expired because you accepted another OJT placement.',
   rejected:              'Your application was not selected. You may apply to other OJT listings.',
 };
 
@@ -110,6 +119,15 @@ function isOjtInterviewPast(item) {
 
 function getOjtStatusBadge(item) {
   const status = item?.rawStatus || 'interested';
+  if (status === 'company_invited') {
+    return 'Invited by Company';
+  }
+  if (status === 'invite_declined') {
+    return 'Invitation Declined';
+  }
+  if (status === 'invite_expired') {
+    return 'Invitation Expired';
+  }
   if (status === 'rejected') {
     return 'Declined / Not Selected';
   }
@@ -1503,6 +1521,9 @@ export async function renderApplications(container) {
         </div>
       </section>
 
+      <!-- Company Invitations Panel (shown when pending invitations exist) -->
+      <section id="company-invitations-panel" style="display:none;margin-top:16px;"></section>
+
       <!-- Unified Applications Feed -->
       <section class="app-list" id="application-feed" style="margin-top:16px;">
         <div class="app-card--skeleton"></div>
@@ -1637,9 +1658,11 @@ export async function renderApplications(container) {
       filtered = allApplications.filter(a => a.type === 'job');
     } else if (filterType === 'rejected') {
       filtered = allApplications.filter(a => 
-        a.status === 'rejected' || a.status === 'withdrawn' || a.rawStatus === 'rejected' || a.offerDecision === 'rejected'
+        a.status === 'rejected' || a.status === 'withdrawn' || a.rawStatus === 'rejected' || a.rawStatus === 'invite_declined' || a.rawStatus === 'invite_expired' || a.offerDecision === 'rejected'
       );
     }
+
+    renderCompanyInvitationsBanner();
 
     if (filtered.length === 0) {
       feed.innerHTML = '';
@@ -1703,6 +1726,112 @@ export async function renderApplications(container) {
     }, 300);
 
     return true;
+  }
+
+  function renderCompanyInvitationsBanner() {
+    const panel = container.querySelector('#company-invitations-panel');
+    if (!panel) return;
+    const invites = allApplications.filter(a =>
+      (a.type === 'ojt' && a.rawStatus === 'company_invited') ||
+      (a.type === 'job' && a.rawStatus === 'invited')
+    );
+    if (!invites.length) {
+      panel.style.display = 'none';
+      panel.innerHTML = '';
+      return;
+    }
+    panel.style.display = 'block';
+    panel.innerHTML = `
+      <div style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(0,89,48,0.06));border:1px solid rgba(124,58,237,0.28);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;color:#5b21b6;font-weight:800;font-size:0.95rem;">
+            ${icon('send', 16)} Company Invitations (${invites.length})
+          </div>
+          <span style="font-size:0.75rem;color:#64748b;">A partner company manually selected you for these opportunities.</span>
+        </div>
+        ${invites.map(inv => `
+          <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <span style="font-size:0.68rem;font-weight:800;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:${inv.type === 'ojt' ? 'rgba(0,89,48,0.1)' : 'rgba(124,58,237,0.1)'};color:${inv.type === 'ojt' ? '#005930' : '#6d28d9'};">${inv.type === 'ojt' ? 'OJT Slot' : 'Job Opening'}</span>
+                <strong style="font-size:0.96rem;color:#0f172a;">${escapeHtml(inv.title)}</strong>
+              </div>
+              <div style="font-size:0.8rem;color:#475569;margin-bottom:6px;">${escapeHtml(inv.company || 'Partner Company')}${inv.location ? ` &middot; ${escapeHtml(inv.location)}` : ''}</div>
+              ${inv.raw?.invite_message || inv.companyNote ? `
+                <div style="font-size:0.8rem;color:#334155;background:#f8fafc;border-left:3px solid #7c3aed;padding:7px 10px;border-radius:4px;font-style:italic;">
+                  &ldquo;${escapeHtml(inv.raw?.invite_message || inv.companyNote)}&rdquo;
+                </div>
+              ` : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+              <button type="button" class="btn btn--sm btn--outline btn-decline-company-invite" data-id="${inv.id}" data-type="${inv.type}" style="color:#dc2626;border-color:#fca5a5;">
+                Decline
+              </button>
+              <button type="button" class="btn btn--sm btn--primary btn-accept-company-invite" data-id="${inv.id}" data-type="${inv.type}" style="background:#005930;border-color:#005930;">
+                ${icon('checkCircle', 13)} Accept Invitation
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    panel.querySelectorAll('.btn-accept-company-invite').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const type = btn.dataset.type;
+        btn.disabled = true;
+        btn.textContent = 'Accepting...';
+        try {
+          const endpoint = type === 'ojt'
+            ? `/ojt/invitations/${id}/accept`
+            : `/student/applications/${id}/accept-invite`;
+          const res = await apiPost(endpoint, {});
+          if (res?.success) {
+            showToast(res.message || 'Invitation accepted!', 'success');
+            allApplications = await fetchApplicationsData(true);
+            renderStats();
+            renderFeed(currentTypeFilter);
+          } else {
+            showToast(res?.message || 'Unable to accept invitation.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = `${icon('checkCircle', 13)} Accept Invitation`;
+          }
+        } catch {
+          showToast('Network error while accepting invitation.', 'error');
+          btn.disabled = false;
+          btn.innerHTML = `${icon('checkCircle', 13)} Accept Invitation`;
+        }
+      });
+    });
+
+    panel.querySelectorAll('.btn-decline-company-invite').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const type = btn.dataset.type;
+        const reason = prompt('Optional reason for declining this invitation (leave blank to skip):');
+        if (reason === null) return;
+        btn.disabled = true;
+        try {
+          const endpoint = type === 'ojt'
+            ? `/ojt/invitations/${id}/decline`
+            : `/student/applications/${id}/decline-invite`;
+          const res = await apiPost(endpoint, { reason: reason.trim() || null });
+          if (res?.success) {
+            showToast('Invitation declined.', 'info');
+            allApplications = await fetchApplicationsData(true);
+            renderStats();
+            renderFeed(currentTypeFilter);
+          } else {
+            showToast(res?.message || 'Unable to decline invitation.', 'error');
+            btn.disabled = false;
+          }
+        } catch {
+          showToast('Network error while declining invitation.', 'error');
+          btn.disabled = false;
+        }
+      });
+    });
   }
 
   // Action handlers

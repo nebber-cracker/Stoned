@@ -13,7 +13,7 @@ return new class extends Migration
         $driver = DB::getDriverName();
         if ($driver === 'pgsql') {
             DB::statement('ALTER TABLE ojt_records ALTER COLUMN required_hours SET DEFAULT 600');
-        } elseif ($driver === 'mysql') {
+        } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE ojt_records ALTER COLUMN required_hours SET DEFAULT 600');
         }
 
@@ -26,7 +26,7 @@ return new class extends Migration
         $driver = DB::getDriverName();
         if ($driver === 'pgsql') {
             DB::statement('ALTER TABLE ojt_records ALTER COLUMN required_hours SET DEFAULT 500');
-        } elseif ($driver === 'mysql') {
+        } elseif (in_array($driver, ['mysql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE ojt_records ALTER COLUMN required_hours SET DEFAULT 500');
         }
     }

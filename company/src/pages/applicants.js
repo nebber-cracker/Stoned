@@ -3,7 +3,7 @@
  * Data sourced entirely from the real API.
  */
 import { icon } from '../components/icons.js';
-import { apiGet, apiPost, apiPatch, resolveStorageUrl } from '../api/client.js';
+import { apiGet, apiPost, apiPatch, apiDelete, resolveStorageUrl } from '../api/client.js';
 import { openSetOjtScheduleModal } from '../components/ojt-schedule-modal.js';
 
 const STATUS_LABELS = {
@@ -313,7 +313,23 @@ function renderCards(container, apps, allApps) {
       const raw = a.raw_status || 'interested';
       const isViewed = !!a.resume_viewed;
 
-      if (raw === 'interested') {
+      if (raw === 'company_invited') {
+        statusBadge = 'Invited by You';
+        statusClass = 'applied';
+        ojtNotice = `
+          <div class="ap-ojt-notice" style="margin:10px 0 6px;padding:8px 12px;background:rgba(139,92,246,0.08);border-left:3px solid #7c3aed;border-radius:4px;font-size:0.75rem;color:#5b21b6;line-height:1.4;">
+            ${icon('send', 13)} <strong>Invitation Sent</strong> &bull; Awaiting student acceptance before coordinator endorsement begins.
+          </div>`;
+        primaryBtn = `<button class="ap-btn ap-btn--outline ap-btn-withdraw-invite" data-id="${id}" style="color:#dc2626;border-color:#fca5a5;">${icon('x', 14)} Withdraw Invite</button>`;
+      } else if (raw === 'invite_declined') {
+        statusBadge = 'Invite Declined';
+        statusClass = 'rejected';
+        primaryBtn = `<span class="ap-btn ap-btn--static">${icon('x', 14)} Student Declined</span>`;
+      } else if (raw === 'invite_expired') {
+        statusBadge = 'Invite Expired';
+        statusClass = 'rejected';
+        primaryBtn = `<span class="ap-btn ap-btn--static">${icon('clock', 14)} Invite Expired</span>`;
+      } else if (raw === 'interested') {
         const isLowMatch = (rec.tier === 'not-recommended' || scoreVal <= 25);
         if (!isViewed) {
           if (isLowMatch) {
@@ -442,7 +458,23 @@ function renderCards(container, apps, allApps) {
       // Regular Job Applicant
       const isViewed = a.status !== 'applied' || !!a.resume_viewed;
       const isLowMatch = (rec.tier === 'not-recommended' || scoreVal <= 25);
-      if (a.status === 'applied') {
+      if (a.status === 'invited') {
+        statusBadge = 'Invited by You';
+        statusClass = 'applied';
+        ojtNotice = `
+          <div class="ap-ojt-notice" style="margin:10px 0 6px;padding:8px 12px;background:rgba(139,92,246,0.08);border-left:3px solid #7c3aed;border-radius:4px;font-size:0.75rem;color:#5b21b6;line-height:1.4;">
+            ${icon('send', 13)} <strong>Invitation Sent</strong> &bull; Awaiting candidate response.
+          </div>`;
+        primaryBtn = `<button class="ap-btn ap-btn--outline ap-btn-withdraw-invite" data-id="${id}" style="color:#dc2626;border-color:#fca5a5;">${icon('x', 14)} Withdraw Invite</button>`;
+      } else if (a.status === 'invite_declined') {
+        statusBadge = 'Invite Declined';
+        statusClass = 'rejected';
+        primaryBtn = `<span class="ap-btn ap-btn--static">${icon('x', 14)} Candidate Declined</span>`;
+      } else if (a.status === 'invite_expired') {
+        statusBadge = 'Invite Expired';
+        statusClass = 'rejected';
+        primaryBtn = `<span class="ap-btn ap-btn--static">${icon('clock', 14)} Invite Expired</span>`;
+      } else if (a.status === 'applied') {
         if (!isViewed) {
           if (isLowMatch) {
             statusBadge = 'Pre-Screening Required';
@@ -750,6 +782,31 @@ function renderCards(container, apps, allApps) {
     btn.addEventListener('click', () => {
       const app = allApps.find(a => String(a.id) === btn.dataset.id);
       if (app) showOjtSetStartModal(app, allApps, container, null);
+    });
+  });
+
+  // Wire Withdraw Invitation buttons (OJT & Job)
+  grid.querySelectorAll('.ap-btn-withdraw-invite').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const app = allApps.find(a => String(a.id) === btn.dataset.id);
+      if (!app) return;
+      if (!confirm(`Withdraw your pending invitation for ${app.applicant?.name || 'this candidate'}?`)) return;
+      btn.disabled = true;
+      try {
+        const endpoint = app.category === 'ojt'
+          ? `/company/ojt-postings/${app.job?.id}/invites/${app.raw_id}`
+          : `/company/jobs/${app.job?.id}/invites/${app.raw_id}`;
+        const res = await apiDelete(endpoint);
+        if (res?.success) {
+          renderApplicants(container);
+        } else {
+          alert(res?.message || 'Unable to withdraw invitation.');
+          btn.disabled = false;
+        }
+      } catch {
+        alert('Network error while withdrawing invitation.');
+        btn.disabled = false;
+      }
     });
   });
 

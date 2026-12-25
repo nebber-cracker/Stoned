@@ -330,6 +330,9 @@ class SupervisorController extends Controller
                 return [
                     'id'                       => $i->id,
                     'status'                   => $i->status,
+                    'initiated_by'             => $i->initiated_by ?? 'student',
+                    'invited_at'               => $i->invited_at?->format('M d, Y h:i A'),
+                    'invite_message'           => $i->invite_message,
                     'student_message'          => $i->student_message,
                     'created_at'               => $i->created_at->diffForHumans(),
                     'company_accepted_at'      => $i->company_accepted_at?->format('M d, Y'),
@@ -405,7 +408,7 @@ class SupervisorController extends Controller
                 $companyName = $u->companyProfile?->company_name ?: $u->name;
                 $postingsCount = OjtPosting::where(function ($q) use ($u, $companyName) {
                     $q->where('company_user_id', $u->id)
-                      ->orWhere('company_name', 'ilike', $companyName);
+                      ->orWhereRaw('LOWER(company_name) LIKE ?', [mb_strtolower($companyName)]);
                 })->count();
 
                 return [
@@ -836,6 +839,7 @@ class SupervisorController extends Controller
 
         $interestsCollection = $query
             ->orderByRaw("CASE status
+                WHEN 'company_invited' THEN 0
                 WHEN 'interested' THEN 1
                 WHEN 'company_reviewed' THEN 2
                 WHEN 'endorsement_requested' THEN 3
@@ -845,8 +849,10 @@ class SupervisorController extends Controller
                 WHEN 'accepted' THEN 7
                 WHEN 'ojt_confirmed' THEN 8
                 WHEN 'ojt_started' THEN 9
-                WHEN 'rejected' THEN 10
-                ELSE 11 END")
+                WHEN 'invite_declined' THEN 10
+                WHEN 'invite_expired' THEN 11
+                WHEN 'rejected' THEN 12
+                ELSE 13 END")
             ->latest()
             ->get();
 
@@ -875,6 +881,9 @@ class SupervisorController extends Controller
                 return [
                     'id'                         => $i->id,
                     'status'                     => $i->status,
+                    'initiated_by'               => $i->initiated_by ?? 'student',
+                    'invited_at'                 => $i->invited_at?->format('M d, Y h:i A'),
+                    'invite_message'             => $i->invite_message,
                     'student_message'            => $i->student_message,
                     'endorsed_at'                => $i->endorsed_at?->format('M d, Y'),
                     'created_at'                 => $i->created_at->format('M d, Y'),
@@ -1384,7 +1393,7 @@ class SupervisorController extends Controller
                     $q->where(function ($sub) {
                         $sub->where('role', 'graduate')
                             ->orWhereHas('graduateProfile')
-                            ->orWhereHas('studentProfile', fn($sp) => $sp->where('status', 'alumni')->orWhere('year_level', 'ilike', '%graduat%'));
+                            ->orWhereHas('studentProfile', fn($sp) => $sp->where('status', 'alumni')->orWhereRaw('LOWER(year_level) LIKE ?', ['%graduat%']));
                     })->whereHas('ojtRecord');
                 });
             })

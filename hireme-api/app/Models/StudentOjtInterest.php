@@ -11,6 +11,11 @@ class StudentOjtInterest extends Model
         'ojt_posting_id',
         'status',
         'student_message',
+        'initiated_by',
+        'invited_by_user_id',
+        'invited_at',
+        'invite_message',
+        'invite_responded_at',
         'endorsed_by',
         'endorsed_at',
         'endorsement_letter',
@@ -45,6 +50,8 @@ class StudentOjtInterest extends Model
 
     protected $casts = [
         'endorsed_at'                => 'datetime',
+        'invited_at'                 => 'datetime',
+        'invite_responded_at'        => 'datetime',
         'company_accepted_at'        => 'datetime',
         'endorsement_requested_at'   => 'datetime',
         'ojt_started_at'             => 'datetime',
@@ -89,6 +96,11 @@ class StudentOjtInterest extends Model
     public function endorser()
     {
         return $this->belongsTo(User::class, 'endorsed_by');
+    }
+
+    public function invitedBy()
+    {
+        return $this->belongsTo(User::class, 'invited_by_user_id');
     }
 
     public function emergencyRequests()

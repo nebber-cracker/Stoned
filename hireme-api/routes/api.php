@@ -169,6 +169,8 @@ Route::middleware('auth:sanctum')->prefix('ojt')->group(function () {
     Route::get('my-interests',         [OjtController::class, 'myInterests']);
     Route::post('interest/{id}',       [OjtController::class, 'expressInterest']);
     Route::delete('interest/{id}',     [OjtController::class, 'removeInterest']);
+    Route::post('invitations/{interestId}/accept',  [OjtController::class, 'acceptInvitation']);
+    Route::post('invitations/{interestId}/decline', [OjtController::class, 'declineInvitation']);
 });
 
 // ── Company routes ────────────────────────────────────────────────────────────
@@ -203,6 +205,11 @@ Route::middleware('auth:sanctum')->prefix('company')->group(function () {
     Route::post('ojt-postings/{postingId}/accept-after-interview/{interestId}',  [CompanyController::class, 'acceptAfterInterview']);
     Route::post('ojt-postings/{postingId}/direct-accept/{interestId}',          [CompanyController::class, 'directAcceptStudent']);
     Route::post('ojt-postings/{postingId}/set-ojt-start/{interestId}',           [CompanyController::class, 'setOjtInstructions']);
+    Route::get('candidates',                                                     [CompanyController::class, 'searchCandidates']);
+    Route::post('ojt-postings/{postingId}/invite-student',                       [CompanyController::class, 'inviteStudentToOjt'])->middleware('throttle:60,1');
+    Route::delete('ojt-postings/{postingId}/invites/{interestId}',               [CompanyController::class, 'withdrawOjtInvitation']);
+    Route::post('jobs/{jobId}/invite-candidate',                                 [CompanyController::class, 'inviteCandidateToJob'])->middleware('throttle:60,1');
+    Route::delete('jobs/{jobId}/invites/{applicationId}',                        [CompanyController::class, 'withdrawJobInvitation']);
     Route::get('schedule-requests',                                              [CompanyController::class, 'listScheduleRequests']);
     Route::post('ojt-trainees/{studentId}/schedule',                             [CompanyController::class, 'saveTraineeSchedule']);
 
@@ -393,6 +400,8 @@ Route::middleware('auth:sanctum')->prefix('student')->group(function () {
     Route::delete('applications/{id}',  [StudentController::class, 'withdrawApplication']);
     Route::post('applications/{id}/accept-offer',      [StudentController::class, 'acceptOffer']);
     Route::post('applications/{id}/reject-offer',      [StudentController::class, 'rejectOffer']);
+    Route::post('applications/{id}/accept-invite',     [StudentController::class, 'acceptJobInvitation']);
+    Route::post('applications/{id}/decline-invite',    [StudentController::class, 'declineJobInvitation']);
     Route::post('applications/{id}/onboarding-upload',  [StudentController::class, 'uploadOnboardingDocument']);
     Route::get('applications/{id}/onboarding',         [StudentController::class, 'getOnboardingStatus']);
     Route::get('interviews',            [StudentController::class, 'interviews']);
@@ -426,6 +435,8 @@ Route::middleware('auth:sanctum')->prefix('jobseeker')->group(function () {
     Route::delete('applications/{id}', [JobseekerController::class, 'withdrawApplication']);
     Route::post('applications/{id}/accept-offer',      [JobseekerController::class, 'acceptOffer']);
     Route::post('applications/{id}/reject-offer',      [JobseekerController::class, 'rejectOffer']);
+    Route::post('applications/{id}/accept-invite',     [JobseekerController::class, 'acceptJobInvitation']);
+    Route::post('applications/{id}/decline-invite',    [JobseekerController::class, 'declineJobInvitation']);
     Route::post('applications/{id}/onboarding-upload',  [JobseekerController::class, 'uploadOnboardingDocument']);
     Route::get('applications/{id}/onboarding',         [JobseekerController::class, 'getOnboardingStatus']);
     Route::post('apply/{jobId}',    [JobseekerController::class, 'apply']);

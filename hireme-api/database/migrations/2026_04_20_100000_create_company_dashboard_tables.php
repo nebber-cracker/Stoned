@@ -3,16 +3,15 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     public function up(): void
     {
         // ── Clean up old dependent tables ─────────────────────────────────
-        DB::statement('DROP TABLE IF EXISTS student_interviews CASCADE');
-        DB::statement('DROP TABLE IF EXISTS student_applications CASCADE');
-        DB::statement('DROP TABLE IF EXISTS job_listings CASCADE');
+        Schema::dropIfExists('student_interviews');
+        Schema::dropIfExists('student_applications');
+        Schema::dropIfExists('job_listings');
 
         // ── Job Listings ──────────────────────────────────────────────────
         Schema::create('job_listings', function (Blueprint $table) {

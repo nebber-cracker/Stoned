@@ -450,7 +450,7 @@ class EvaluationController extends Controller
                       $sp->where(function ($sq) {
                           $sq->whereNull('status')->orWhere('status', '!=', 'alumni');
                       })->where(function ($sq) {
-                          $sq->whereNull('year_level')->orWhere('year_level', 'not ilike', '%graduat%');
+                          $sq->whereNull('year_level')->orWhereRaw('LOWER(year_level) NOT LIKE ?', ['%graduat%']);
                       });
                   });
             })
@@ -493,7 +493,7 @@ class EvaluationController extends Controller
             // Fallback for company_user_id from company_name if needed
             if (!$companyUserId && $companyName) {
                 $companyUser = User::where('role', 'company')
-                    ->whereHas('companyProfile', fn($cp) => $cp->where('company_name', 'ilike', $companyName))
+                    ->whereHas('companyProfile', fn($cp) => $cp->whereRaw('LOWER(company_name) LIKE ?', [mb_strtolower($companyName)]))
                     ->first();
                 $companyUserId = $companyUser?->id;
             }
@@ -790,7 +790,7 @@ class EvaluationController extends Controller
 
         if (!$companyUserId && $companyName) {
             $companyUser = User::where('role', 'company')
-                ->whereHas('companyProfile', fn($cp) => $cp->where('company_name', 'ilike', $companyName))
+                ->whereHas('companyProfile', fn($cp) => $cp->whereRaw('LOWER(company_name) LIKE ?', [mb_strtolower($companyName)]))
                 ->first();
             $companyUserId = $companyUser?->id;
         }
@@ -1140,7 +1140,7 @@ class EvaluationController extends Controller
 
             if (!$companyUserId && $companyName) {
                 $companyUser = User::where('role', 'company')
-                    ->whereHas('companyProfile', fn($cp) => $cp->where('company_name', 'ilike', $companyName))
+                    ->whereHas('companyProfile', fn($cp) => $cp->whereRaw('LOWER(company_name) LIKE ?', [mb_strtolower($companyName)]))
                     ->first();
                 $companyUserId = $companyUser?->id;
             }

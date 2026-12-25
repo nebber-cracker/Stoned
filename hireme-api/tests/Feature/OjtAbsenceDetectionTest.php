@@ -277,6 +277,8 @@ class OjtAbsenceDetectionTest extends TestCase
             $table->boolean('auto_morning_timeout')->default(false);
             $table->boolean('auto_afternoon_timeout')->default(false);
             $table->decimal('hours_rendered', 6, 2)->default(0);
+            $table->decimal('overtime_hours', 5, 2)->default(0);
+            $table->string('overtime_status', 20)->default('none');
             $table->text('description')->nullable();
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();

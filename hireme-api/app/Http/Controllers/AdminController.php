@@ -2141,11 +2141,15 @@ class AdminController extends Controller
         // ── Monthly Registrations (last 6 months) ────────────────────────
         $monthlyRegs = User::whereIn('role', ['student', 'company'])
             ->where('created_at', '>=', Carbon::now()->subMonths(6)->startOfMonth())
-            ->selectRaw("TO_CHAR(created_at, 'Mon') as month, EXTRACT(MONTH FROM created_at) as m, EXTRACT(YEAR FROM created_at) as y, COUNT(*) as count")
-            ->groupByRaw("TO_CHAR(created_at, 'Mon'), EXTRACT(MONTH FROM created_at), EXTRACT(YEAR FROM created_at)")
-            ->orderByRaw("y, m")
-            ->get()
-            ->map(fn($r) => ['month' => $r->month, 'count' => (int)$r->count]);
+            ->get(['created_at'])
+            ->filter(fn ($u) => $u->created_at !== null)
+            ->groupBy(fn ($u) => $u->created_at->format('Y-m'))
+            ->sortKeys()
+            ->map(fn ($group) => [
+                'month' => $group->first()->created_at->format('M'),
+                'count' => $group->count(),
+            ])
+            ->values();
 
         return response()->json([
             'kpi' => [

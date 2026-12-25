@@ -21,6 +21,7 @@ use App\Models\OjtEmergencyRequest;
 use App\Models\OjtScheduleRequest;
 use App\Services\RecommendationService;
 use App\Services\CourseNormalizer;
+use App\Services\PlacementEligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -93,7 +94,11 @@ class CompanyController extends Controller
     {
         $postings = OjtPosting::where('company_user_id', $request->user()->id)
             ->with(['interests' => fn($q) => $q->whereIn('status', ['company_accepted', 'accepted', 'ojt_confirmed', 'ojt_started'])])
-            ->withCount(['interests', 'interests as endorsed_count' => fn ($q) => $q->where('status', 'endorsed')])
+            ->withCount([
+                'interests',
+                'interests as endorsed_count' => fn ($q) => $q->where('status', 'endorsed'),
+                'interests as pending_invites_count' => fn ($q) => $q->where('status', 'company_invited'),
+            ])
             ->latest()
             ->get();
 
@@ -278,6 +283,7 @@ class CompanyController extends Controller
         ])
             ->where('ojt_posting_id', $id)
             ->whereIn('status', [
+                'company_invited',
                 'interested',
                 'company_accepted',   // legacy
                 'company_reviewed',   // new
@@ -287,9 +293,12 @@ class CompanyController extends Controller
                 'accepted',           // coordinator approved, waiting for company start date
                 'ojt_confirmed',      // company set start date, waiting for OJT to begin
                 'ojt_started',
+                'invite_declined',
+                'invite_expired',
                 'rejected',
             ])
             ->orderByRaw("CASE status
+                WHEN 'company_invited' THEN 0
                 WHEN 'interested' THEN 1
                 WHEN 'company_reviewed' THEN 2
                 WHEN 'endorsement_requested' THEN 3
@@ -299,8 +308,10 @@ class CompanyController extends Controller
                 WHEN 'accepted' THEN 7
                 WHEN 'ojt_confirmed' THEN 8
                 WHEN 'ojt_started' THEN 9
-                WHEN 'rejected' THEN 10
-                ELSE 11 END")
+                WHEN 'invite_declined' THEN 10
+                WHEN 'invite_expired' THEN 11
+                WHEN 'rejected' THEN 12
+                ELSE 13 END")
             ->get()
             ->map(function ($i) use ($allSupervisors, $pendingSchedReqs) {
                 $sp = $i->student->studentProfile;
@@ -319,6 +330,10 @@ class CompanyController extends Controller
                 return [
                     'id'                       => $i->id,
                     'status'                   => $i->status,
+                    'initiated_by'             => $i->initiated_by ?? 'student',
+                    'invited_at'               => $i->invited_at?->format('M d, Y h:i A'),
+                    'invite_message'           => $i->invite_message,
+                    'invite_responded_at'      => $i->invite_responded_at?->format('M d, Y h:i A'),
                     'student_message'          => $i->student_message,
                     'endorsed_at'              => $i->endorsed_at?->format('M d, Y h:i A'),
                     'created_at'               => $i->created_at->format('M d, Y'),
@@ -2431,7 +2446,16 @@ class CompanyController extends Controller
                 'category_label' => 'Job Opening',
                 'status'         => $app->status,
                 'raw_status'     => $app->status,
-                'status_label'   => ucfirst($app->status),
+                'initiated_by'   => $app->initiated_by ?? 'applicant',
+                'invited_at'     => $app->invited_at?->format('M d, Y h:i A'),
+                'invite_message' => $app->invite_message,
+                'invite_responded_at' => $app->invite_responded_at?->format('M d, Y h:i A'),
+                'status_label'   => match ($app->status) {
+                    'invited'         => 'Invited (Awaiting Response)',
+                    'invite_declined' => 'Invite Declined',
+                    'invite_expired'  => 'Invite Expired',
+                    default           => ucfirst($app->status),
+                },
                 'cover_letter'   => $app->cover_letter,
                 'custom_resume_url'    => $app->custom_resume_url,
                 'earliest_start_date'  => $app->earliest_start_date?->toDateString(),
@@ -2498,6 +2522,10 @@ class CompanyController extends Controller
             $pipelineStatus = 'applied';
             $statusLabel    = 'Applied';
             switch ($interest->status) {
+                case 'company_invited':
+                    $pipelineStatus = 'applied';
+                    $statusLabel    = 'Invited (Awaiting Student)';
+                    break;
                 case 'interested':
                     $pipelineStatus = 'applied';
                     $statusLabel    = 'Applied';
@@ -2534,6 +2562,14 @@ class CompanyController extends Controller
                     $pipelineStatus = 'offered';
                     $statusLabel    = 'OJT Active';
                     break;
+                case 'invite_declined':
+                    $pipelineStatus = 'rejected';
+                    $statusLabel    = 'Invite Declined';
+                    break;
+                case 'invite_expired':
+                    $pipelineStatus = 'rejected';
+                    $statusLabel    = 'Invite Expired';
+                    break;
                 case 'rejected':
                     $pipelineStatus = 'rejected';
                     $statusLabel    = 'Rejected';
@@ -2558,6 +2594,10 @@ class CompanyController extends Controller
                 'category_label' => 'OJT Internship',
                 'status'         => $pipelineStatus,
                 'raw_status'             => $interest->status,
+                'initiated_by'           => $interest->initiated_by ?? 'student',
+                'invited_at'             => $interest->invited_at?->format('M d, Y h:i A'),
+                'invite_message'         => $interest->invite_message,
+                'invite_responded_at'    => $interest->invite_responded_at?->format('M d, Y h:i A'),
                 'status_label'           => $statusLabel,
                 'cover_letter'           => $interest->student_message,
                 'notes'                  => $interest->company_note,
@@ -2666,6 +2706,13 @@ class CompanyController extends Controller
             $jobTitle = $interest->posting->title ?? 'OJT Position';
             $companyName = $interest->posting->company_name ?? 'The Company';
 
+            if (in_array($interest->status, ['company_invited', 'invite_declined', 'invite_expired'], true) && $newStatus !== 'rejected') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Wait for the student to accept your invitation before advancing this application.',
+                ], 422);
+            }
+
             if ($newStatus === 'rejected') {
                 // Check if low-score pre-screening exemption applies
                 $studentSkills = StudentSkill::where('user_id', $interest->student_user_id)->pluck('name')->toArray();
@@ -2760,7 +2807,7 @@ class CompanyController extends Controller
             ->with('jobListing')
             ->findOrFail($id);
 
-        if ($newStatus === 'offered' && $app->status === 'applied') {
+        if ($newStatus === 'offered' && in_array($app->status, ['applied', 'invited', 'invite_declined', 'invite_expired'], true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You must review the candidate\'s profile and complete the interview stage before extending a job offer.',
@@ -3699,6 +3746,10 @@ class CompanyController extends Controller
      */
     public function availableCandidatesForHire(Request $request)
     {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
         $graduates = User::where('role', 'graduate')
             ->with(['graduateProfile', 'skills'])
             ->orderBy('name')
@@ -3734,6 +3785,18 @@ class CompanyController extends Controller
      */
     public function recordHire(Request $request)
     {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        $profile = $request->user()->companyProfile;
+        if (!$profile || !$profile->canPostOpportunities()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'An active MOA and completed company profile are required before recording hires.',
+            ], 403);
+        }
+
         $userId = $request->user()->id;
 
         $validated = $request->validate([
@@ -4841,6 +4904,548 @@ class CompanyController extends Controller
                 ]
             );
         }
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       CANDIDATE DISCOVERY & COMPANY-INITIATED INVITATIONS (PICK & INVITE)
+       ═══════════════════════════════════════════════════════════════════════ */
+
+    /**
+     * GET /api/company/candidates
+     * Searchable talent pool for companies to manually pick and invite students
+     * (OJT postings) or students/graduates/jobseekers (job listings).
+     */
+    public function searchCandidates(Request $request)
+    {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        $context   = strtolower((string) $request->query('context', 'ojt')) === 'job' ? 'job' : 'ojt';
+        $postingId = $request->query('posting_id');
+        $search    = trim((string) $request->query('search', ''));
+        $program   = trim((string) ($request->query('program') ?: $request->query('course', '')));
+        $campus    = trim((string) $request->query('campus', ''));
+        $yearLevel = trim((string) $request->query('year_level', ''));
+        $readyOnly = filter_var($request->query('ready_only', false), FILTER_VALIDATE_BOOLEAN);
+        $page      = max(1, (int) $request->query('page', 1));
+        $perPage   = min(50, max(5, (int) $request->query('per_page', 20)));
+
+        $companyUserId = $request->user()->id;
+        $posting = null;
+        $job = null;
+        $requiredSkills = [];
+        $existingMap = collect();
+
+        if ($context === 'ojt') {
+            if ($postingId) {
+                $posting = OjtPosting::where('company_user_id', $companyUserId)->findOrFail($postingId);
+                $requiredSkills = is_array($posting->required_skills)
+                    ? $posting->required_skills
+                    : (json_decode($posting->required_skills ?? '[]', true) ?: []);
+                $existingMap = StudentOjtInterest::where('ojt_posting_id', $posting->id)
+                    ->get()
+                    ->keyBy('student_user_id');
+            }
+            $query = User::where('role', 'student')
+                ->where(function ($q) {
+                    $q->whereDoesntHave('studentProfile')
+                      ->orWhereHas('studentProfile', function ($sp) {
+                          $sp->whereNull('status')->orWhereRaw('LOWER(status) != ?', ['alumni']);
+                      });
+                })
+                ->with(['studentProfile', 'skills']);
+        } else {
+            if ($postingId) {
+                $job = JobListing::where('company_user_id', $companyUserId)->findOrFail($postingId);
+                $requiredSkills = is_array($job->required_skills)
+                    ? $job->required_skills
+                    : (json_decode($job->required_skills ?? '[]', true) ?: []);
+                $existingMap = JobApplication::where('job_listing_id', $job->id)
+                    ->get()
+                    ->keyBy('applicant_user_id');
+            }
+            $query = User::whereIn('role', ['student', 'graduate', 'jobseeker'])
+                ->with(['studentProfile', 'graduateProfile', 'jobseekerProfile', 'skills']);
+        }
+
+        if ($search !== '') {
+            $needle = '%' . mb_strtolower($search) . '%';
+            $query->where(function ($q) use ($needle, $context) {
+                $q->whereRaw('LOWER(name) LIKE ?', [$needle])
+                  ->orWhereHas('studentProfile', fn ($sp) => $sp->whereRaw('LOWER(program) LIKE ?', [$needle])->orWhereRaw('LOWER(headline) LIKE ?', [$needle]))
+                  ->orWhereHas('skills', fn ($sk) => $sk->whereRaw('LOWER(name) LIKE ?', [$needle]));
+                if ($context === 'job') {
+                    $q->orWhereHas('graduateProfile', fn ($gp) => $gp->whereRaw('LOWER(course) LIKE ?', [$needle]))
+                      ->orWhereHas('jobseekerProfile', fn ($jp) => $jp->whereRaw('LOWER(desired_job_title) LIKE ?', [$needle])->orWhereRaw('LOWER(headline) LIKE ?', [$needle]));
+                }
+            });
+        }
+
+        $candidates = $query->orderBy('name')->get();
+
+        // Precompute facets before pagination
+        $programsFacet = [];
+        $campusesFacet = [];
+
+        $mapped = $candidates->map(function (User $u) use ($context, $posting, $job, $requiredSkills, $existingMap, &$programsFacet, &$campusesFacet) {
+            $sp = $u->studentProfile;
+            $gp = $u->graduateProfile;
+            $jp = $u->jobseekerProfile;
+
+            $candProgram = $sp?->program ?? $gp?->course ?? $jp?->desired_job_title ?? '';
+            $candCampus  = $sp?->campus ?? $gp?->campus ?? '';
+            $candYear    = $sp?->year_level ?? ($gp?->year_graduated ? ('Class of ' . $gp->year_graduated) : '');
+
+            if ($candProgram !== '') {
+                $programsFacet[$candProgram] = true;
+            }
+            if ($candCampus !== '') {
+                $campusesFacet[$candCampus] = true;
+            }
+
+            $skills = $u->skills->pluck('name')->filter()->values()->all();
+            $matchResult = \App\Services\SkillNormalizer::match($skills, (array) $requiredSkills);
+            $score = $matchResult['match_score'];
+            $rec = RecommendationService::classify($score);
+
+            $existing = $existingMap->get($u->id);
+            $existingStatus = $existing?->status;
+            $alreadyInvited = ($context === 'ojt' && $existingStatus === 'company_invited')
+                || ($context === 'job' && $existingStatus === 'invited');
+            $alreadyApplied = $existingStatus !== null && !in_array($existingStatus, ['company_invited', 'invited', 'invite_declined', 'invite_expired'], true);
+
+            $canInvite = true;
+            $canAcceptNow = true;
+            $reqStatus = null;
+            $reqVerified = null;
+            $remainingHours = null;
+            $ineligibleReason = null;
+            $warnings = [];
+
+            if ($context === 'ojt') {
+                $reqInfo = PlacementEligibilityService::getRequirementStatus($u->id);
+                $hoursInfo = PlacementEligibilityService::getRemainingCurriculumHours($u->id);
+                $reqStatus = $reqInfo['status'];
+                $reqVerified = $reqInfo['verified'];
+                $remainingHours = $hoursInfo['remaining'];
+
+                if ($posting) {
+                    $elig = PlacementEligibilityService::evaluateOjtEligibility($u, $posting, requireVerifiedDocs: false);
+                    $canInvite = $elig['can_invite'];
+                    $canAcceptNow = $elig['eligible'];
+                    $ineligibleReason = $elig['blocker_message'];
+                    $warnings = $elig['warnings'];
+                } else {
+                    if (PlacementEligibilityService::hasActiveOjt($u->id)) {
+                        $canInvite = false;
+                        $canAcceptNow = false;
+                        $ineligibleReason = 'Already has an active or confirmed OJT placement.';
+                    } elseif (PlacementEligibilityService::isHired($u->id)) {
+                        $canInvite = false;
+                        $canAcceptNow = false;
+                        $ineligibleReason = 'Currently hired for a job.';
+                    } elseif (!$reqVerified) {
+                        $canAcceptNow = false;
+                        $warnings[] = $reqInfo['message'];
+                    }
+                }
+            } else {
+                if ($job) {
+                    $elig = PlacementEligibilityService::evaluateJobEligibility($u, $job);
+                    $canInvite = $elig['can_invite'];
+                    $canAcceptNow = $elig['eligible'];
+                    $ineligibleReason = $elig['blocker_message'];
+                } else {
+                    $isAlumni = ($u->role === 'graduate' || $sp?->status === 'alumni');
+                    if (!$isAlumni && PlacementEligibilityService::hasActiveOjt($u->id)) {
+                        $canInvite = false;
+                        $canAcceptNow = false;
+                        $ineligibleReason = 'Active student currently on OJT.';
+                    } elseif (PlacementEligibilityService::isHired($u->id)) {
+                        $canInvite = false;
+                        $canAcceptNow = false;
+                        $ineligibleReason = 'Currently employed.';
+                    }
+                }
+            }
+
+            if ($alreadyApplied) {
+                $canInvite = false;
+                $ineligibleReason = 'Already applied or in pipeline for this posting.';
+            } elseif ($alreadyInvited) {
+                $canInvite = false;
+                $ineligibleReason = 'Invitation already sent and awaiting response.';
+            }
+
+            return [
+                'id'                   => $u->id,
+                'name'                 => $u->name,
+                'email'                => $u->email,
+                'role'                 => $u->role,
+                'avatar_url'           => $u->avatar_url,
+                'program'              => $candProgram,
+                'campus'               => $candCampus,
+                'year_level'           => $candYear,
+                'section'              => $sp?->section ?? $gp?->section ?? '',
+                'headline'             => $sp?->headline ?? $jp?->headline ?? '',
+                'skills'               => $skills,
+                'matched_skills'       => $matchResult['matched_canonical'] ?? [],
+                'match_score'          => $score,
+                'match_recommendation' => $rec,
+                'requirement_status'   => $reqStatus,
+                'requirements_verified'=> $reqVerified,
+                'remaining_hours'      => $remainingHours,
+                'existing_status'      => $existingStatus,
+                'existing_id'          => $existing?->id,
+                'already_applied'      => $alreadyApplied,
+                'already_invited'      => $alreadyInvited,
+                'can_invite'           => $canInvite,
+                'can_accept_now'       => $canAcceptNow,
+                'ineligible_reason'    => $ineligibleReason,
+                'warnings'             => $warnings,
+            ];
+        });
+
+        // Apply post-map filters (handles both studentProfile & graduateProfile uniformly)
+        if ($program !== '') {
+            $progNeedle = mb_strtolower($program);
+            $mapped = $mapped->filter(fn ($c) => str_contains(mb_strtolower($c['program']), $progNeedle));
+        }
+        if ($campus !== '') {
+            $campNeedle = mb_strtolower($campus);
+            $mapped = $mapped->filter(fn ($c) => str_contains(mb_strtolower($c['campus']), $campNeedle));
+        }
+        if ($yearLevel !== '') {
+            $yrNeedle = mb_strtolower($yearLevel);
+            $mapped = $mapped->filter(fn ($c) => str_contains(mb_strtolower($c['year_level']), $yrNeedle));
+        }
+        if ($readyOnly) {
+            $mapped = $mapped->filter(fn ($c) => $context === 'ojt' ? ($c['can_invite'] && $c['can_accept_now']) : $c['can_invite']);
+        }
+
+        // Sort: invitable first, then highest match score, then alphabetical
+        $sorted = $mapped->sort(function ($a, $b) {
+            if ($a['can_invite'] !== $b['can_invite']) {
+                return $a['can_invite'] ? -1 : 1;
+            }
+            if ($a['match_score'] !== $b['match_score']) {
+                return $b['match_score'] <=> $a['match_score'];
+            }
+            return strcasecmp($a['name'], $b['name']);
+        })->values();
+
+        $total = $sorted->count();
+        $items = $sorted->slice(($page - 1) * $perPage, $perPage)->values();
+
+        $programsList = array_keys($programsFacet);
+        sort($programsList);
+        $campusesList = array_keys($campusesFacet);
+        sort($campusesList);
+
+        return response()->json([
+            'success' => true,
+            'data'    => $items,
+            'meta'    => [
+                'context'      => $context,
+                'posting_id'   => $postingId ? (int) $postingId : null,
+                'total'        => $total,
+                'page'         => $page,
+                'per_page'     => $perPage,
+                'total_pages'  => (int) max(1, ceil($total / $perPage)),
+                'programs'     => $programsList,
+                'campuses'     => $campusesList,
+            ],
+        ]);
+    }
+
+    /**
+     * POST /api/company/ojt-postings/{postingId}/invite-student
+     * Company manually selects and invites a student to a specific OJT posting.
+     */
+    public function inviteStudentToOjt(Request $request, $postingId)
+    {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        $profile = $request->user()->companyProfile;
+        if (!$profile || !$profile->canPostOpportunities()) {
+            $reason = (!$profile || !$profile->profile_completed) ? 'profile_incomplete' : 'moa_required';
+            return response()->json([
+                'success' => false,
+                'reason'  => $reason,
+                'message' => (!$profile || !$profile->profile_completed)
+                    ? 'You must complete your company profile before inviting students.'
+                    : 'An active Memorandum of Agreement (MOA) with CHMSU CIER is required before inviting students.',
+            ], 403);
+        }
+
+        $posting = OjtPosting::where('company_user_id', $request->user()->id)->findOrFail($postingId);
+
+        $validated = $request->validate([
+            'student_user_id' => ['required', 'integer', 'exists:users,id'],
+            'message'         => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'message.required' => 'Please include a short invitation note for the student.',
+            'message.min'      => 'The invitation message must be at least 5 characters.',
+        ]);
+
+        $student = User::with('studentProfile')->findOrFail($validated['student_user_id']);
+
+        $eligibility = PlacementEligibilityService::evaluateOjtEligibility($student, $posting, requireVerifiedDocs: false);
+        if (!$eligibility['can_invite']) {
+            return response()->json([
+                'success' => false,
+                'code'    => $eligibility['blocker_code'],
+                'message' => $eligibility['blocker_message'],
+            ], $eligibility['http_status']);
+        }
+
+        $existing = StudentOjtInterest::where('ojt_posting_id', $posting->id)
+            ->where('student_user_id', $student->id)
+            ->first();
+
+        if ($existing && !in_array($existing->status, ['invite_declined', 'invite_expired'], true)) {
+            $msg = $existing->status === 'company_invited'
+                ? 'An invitation has already been sent to this student for this posting.'
+                : 'This student has already applied or is already in the pipeline for this posting.';
+            return response()->json(['success' => false, 'message' => $msg], 409);
+        }
+
+        // Anti-spam cap on pending outgoing invites per posting
+        $pendingCount = StudentOjtInterest::where('ojt_posting_id', $posting->id)
+            ->where('status', 'company_invited')
+            ->count();
+        $cap = PlacementEligibilityService::getCompanyOjtInviteCap($posting);
+        if ($pendingCount >= $cap) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'INVITE_LIMIT_REACHED',
+                'message' => "You have reached the maximum of {$cap} pending invitations for this OJT posting.",
+            ], 422);
+        }
+
+        $cleanMessage = trim($validated['message']);
+        if ($existing) {
+            $existing->update([
+                'status'              => 'company_invited',
+                'initiated_by'        => 'company',
+                'invited_by_user_id'  => $request->user()->id,
+                'invited_at'          => now(),
+                'invite_message'      => $cleanMessage,
+                'invite_responded_at' => null,
+                'company_note'        => $cleanMessage,
+                'resume_viewed_at'    => $existing->resume_viewed_at ?? now(),
+            ]);
+            $interest = $existing;
+        } else {
+            $interest = StudentOjtInterest::create([
+                'student_user_id'    => $student->id,
+                'ojt_posting_id'     => $posting->id,
+                'status'             => 'company_invited',
+                'initiated_by'       => 'company',
+                'invited_by_user_id' => $request->user()->id,
+                'invited_at'         => now(),
+                'invite_message'     => $cleanMessage,
+                'company_note'       => $cleanMessage,
+                'resume_viewed_at'   => now(),
+            ]);
+        }
+
+        $companyName = $posting->company_name ?: ($profile->company_name ?: 'A partner company');
+        $docHint = !$eligibility['requirements_verified']
+            ? ' Note: Your OJT requirements must be verified by your coordinator before you can accept.'
+            : '';
+
+        AppNotification::send(
+            $student->id,
+            'ojt_invitation_received',
+            'You Were Invited to an OJT Slot!',
+            "{$companyName} invited you to join \"{$posting->title}\". Message: \"{$cleanMessage}\".{$docHint}",
+            [
+                'posting_id'   => $posting->id,
+                'interest_id'  => $interest->id,
+                'initiated_by' => 'company',
+                'route'        => '#/applications',
+            ]
+        );
+
+        return response()->json([
+            'success'  => true,
+            'message'  => "Invitation sent to {$student->name}. They must accept before coordinator endorsement begins.",
+            'warnings' => $eligibility['warnings'],
+            'data'     => $interest,
+        ], 201);
+    }
+
+    /**
+     * DELETE /api/company/ojt-postings/{postingId}/invites/{interestId}
+     * Withdraw a pending company-initiated OJT invitation.
+     */
+    public function withdrawOjtInvitation(Request $request, $postingId, $interestId)
+    {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        OjtPosting::where('company_user_id', $request->user()->id)->findOrFail($postingId);
+
+        $interest = StudentOjtInterest::where('ojt_posting_id', $postingId)
+            ->where('id', $interestId)
+            ->where('status', 'company_invited')
+            ->firstOrFail();
+
+        $interest->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation withdrawn.',
+        ]);
+    }
+
+    /**
+     * POST /api/company/jobs/{jobId}/invite-candidate
+     * Company manually selects and invites a student/graduate/jobseeker to an open job listing.
+     */
+    public function inviteCandidateToJob(Request $request, $jobId)
+    {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        $profile = $request->user()->companyProfile;
+        if (!$profile || !$profile->canPostOpportunities()) {
+            $reason = (!$profile || !$profile->profile_completed) ? 'profile_incomplete' : 'moa_required';
+            return response()->json([
+                'success' => false,
+                'reason'  => $reason,
+                'message' => (!$profile || !$profile->profile_completed)
+                    ? 'You must complete your company profile before inviting candidates.'
+                    : 'An active Memorandum of Agreement (MOA) with CHMSU CIER is required before inviting candidates.',
+            ], 403);
+        }
+
+        $job = JobListing::where('company_user_id', $request->user()->id)->findOrFail($jobId);
+
+        $validated = $request->validate([
+            'candidate_user_id' => ['required', 'integer', 'exists:users,id'],
+            'message'           => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'message.required' => 'Please include a short invitation note for the candidate.',
+            'message.min'      => 'The invitation message must be at least 5 characters.',
+        ]);
+
+        $candidate = User::with(['studentProfile', 'skills'])->findOrFail($validated['candidate_user_id']);
+        $eligibility = PlacementEligibilityService::evaluateJobEligibility($candidate, $job);
+        if (!$eligibility['can_invite']) {
+            return response()->json([
+                'success' => false,
+                'code'    => $eligibility['blocker_code'],
+                'message' => $eligibility['blocker_message'],
+            ], $eligibility['http_status']);
+        }
+
+        $existing = JobApplication::where('job_listing_id', $job->id)
+            ->where('applicant_user_id', $candidate->id)
+            ->first();
+
+        if ($existing && !in_array($existing->status, ['invite_declined', 'invite_expired'], true)) {
+            $msg = $existing->status === 'invited'
+                ? 'An invitation has already been sent to this candidate for this job.'
+                : 'This candidate has already applied or is already in the pipeline for this job.';
+            return response()->json(['success' => false, 'message' => $msg], 409);
+        }
+
+        $pendingCount = JobApplication::where('job_listing_id', $job->id)
+            ->where('status', 'invited')
+            ->count();
+        $cap = PlacementEligibilityService::getCompanyJobInviteCap($job);
+        if ($pendingCount >= $cap) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'INVITE_LIMIT_REACHED',
+                'message' => "You have reached the maximum of {$cap} pending invitations for this job listing.",
+            ], 422);
+        }
+
+        $skills = $candidate->skills->pluck('name')->toArray();
+        $required = is_array($job->required_skills)
+            ? $job->required_skills
+            : (json_decode($job->required_skills ?? '[]', true) ?: []);
+        $matchResult = \App\Services\SkillNormalizer::match($skills, (array) $required);
+        $cleanMessage = trim($validated['message']);
+
+        if ($existing) {
+            $existing->update([
+                'status'              => 'invited',
+                'initiated_by'        => 'company',
+                'invited_by_user_id'  => $request->user()->id,
+                'invited_at'          => now(),
+                'invite_message'      => $cleanMessage,
+                'invite_responded_at' => null,
+                'match_score'         => $matchResult['match_score'],
+                'notes'               => $cleanMessage,
+            ]);
+            $app = $existing;
+        } else {
+            $app = JobApplication::create([
+                'job_listing_id'     => $job->id,
+                'applicant_user_id'  => $candidate->id,
+                'status'             => 'invited',
+                'initiated_by'       => 'company',
+                'invited_by_user_id' => $request->user()->id,
+                'invited_at'         => now(),
+                'invite_message'     => $cleanMessage,
+                'match_score'        => $matchResult['match_score'],
+                'notes'              => $cleanMessage,
+            ]);
+        }
+
+        $companyName = $profile->company_name ?: $request->user()->name;
+        AppNotification::send(
+            $candidate->id,
+            'job_invitation_received',
+            'You Were Invited to a Job Opportunity!',
+            "{$companyName} invited you to apply for \"{$job->title}\". Message: \"{$cleanMessage}\".",
+            [
+                'job_id'         => $job->id,
+                'application_id' => $app->id,
+                'initiated_by'   => 'company',
+                'route'          => '#/applications',
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "Invitation sent to {$candidate->name}.",
+            'data'    => $app,
+        ], 201);
+    }
+
+    /**
+     * DELETE /api/company/jobs/{jobId}/invites/{applicationId}
+     * Withdraw a pending company-initiated job invitation.
+     */
+    public function withdrawJobInvitation(Request $request, $jobId, $applicationId)
+    {
+        if ($request->user()->role !== 'company') {
+            return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        JobListing::where('company_user_id', $request->user()->id)->findOrFail($jobId);
+
+        $app = JobApplication::where('job_listing_id', $jobId)
+            ->where('id', $applicationId)
+            ->where('status', 'invited')
+            ->firstOrFail();
+
+        $app->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation withdrawn.',
+        ]);
     }
 }
 

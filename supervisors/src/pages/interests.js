@@ -1437,6 +1437,7 @@ function studentDetailCard(s, state, isSelected = false) {
           <div class="ojts-candidate-card__info">
             <div class="ojts-candidate-card__name-row">
               <span class="ojts-candidate-card__name">${name}</span>
+              ${s.initiated_by === 'company' ? `<span class="ojts-badge ojts-badge--purple" title="Company manually invited this student">${icon('send', 10)} Company-Invited</span>` : ''}
               ${badgeHtml}
             </div>
             <span class="ojts-candidate-card__program">${program}${year ? ' · ' + year : ''}</span>
