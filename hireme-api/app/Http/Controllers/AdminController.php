@@ -561,249 +561,23 @@ class AdminController extends Controller
             'employment_status' => ['nullable', 'string', 'in:looking,employed,freelance,studying'],
         ]);
 
-        $candidateIds = array_values(array_unique($validated['student_ids']));
-        $users = User::whereIn('id', $candidateIds)
-            ->with(['studentProfile', 'ojtRecord', 'studentEvaluations'])
-            ->get();
+        $result = \App\Services\GraduatePromotionService::promote(
+            $validated['student_ids'],
+            $request->user(),
+            $validated['batch'] ?? null,
+            $validated['employment_status'] ?? null,
+            null
+        );
 
-        $promoted      = [];
-        $ineligible    = [];
-        $alreadyAlumni = [];
-
-        foreach ($users as $user) {
-            $sp = $user->studentProfile;
-            $ojt = $user->ojtRecord;
-            $rawStatus = strtolower($sp?->status ?? '');
-
-            // Check if already an alumnus/graduate
-            if ($user->role === 'graduate' || $rawStatus === 'alumni') {
-                $alreadyAlumni[] = [
-                    'id'     => $user->id,
-                    'name'   => $user->name,
-                    'reason' => 'Already graduated / alumni',
-                ];
-                continue;
-            }
-
-            // Calculate completed OJT hours (including accredited hours from approved pull-outs)
-            $completedHours = (float) ($ojt?->completed_hours ?? 0);
-            if ($completedHours == 0) {
-                $logsSum = (float) \App\Models\TimeLog::where('user_id', $user->id)
-                    ->where('status', 'approved')
-                    ->sum('hours_rendered');
-                if ($logsSum > 0) {
-                    $completedHours = $logsSum;
-                }
-            }
-
-            $accreditedHours = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $user->id)
-                ->where('status', 'approved')
-                ->sum('credited_hours');
-            $totalCurriculumRendered = $completedHours + $accreditedHours;
-
-            $requiredHours = (int) ($ojt?->required_hours ?? 600);
-            if ($requiredHours <= 0) {
-                $requiredHours = 600;
-            }
-
-            // Gate 1: Student MUST have completed the required hours (>= 600 hours goal)
-            $isHoursCompleted = ($totalCurriculumRendered >= 600) || ($totalCurriculumRendered >= $requiredHours && $totalCurriculumRendered > 0);
-
-            if (!$isHoursCompleted) {
-                $ineligible[] = [
-                    'id'              => $user->id,
-                    'name'            => $user->name,
-                    'completed_hours' => $totalCurriculumRendered,
-                    'required_hours'  => $requiredHours,
-                    'reason'          => "Incomplete OJT hours ({$totalCurriculumRendered}/{$requiredHours}h logged)",
-                ];
-                continue;
-            }
-
-            // Gate 2: Student MUST have zero pending evaluations AND at least 1 submitted evaluation
-            $evals = $user->studentEvaluations;
-            $hasPending = $evals->where('status', 'pending')->isNotEmpty();
-            $submittedEvals = $evals->where('status', 'submitted');
-            $submittedCount = $submittedEvals->count();
-
-            if ($hasPending) {
-                $ineligible[] = [
-                    'id'              => $user->id,
-                    'name'            => $user->name,
-                    'completed_hours' => $totalCurriculumRendered,
-                    'required_hours'  => $requiredHours,
-                    'reason'          => 'Host company monthly evaluation(s) are still pending submission',
-                ];
-                continue;
-            }
-
-            if ($submittedCount === 0) {
-                $ineligible[] = [
-                    'id'              => $user->id,
-                    'name'            => $user->name,
-                    'completed_hours' => $totalCurriculumRendered,
-                    'required_hours'  => $requiredHours,
-                    'reason'          => 'No host company evaluation has been submitted yet',
-                ];
-                continue;
-            }
-
-            // Calculate running average score (even if score is low, grade does not block promotion)
-            $compositeScore = round($submittedEvals->avg('overall_score'), 2);
-            $submittedEval = $submittedEvals->sortByDesc('submitted_at')->first();
-
-            // Student passed both Gates! Proceed with promotion transaction
-            $currentSchoolYear = (date('n') >= 6)
-                ? date('Y') . '-' . (date('Y') + 1)
-                : (date('Y') - 1) . '-' . date('Y');
-
-            $batchYear = !empty(trim($validated['batch'] ?? ''))
-                ? trim($validated['batch'])
-                : ($sp?->batch ?: $currentSchoolYear);
-
-            $adminId = $request->user()?->id;
-
-            \Illuminate\Support\Facades\DB::transaction(function () use ($user, $sp, $ojt, $submittedEval, $compositeScore, $batchYear, $totalCurriculumRendered, $validated, $adminId, &$promoted) {
-                // 1. Promote User role to graduate
-                $user->update(['role' => 'graduate']);
-
-                // 2. Update Student Profile
-                if ($sp) {
-                    $sp->update([
-                        'status'     => 'alumni',
-                        'year_level' => 'Graduated',
-                        'batch'      => $batchYear,
-                    ]);
-                }
-
-                // 3. Mark OJT Record as completed
-                if ($ojt) {
-                    $ojt->update([
-                        'status'          => 'completed',
-                        'completed_hours' => max($totalCurriculumRendered, (float)$ojt->completed_hours),
-                        'end_date'        => $ojt->end_date ?? now(),
-                    ]);
-                }
-
-                // 4. Mark active OJT placement interests as completed
-                \App\Models\StudentOjtInterest::where('student_user_id', $user->id)
-                    ->whereIn('status', ['ojt_started', 'accepted', 'ojt_confirmed'])
-                    ->update(['status' => 'completed']);
-
-                // 5. Create or update Graduate Profile record for alumni tracking
-                GraduateProfile::updateOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'student_id'          => $sp?->student_id,
-                        'year_graduated'      => $batchYear,
-                        'campus'              => $sp?->campus ?? 'Alijis Campus',
-                        'course'              => $sp?->program ?? 'Bachelor of Science in Information Technology',
-                        'section'             => $sp?->section ?? '—',
-                        'employment_status'   => $validated['employment_status'] ?? 'looking',
-                        'registration_source' => 'admin',
-                        'approval_status'     => 'approved',
-                        'approved_by'         => $adminId,
-                        'approved_at'         => now(),
-                    ]
-                );
-
-                // 6. Send congratulations in-app notification
-                $evalScore = $compositeScore ?? ($submittedEval->overall_score ? (float) $submittedEval->overall_score : null);
-                $evalScoreText = $evalScore ? " with a composite evaluation rating of {$evalScore}/5.0" : "";
-                \App\Models\AppNotification::send(
-                    $user->id,
-                    'graduation_promotion',
-                    'Congratulations on your Graduation!',
-                    'You have successfully completed your OJT requirement (' . round($totalCurriculumRendered) . 'h) and your host company evaluations have been verified' . $evalScoreText . '. Your account has been promoted to Alumni/Graduate. Welcome to the CHMSU Alumni & Career Network!',
-                    [
-                        'year_graduated'   => $batchYear,
-                        'completed_hours'  => $totalCurriculumRendered,
-                        'evaluation_score' => $evalScore,
-                        'role'             => 'graduate',
-                        'status'           => 'alumni',
-                    ]
-                );
-
-                // 7. Dynamically record completed OJT experience into student's portfolio/experience
-                $companyName = trim($ojt?->company_name ?? '');
-                if (empty($companyName) && $submittedEval?->company_user_id) {
-                    $companyUser = \App\Models\User::with('companyProfile')->find($submittedEval->company_user_id);
-                    $companyName = $companyUser?->companyProfile?->company_name ?? $companyUser?->name ?? '';
-                }
-                $companyName = $companyName ?: 'Host Training Establishment';
-
-                $evalRatingStr = $evalScore ? " (Composite Evaluation Rating: {$evalScore}/5.0)" : '';
-                $hoursRenderedStr = round($totalCurriculumRendered);
-                $desc = "Completed {$hoursRenderedStr} hours of On-the-Job Training (OJT) practicum at {$companyName}{$evalRatingStr}. Verified by host company supervisor and academic coordinator.";
-                if (!empty($submittedEval?->recommendation)) {
-                    $desc .= " Recommendation: " . $submittedEval->recommendation;
-                }
-
-                $startDate = $ojt?->start_date ? \Carbon\Carbon::parse($ojt->start_date)->format('M Y') : 'Start';
-                $endDate   = $ojt?->end_date ? \Carbon\Carbon::parse($ojt->end_date)->format('M Y') : date('M Y');
-
-                $existingExp = \App\Models\StudentExperience::where('user_id', $user->id)
-                    ->where(function ($q) use ($companyName) {
-                        $q->where('company', $companyName)
-                          ->orWhere('role', 'like', '%OJT%')
-                          ->orWhere('role', 'like', '%Intern%')
-                          ->orWhere('type', 'Internship');
-                    })
-                    ->first();
-
-                if ($existingExp) {
-                    $existingExp->update([
-                        'company'       => $companyName,
-                        'role'          => $existingExp->role ?: 'OJT Trainee / IT Intern',
-                        'location'      => $ojt?->location ?: ($existingExp->location ?: 'Philippines'),
-                        'type'          => 'Internship',
-                        'period_start'  => $startDate,
-                        'period_end'    => $endDate,
-                        'description'   => $existingExp->description ?: $desc,
-                        'skills'        => !empty($existingExp->skills) ? $existingExp->skills : ['On-the-Job Training', 'Industry Practicum', 'Professional Ethics'],
-                        'is_current'    => false,
-                        'is_it_related' => true,
-                    ]);
-                } else {
-                    \App\Models\StudentExperience::create([
-                        'user_id'       => $user->id,
-                        'role'          => 'OJT Trainee / IT Intern',
-                        'company'       => $companyName,
-                        'location'      => $ojt?->location ?: 'Philippines',
-                        'type'          => 'Internship',
-                        'period_start'  => $startDate,
-                        'period_end'    => $endDate,
-                        'description'   => $desc,
-                        'skills'        => ['On-the-Job Training', 'Industry Practicum', 'Professional Ethics'],
-                        'is_current'    => false,
-                        'is_it_related' => true,
-                        'sort_order'    => 0,
-                    ]);
-                }
-
-                // 8. Update any currently enrolled education records to completed / graduated
-                \App\Models\StudentEducation::where('user_id', $user->id)
-                    ->where('is_current', true)
-                    ->update([
-                        'is_current' => false,
-                        'year_end'   => $batchYear ?: date('Y'),
-                    ]);
-
-                $promoted[] = [
-                    'id'              => $user->id,
-                    'name'            => $user->name,
-                    'completed_hours' => $totalCurriculumRendered,
-                ];
-            });
-        }
-
-        $totalPromoted = count($promoted);
+        $totalPromoted = $result['promoted_count'];
+        $ineligible    = $result['ineligible'];
+        $alreadyAlumni = $result['already_alumni'];
 
         if ($totalPromoted === 0 && count($ineligible) > 0) {
             $firstReason = $ineligible[0]['reason'] ?? 'Selected student(s) do not meet graduation requirements.';
             $errMsg = count($ineligible) === 1
                 ? "Cannot promote: {$firstReason}."
-                : "Cannot promote: Selected students do not meet graduation requirements (OJT hours or company evaluation missing).";
+                : 'Cannot promote: Selected students do not meet graduation requirements (OJT hours or company evaluation missing).';
 
             return response()->json([
                 'success'        => false,
@@ -830,7 +604,7 @@ class AdminController extends Controller
             'success'        => true,
             'message'        => "Successfully promoted {$totalPromoted} student" . ($totalPromoted !== 1 ? 's' : '') . ' to Alumni/Graduate.',
             'promoted_count' => $totalPromoted,
-            'promoted'       => $promoted,
+            'promoted'       => $result['promoted'],
             'ineligible'     => $ineligible,
             'already_alumni' => $alreadyAlumni,
         ]);

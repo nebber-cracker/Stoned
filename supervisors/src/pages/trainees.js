@@ -12,6 +12,7 @@ import { openReviewEmergencyModal } from '../components/review-emergency-modal.j
 import { openReviewPullOutModal } from '../components/review-pullout-modal.js';
 import { openScheduleRequestModal } from '../components/schedule-request-modal.js';
 import { openEditSupervisorHourModal, openDeleteSupervisorHourConfirm } from '../components/supervisor-hours-modal.js';
+import { openPromoteGraduatesModal } from '../components/promote-graduates-modal.js';
 import { openDtrPrintModal } from '@shared/dtr-print-modal.js';
 import { showToast } from '../components/ui-feedback.js';
 
@@ -361,6 +362,9 @@ export default function traineesPage(container) {
         <button class="tr2-tab-btn" data-status="Emergency">
           Leave &amp; Notice <span class="tr2-tab-count" id="count-emergency">0</span>
         </button>
+        <button class="tr2-tab-btn" data-status="Ready to Graduate" title="Students who completed 600 OJT hours and have submitted host company evaluations">
+          ${icon('graduationCap', 14)} Ready to Graduate <span class="tr2-tab-count" id="count-ready-grad" style="background:rgba(16,185,129,0.16);color:#047857;">0</span>
+        </button>
       </div>
 
       <!-- Filter & Search Toolbar -->
@@ -438,6 +442,9 @@ export default function traineesPage(container) {
         </button>
         <button type="button" class="btn btn--outline btn--sm" id="tr2-batch-req-sched-btn" style="background:rgba(255,255,255,0.14);color:#ffffff;border-color:rgba(255,255,255,0.45);font-weight:700;font-size:0.82rem;gap:6px;" title="Ask host companies for selected students' OJT work schedules">
           ${icon('calendar', 15)} Request Schedule
+        </button>
+        <button type="button" class="btn btn--outline btn--sm" id="tr2-batch-promote-btn" style="background:rgba(16,185,129,0.22);color:#ffffff;border-color:rgba(167,243,208,0.7);font-weight:700;font-size:0.82rem;gap:6px;" title="Promote selected eligible students to Graduate/Alumni">
+          ${icon('graduationCap', 15)} Promote to Graduate
         </button>
         <button type="button" class="btn btn--primary btn--sm" id="tr2-batch-trigger-btn" style="background:#ffffff;color:#005930;border-color:#ffffff;font-weight:700;font-size:0.82rem;gap:6px;">
           ${icon('clipboardCheck', 15)} Assign Requirement Packet
@@ -655,6 +662,7 @@ export default function traineesPage(container) {
     const undeployed  = list.filter(t => t.status === 'Undeployed').length;
     const emergency   = list.filter(t => t.emergency_status !== 'none' || t.status.includes('Leave') || t.status.includes('Emergency')).length;
     const missingReqs = list.filter(t => !t.requirements || t.requirements.status === 'pending' || t.requirements.status === 'needs_revision' || t.is_missing_requirements).length;
+    const readyGrad   = list.filter(t => t.can_promote === true).length;
 
     const setEl = (id, val) => {
       const el = container.querySelector(id);
@@ -667,6 +675,7 @@ export default function traineesPage(container) {
     setEl('#count-undeployed', undeployed);
     setEl('#count-emergency', emergency);
     setEl('#count-missing-reqs', missingReqs);
+    setEl('#count-ready-grad', readyGrad);
   }
 
   function syncStatusTabUi() {
@@ -865,6 +874,23 @@ export default function traineesPage(container) {
     });
   }
 
+  // Floating bar Promote to Graduate button
+  const batchPromoteBtn = container.querySelector('#tr2-batch-promote-btn');
+  if (batchPromoteBtn) {
+    batchPromoteBtn.addEventListener('click', () => {
+      const selectedList = allTrainees.filter(t => selectedIds.has(t.id));
+      openPromoteGraduatesModal({
+        students: selectedList,
+        onPromoted: (res) => {
+          selectedIds.clear();
+          updateBatchBar();
+          showToast(res?.message || 'Selected student(s) promoted to Alumni/Graduate!', 'success');
+          loadTrainees();
+        }
+      });
+    });
+  }
+
   // Floating bar Request Schedule button
   const batchReqSchedBtn = container.querySelector('#tr2-batch-req-sched-btn');
   if (batchReqSchedBtn) {
@@ -958,6 +984,8 @@ export default function traineesPage(container) {
         } else if (activeStatusTab === 'Missing Requirements') {
           const isMissing = !t.requirements || t.requirements.status === 'pending' || t.requirements.status === 'needs_revision' || t.is_missing_requirements;
           if (!isMissing) return false;
+        } else if (activeStatusTab === 'Ready to Graduate') {
+          if (!t.can_promote) return false;
         } else {
           if (t.status !== activeStatusTab) return false;
         }
@@ -1173,6 +1201,7 @@ export default function traineesPage(container) {
                    <span>${badgeCfg.text}</span>
                  </span>`}
             ${t.flag ? `<div style="margin-top:4px;"><span class="badge badge--error" style="font-size:0.72rem;padding:2px 8px;border-radius:4px;">${icon('alertTriangle', 12)} Flagged</span></div>` : ''}
+            ${t.can_promote ? `<div style="margin-top:4px;"><span style="display:inline-flex;align-items:center;gap:4px;font-size:0.69rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,0.14);color:#047857;border:1px solid rgba(16,185,129,0.3);">${icon('graduationCap', 11)} Ready to Graduate</span></div>` : ''}
           </td>
 
           <!-- 7. Actions Column -->
@@ -1768,6 +1797,33 @@ export default function traineesPage(container) {
               ` : ''}
             </div>
 
+            <!-- Graduation Promotion Readiness Banner -->
+            ${t.can_promote ? `
+              <div style="background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.3);border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+                  <div style="width:40px;height:40px;border-radius:10px;background:#005930;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    ${icon('award', 20)}
+                  </div>
+                  <div style="min-width:0;">
+                    <strong style="display:block;font-size:0.88rem;color:#065f46;margin-bottom:2px;">Dual-Gate Qualified for Graduation</strong>
+                    <span style="font-size:0.77rem;color:#047857;">
+                      ${fmtHrs(t.totalCurriculumHours ?? t.completedHours)}h / ${t.requiredHours || 600}h verified &middot; ${t.evaluation_score != null ? `${Number(t.evaluation_score).toFixed(1)}/5.0 company eval` : 'Company eval submitted'}
+                    </span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn--primary btn--sm tr2-modal-promote-btn" style="background:#005930;border-color:#005930;color:#fff;gap:6px;flex-shrink:0;font-weight:700;">
+                  ${icon('graduationCap', 14)} Promote to Graduate
+                </button>
+              </div>
+            ` : `
+              <div style="background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:14px;padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px;font-size:0.8rem;color:var(--text-secondary);">
+                <span style="color:#64748b;flex-shrink:0;">${icon('info', 16)}</span>
+                <div>
+                  <strong style="color:var(--text-primary);">Graduation Promotion: Not Yet Eligible</strong> — ${escapeHtml(t.ineligible_reason || 'Requires 600 OJT hours and submitted company evaluation with no pending evaluations.')}
+                </div>
+              </div>
+            `}
+
             <!-- Placement Details -->
             <div class="tr2-modal-section">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -1988,6 +2044,16 @@ export default function traineesPage(container) {
       openReviewPullOutModal({
         trainee: t,
         onReviewed: () => {
+          loadTrainees();
+        }
+      });
+    });
+    root.querySelector('.tr2-modal-promote-btn')?.addEventListener('click', () => {
+      close();
+      openPromoteGraduatesModal({
+        students: [t],
+        onPromoted: (res) => {
+          showToast(res?.message || `${t.name} has been promoted to Alumni/Graduate!`, 'success');
           loadTrainees();
         }
       });

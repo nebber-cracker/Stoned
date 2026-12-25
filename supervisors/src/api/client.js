@@ -51,6 +51,7 @@ function handleMutationInvalidation(path) {
     apiCache.invalidate([
       '/supervisor/evaluations*',
       '/supervisor/trainees*',
+      '/supervisor/archive*',
       '/supervisor/monitoring*',
       '/supervisor/dashboard*',
       '/supervisor/analytics*'

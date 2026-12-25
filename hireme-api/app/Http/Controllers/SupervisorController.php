@@ -74,7 +74,7 @@ class SupervisorController extends Controller
     /**
      * Check if a student profile belongs to supervisor's program and campus.
      */
-    private function authorizeStudentScope(?string $course, ?string $campus, $studentProfile): ?string
+    private function authorizeStudentScope(?string $course, ?string $campus, $studentProfile, bool $strictCampus = false): ?string
     {
         if ($course) {
             $aliases = \App\Services\CourseNormalizer::getAliases($course);
@@ -83,11 +83,17 @@ class SupervisorController extends Controller
             }
         }
 
-        if ($campus && $studentProfile?->campus) {
-            $match = ($studentProfile->campus === $campus) ||
-                     (in_array(strtolower($campus), ['talisay campus', 'main campus']) && in_array(strtolower($studentProfile->campus), ['talisay campus', 'main campus']));
-            if (!$match) {
-                return "Unauthorized: This student is registered in {$studentProfile->campus}, not your assigned {$campus}.";
+        if ($campus) {
+            if (!$studentProfile?->campus) {
+                if ($strictCampus) {
+                    return "Unauthorized: This student does not have an assigned campus matching your {$campus}.";
+                }
+            } else {
+                $match = ($studentProfile->campus === $campus) ||
+                         (in_array(strtolower($campus), ['talisay campus', 'main campus']) && in_array(strtolower($studentProfile->campus), ['talisay campus', 'main campus']));
+                if (!$match) {
+                    return "Unauthorized: This student is registered in {$studentProfile->campus}, not your assigned {$campus}.";
+                }
             }
         }
 
@@ -966,7 +972,7 @@ class SupervisorController extends Controller
                       });
                   });
             })
-            ->with(['studentProfile', 'ojtRecord', 'ojtInterests.posting', 'ojtRequirements'])
+            ->with(['studentProfile', 'ojtRecord', 'ojtInterests.posting', 'ojtRequirements', 'studentEvaluations'])
             ->orderBy('name');
 
         if ($course) {
@@ -974,6 +980,14 @@ class SupervisorController extends Controller
         }
 
         $students = $studentsQuery->get();
+
+        $accreditedByStudent = Schema::hasTable('ojt_pull_out_requests')
+            ? OjtPullOutRequest::whereIn('student_user_id', $students->pluck('id'))
+                ->where('status', 'approved')
+                ->selectRaw('student_user_id, SUM(credited_hours) as total_credited')
+                ->groupBy('student_user_id')
+                ->pluck('total_credited', 'student_user_id')
+            : collect();
 
         $schedReqByStudent = Schema::hasTable('ojt_schedule_requests')
             ? OjtScheduleRequest::whereIn('student_user_id', $students->pluck('id'))
@@ -991,9 +1005,11 @@ class SupervisorController extends Controller
                 ->groupBy('student_user_id')
             : collect();
 
-        $data = $students->map(function ($student) use ($schedReqByStudent, $supLogsByStudent) {
+        $data = $students->map(function ($student) use ($schedReqByStudent, $supLogsByStudent, $accreditedByStudent) {
             $sp     = $student->studentProfile;
             $record = $student->ojtRecord;
+            $accreditedHours = (float) ($accreditedByStudent->get($student->id) ?? 0);
+            $promoEval = \App\Services\GraduatePromotionService::evaluateEligibility($student, $accreditedHours);
 
             // Get accepted/confirmed/active OJT interest for placement info
             $acceptedInterest = $student->ojtInterests
@@ -1186,6 +1202,15 @@ class SupervisorController extends Controller
                 'companyAddress' => $companyAddress ?: '—',
                 'completedHours' => $completedHours,
                 'requiredHours'  => $requiredHours,
+                'accreditedHours'=> $accreditedHours,
+                'totalCurriculumHours' => $promoEval['total_curriculum_hours'],
+                'batch'          => $sp?->batch ?? null,
+                'evaluation_status' => $promoEval['evaluation_status'],
+                'evaluation_score'  => $promoEval['evaluation_score'],
+                'has_pending_evaluation' => $promoEval['has_pending_evaluation'],
+                'can_promote'    => $promoEval['eligible'],
+                'graduation_ready' => $promoEval['eligible'],
+                'ineligible_reason' => $promoEval['reason'],
                 'companyHours'   => $companyHours,
                 'companyRequiredHours' => $companyRequiredHours,
                 'supervisorHours' => $supervisorHours,
@@ -4126,6 +4151,96 @@ class SupervisorController extends Controller
             'success' => true,
             'message' => 'Coordinator hour entry removed.',
             'summary' => $result['summary'],
+        ]);
+    }
+
+    /**
+     * POST /supervisor/students/promote-graduates
+     * Allow an OJT Coordinator to promote eligible students within their
+     * assigned course and campus to Graduate/Alumni using the same dual-gate
+     * validation and atomic workflow as Admin.
+     */
+    public function promoteGraduates(Request $request)
+    {
+        if ($request->user()->role !== 'supervisor') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden. OJT Coordinator access only.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'student_ids'       => ['required', 'array', 'min:1'],
+            'student_ids.*'     => ['required', 'integer', 'exists:users,id'],
+            'batch'             => ['nullable', 'string', 'max:50'],
+            'employment_status' => ['nullable', 'string', 'in:looking,employed,freelance,studying'],
+        ]);
+
+        $course = $this->getSupervisorCourse($request);
+        $campus = $this->getSupervisorCampus($request);
+
+        $result = \App\Services\GraduatePromotionService::promote(
+            $validated['student_ids'],
+            $request->user(),
+            $validated['batch'] ?? null,
+            $validated['employment_status'] ?? null,
+            fn (User $u) => $this->authorizeStudentScope($course, $campus, $u->studentProfile, strictCampus: true)
+        );
+
+        $totalPromoted = $result['promoted_count'];
+        $ineligible    = $result['ineligible'];
+        $alreadyAlumni = $result['already_alumni'];
+        $unauthorized  = $result['unauthorized'];
+
+        if ($totalPromoted === 0 && count($unauthorized) > 0 && count($ineligible) === 0) {
+            return response()->json([
+                'success'        => false,
+                'message'        => $unauthorized[0]['reason'] ?? 'Unauthorized: Selected student(s) are outside your assigned course or campus.',
+                'promoted_count' => 0,
+                'promoted'       => [],
+                'ineligible'     => $ineligible,
+                'already_alumni' => $alreadyAlumni,
+                'unauthorized'   => $unauthorized,
+            ], 403);
+        }
+
+        if ($totalPromoted === 0 && count($ineligible) > 0) {
+            $firstReason = $ineligible[0]['reason'] ?? 'Selected student(s) do not meet graduation requirements.';
+            $errMsg = count($ineligible) === 1
+                ? "Cannot promote: {$firstReason}."
+                : 'Cannot promote: Selected students do not meet graduation requirements (OJT hours or company evaluation missing).';
+
+            return response()->json([
+                'success'        => false,
+                'message'        => $errMsg,
+                'promoted_count' => 0,
+                'promoted'       => [],
+                'ineligible'     => $ineligible,
+                'already_alumni' => $alreadyAlumni,
+                'unauthorized'   => $unauthorized,
+            ], 422);
+        }
+
+        if ($totalPromoted === 0 && count($alreadyAlumni) > 0) {
+            return response()->json([
+                'success'        => false,
+                'message'        => 'Selected student(s) are already graduated / alumni.',
+                'promoted_count' => 0,
+                'promoted'       => [],
+                'ineligible'     => $ineligible,
+                'already_alumni' => $alreadyAlumni,
+                'unauthorized'   => $unauthorized,
+            ], 422);
+        }
+
+        return response()->json([
+            'success'        => true,
+            'message'        => "Successfully promoted {$totalPromoted} student" . ($totalPromoted !== 1 ? 's' : '') . ' to Alumni/Graduate.',
+            'promoted_count' => $totalPromoted,
+            'promoted'       => $result['promoted'],
+            'ineligible'     => $ineligible,
+            'already_alumni' => $alreadyAlumni,
+            'unauthorized'   => $unauthorized,
         ]);
     }
 }

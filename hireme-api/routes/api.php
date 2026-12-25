@@ -269,6 +269,7 @@ Route::middleware('auth:sanctum')->prefix('supervisor')->group(function () {
     Route::post('trainees/{id}/approve',                  [SupervisorController::class, 'approveStudent']);
     Route::post('trainees/{id}/reject',                   [SupervisorController::class, 'rejectStudent']);
     Route::post('students/import',                        [SupervisorController::class, 'importStudents']);
+    Route::post('students/promote-graduates',             [SupervisorController::class, 'promoteGraduates'])->middleware('role:supervisor');
     Route::get('monitoring',                              [SupervisorController::class, 'monitoringOverview']);
     Route::get('monitoring/student/{userId}/logs',        [SupervisorController::class, 'monitoringStudentLogs']);
     Route::get('analytics',                               [SupervisorController::class, 'analytics']);
