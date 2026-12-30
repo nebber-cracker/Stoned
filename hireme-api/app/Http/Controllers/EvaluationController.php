@@ -26,6 +26,31 @@ class EvaluationController extends Controller
         return $request->user()->supervisorProfile?->getAssignedCourse();
     }
 
+    private function authorizeStudentScope(Request $request, $studentProfile): ?string
+    {
+        $user = $request->user();
+        if (!$user || $user->role !== 'supervisor') {
+            return 'Forbidden. OJT Coordinator access required.';
+        }
+        $course = $user->supervisorProfile?->getAssignedCourse();
+        if (!$course) {
+            return 'Unauthorized: No assigned program configured on your coordinator profile.';
+        }
+        $aliases = \App\Services\CourseNormalizer::getAliases($course);
+        if (!in_array($studentProfile?->program, $aliases, true)) {
+            return 'Unauthorized: This student does not belong to your assigned course program.';
+        }
+        $supCampus = \App\Services\OjtHourSettingsService::normalizeCampus($user->supervisorProfile?->campus);
+        if ($supCampus) {
+            $campusAliases = array_map('strtolower', \App\Services\OjtHourSettingsService::campusAliases($supCampus));
+            $stuCampus = strtolower(trim((string) ($studentProfile?->campus ?? '')));
+            if ($stuCampus === '' || !in_array($stuCampus, $campusAliases, true)) {
+                return "Unauthorized: This student is not in your assigned {$supCampus}.";
+            }
+        }
+        return null;
+    }
+
     /**
      * Get or create active template for supervisor
      */
@@ -363,6 +388,11 @@ class EvaluationController extends Controller
                 ]);
             }
             $template = $forked;
+        } elseif ((int) $template->supervisor_id !== (int) $supervisor->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden: You can only add questions to your own evaluation templates.',
+            ], 403);
         }
 
         $maxSort = (int) $template->questions()->max('sort_order');
@@ -393,6 +423,12 @@ class EvaluationController extends Controller
     public function updateQuestion(Request $request, $id)
     {
         $question = EvaluationQuestion::with('template')->findOrFail($id);
+        if (!$question->template || (int) $question->template->supervisor_id !== (int) $request->user()->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden: You can only edit questions on your own evaluation templates.',
+            ], 403);
+        }
 
         $validated = $request->validate([
             'category'      => ['sometimes', 'required', 'string', 'max:100'],
@@ -424,7 +460,13 @@ class EvaluationController extends Controller
      */
     public function deleteQuestion(Request $request, $id)
     {
-        $question = EvaluationQuestion::findOrFail($id);
+        $question = EvaluationQuestion::with('template')->findOrFail($id);
+        if (!$question->template || (int) $question->template->supervisor_id !== (int) $request->user()->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden: You can only delete questions on your own evaluation templates.',
+            ], 403);
+        }
         $question->delete();
 
         return response()->json([
@@ -1103,7 +1145,10 @@ class EvaluationController extends Controller
      */
     public function remindCompany(Request $request, $id)
     {
-        $evaluation = StudentEvaluation::with(['student', 'company.companyProfile'])->findOrFail($id);
+        $evaluation = StudentEvaluation::with(['student.studentProfile', 'company.companyProfile'])->findOrFail($id);
+        if ($err = $this->authorizeStudentScope($request, $evaluation->student?->studentProfile)) {
+            return response()->json(['success' => false, 'message' => $err], 403);
+        }
 
         if ($evaluation->status !== 'pending') {
             return response()->json([
@@ -1143,6 +1188,10 @@ class EvaluationController extends Controller
             'ojtRecord',
             'answers.question',
         ])->findOrFail($id);
+
+        if ($err = $this->authorizeStudentScope($request, $evaluation->student?->studentProfile)) {
+            return response()->json(['success' => false, 'message' => $err], 403);
+        }
 
         // Group answers by category
         $groupedAnswers = $evaluation->answers->groupBy(function ($ans) {

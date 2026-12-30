@@ -164,18 +164,20 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-// ── OJT public (student-authenticated) routes ────────────────────────────────
+// ── OJT authenticated routes ──────────────────────────────────────────────────
 Route::middleware('auth:sanctum')->prefix('ojt')->group(function () {
-    Route::get('postings',             [OjtController::class, 'postings']);
-    Route::get('my-interests',         [OjtController::class, 'myInterests']);
-    Route::post('interest/{id}',       [OjtController::class, 'expressInterest']);
-    Route::delete('interest/{id}',     [OjtController::class, 'removeInterest']);
-    Route::post('invitations/{interestId}/accept',  [OjtController::class, 'acceptInvitation']);
-    Route::post('invitations/{interestId}/decline', [OjtController::class, 'declineInvitation']);
+    Route::get('postings', [OjtController::class, 'postings'])->middleware('role:student,supervisor');
+    Route::middleware('role:student')->group(function () {
+        Route::get('my-interests',                      [OjtController::class, 'myInterests']);
+        Route::post('interest/{id}',                    [OjtController::class, 'expressInterest']);
+        Route::delete('interest/{id}',                  [OjtController::class, 'removeInterest']);
+        Route::post('invitations/{interestId}/accept',  [OjtController::class, 'acceptInvitation']);
+        Route::post('invitations/{interestId}/decline', [OjtController::class, 'declineInvitation']);
+    });
 });
 
 // ── Company routes ────────────────────────────────────────────────────────────
-Route::middleware('auth:sanctum')->prefix('company')->group(function () {
+Route::middleware(['auth:sanctum', 'role:company'])->prefix('company')->group(function () {
     Route::post('logo',                           [CompanyController::class, 'uploadLogo']);
     Route::post('profile/complete',               [CompanyController::class, 'completeProfile']); // onboarding step 2
     Route::get('profile',                         [CompanyController::class, 'getProfile']);
@@ -343,7 +345,7 @@ Route::middleware(['auth:sanctum', 'role:supervisor'])->prefix('supervisor')->gr
 });
 
 // ── Student routes ────────────────────────────────────────────────────────────
-Route::middleware('auth:sanctum')->prefix('student')->group(function () {
+Route::middleware(['auth:sanctum', 'role:student'])->prefix('student')->group(function () {
     Route::get('dashboard', [StudentController::class, 'dashboard']);
     Route::get('profile',   [StudentController::class, 'profile']);
     Route::get('portfolio',      [StudentController::class, 'portfolio']);
@@ -430,7 +432,7 @@ Route::middleware('auth:sanctum')->prefix('student')->group(function () {
 });
 
 // ── Jobseeker routes ──────────────────────────────────────────────────────────
-Route::middleware('auth:sanctum')->prefix('jobseeker')->group(function () {
+Route::middleware(['auth:sanctum', 'role:jobseeker,graduate'])->prefix('jobseeker')->group(function () {
     Route::get('profile',           [JobseekerController::class, 'getProfile']);
     Route::post('profile',          [JobseekerController::class, 'saveProfile']);
     Route::post('avatar',           [LoginController::class,     'uploadAvatar']);

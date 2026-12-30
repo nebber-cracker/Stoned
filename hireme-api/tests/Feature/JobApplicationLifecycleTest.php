@@ -727,7 +727,7 @@ class JobApplicationLifecycleTest extends TestCase
             'name'     => 'Maria Santos',
             'email'    => 'maria.santos@student.chmsu.edu.ph',
             'password' => bcrypt('password123'),
-            'role'     => 'graduate',
+            'role'     => 'student',
         ]);
 
         StudentProfile::create([

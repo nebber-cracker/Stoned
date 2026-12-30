@@ -129,11 +129,18 @@ class LoginController extends Controller
             ])->withCookie(AuthCookieService::make($token));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Login error: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            return response()->json([
-                'message' => 'Server Error: ' . $e->getMessage(),
-                'error'   => $e->getMessage(),
-                'file'    => $e->getFile() . ':' . $e->getLine(),
-            ], 500);
+            return response()->json(
+                config('app.debug')
+                    ? [
+                        'message' => 'Server Error: ' . $e->getMessage(),
+                        'error'   => $e->getMessage(),
+                        'file'    => $e->getFile() . ':' . $e->getLine(),
+                    ]
+                    : [
+                        'message' => 'Unable to process sign-in right now. Please try again.',
+                    ],
+                500
+            );
         }
     }
 
@@ -305,6 +312,7 @@ class LoginController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
+        $resetUser = null;
         $status = Password::reset(
             [
                 'email'                 => $data['email'],
@@ -312,10 +320,11 @@ class LoginController extends Controller
                 'password_confirmation' => $data['password_confirmation'] ?? $data['password'],
                 'token'                 => $data['token'],
             ],
-            function (User $user, string $password) {
+            function (User $user, string $password) use (&$resetUser) {
                 $user->password = Hash::make($password);
                 $user->save();
                 $user->tokens()->delete(); // invalidate any old tokens
+                $resetUser = $user;
             }
         );
 
@@ -329,8 +338,25 @@ class LoginController extends Controller
             ], 422);
         }
 
+        // Enforce account approval status before issuing any login session token
+        $user = $resetUser ?? User::where('email', strtolower(trim($data['email'])))->first();
+        $approvalStatus = 'approved';
+        if ($user?->role === 'student') {
+            $approvalStatus = $user->studentProfile?->approval_status ?? 'approved';
+        } elseif ($user?->role === 'graduate') {
+            $approvalStatus = $user->graduateProfile?->approval_status ?? 'approved';
+        }
+        if (in_array($approvalStatus, ['pending', 'rejected'], true)) {
+            return response()->json([
+                'success' => false,
+                'code'    => $approvalStatus === 'pending' ? 'ACCOUNT_PENDING_APPROVAL' : 'ACCOUNT_REJECTED',
+                'message' => $approvalStatus === 'pending'
+                    ? 'Password set, but your account is still pending verification and cannot sign in yet.'
+                    : 'Password set, but your account registration was declined and cannot sign in.',
+            ], 403);
+        }
+
         // Auto-login after password set
-        $user = User::where('email', $data['email'])->first();
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([

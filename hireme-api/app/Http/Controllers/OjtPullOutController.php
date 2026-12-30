@@ -255,6 +255,7 @@ class OjtPullOutController extends Controller
     {
         $this->requireSupervisor($request);
         $course = $this->getSupervisorCourse($request);
+        $campus = \App\Services\OjtHourSettingsService::normalizeCampus($request->user()->supervisorProfile?->campus);
 
         $query = OjtPullOutRequest::with([
             'student.studentProfile',
@@ -264,8 +265,17 @@ class OjtPullOutController extends Controller
             'admin:id,name',
         ])->latest();
 
-        if ($course) {
-            $query->whereHas('student.studentProfile', fn($q) => $q->where('program', $course));
+        if (!$course) {
+            $query->whereRaw('1 = 0');
+        } else {
+            $aliases = CourseNormalizer::getAliases($course);
+            $campusAliases = \App\Services\OjtHourSettingsService::campusAliases($campus);
+            $query->whereHas('student.studentProfile', function ($q) use ($aliases, $campusAliases) {
+                $q->whereIn('program', $aliases);
+                if (!empty($campusAliases)) {
+                    $q->whereIn('campus', $campusAliases);
+                }
+            });
         }
 
         $requests = $query->get()->map(function ($p) {
@@ -329,12 +339,31 @@ class OjtPullOutController extends Controller
             ], 422);
         }
 
+        $sp = $pullOut->student?->studentProfile;
         $course = $this->getSupervisorCourse($request);
-        if ($course && $pullOut->student?->studentProfile?->program !== $course) {
+        if (!$course) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized: No assigned program configured on your coordinator profile.',
+            ], 403);
+        }
+        $aliases = CourseNormalizer::getAliases($course);
+        if (!in_array($sp?->program, $aliases, true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This student does not belong to your assigned academic course.',
             ], 403);
+        }
+        $campus = \App\Services\OjtHourSettingsService::normalizeCampus($request->user()->supervisorProfile?->campus);
+        if ($campus) {
+            $campusAliases = array_map('strtolower', \App\Services\OjtHourSettingsService::campusAliases($campus));
+            $stuCampus = strtolower(trim((string) ($sp?->campus ?? '')));
+            if ($stuCampus === '' || !in_array($stuCampus, $campusAliases, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Unauthorized: This student is not registered in your assigned {$campus}.",
+                ], 403);
+            }
         }
 
         $student     = $pullOut->student;

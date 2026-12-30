@@ -3319,11 +3319,27 @@ class SupervisorController extends Controller
         ]);
 
         $supervisor = $request->user();
-        $emergency  = OjtEmergencyRequest::with(['student', 'ojtRecord', 'ojtInterest.posting'])->findOrFail($id);
+        $emergency  = OjtEmergencyRequest::with(['student.studentProfile', 'ojtRecord', 'ojtInterest.posting'])->findOrFail($id);
         $student    = $emergency->student;
         $interest   = $emergency->ojtInterest;
         $ojtRecord  = $emergency->ojtRecord;
         $posting    = $interest?->posting;
+
+        $course = $this->getSupervisorCourse($request);
+        $campus = $this->getSupervisorCampus($request);
+        if ($err = $this->authorizeStudentScope($course, $campus, $student?->studentProfile, true)) {
+            return response()->json(['success' => false, 'message' => $err], 403);
+        }
+
+        if (isset($validated['credited_hours']) && $validated['credited_hours'] !== null) {
+            $maxCreditable = max(0.0, (float) ($emergency->hours_rendered_snapshot ?? 0));
+            if ((float) $validated['credited_hours'] > $maxCreditable) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Credited hours cannot exceed the student's rendered snapshot ({$maxCreditable} hrs).",
+                ], 422);
+            }
+        }
 
         DB::transaction(function () use ($validated, $supervisor, $emergency, $student, $interest, $ojtRecord, $posting) {
             $action = $validated['action'];

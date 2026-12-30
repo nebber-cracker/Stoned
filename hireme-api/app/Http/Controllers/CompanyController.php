@@ -3954,19 +3954,36 @@ class CompanyController extends Controller
     private function isTimeLogOwnedByCompany(TimeLog $log, $companyUser, $companyPostingIds = null): bool
     {
         $postingIds = $companyPostingIds ?? OjtPosting::where('company_user_id', $companyUser->id)->pluck('id');
+        $companyName = strtolower(trim((string) ($companyUser->companyProfile?->company_name ?? $companyUser->name ?? '')));
+        $recordCompany = strtolower(trim((string) ($log->ojtRecord?->company_name ?? '')));
 
-        if (StudentOjtInterest::where('student_user_id', $log->user_id)
+        $activeStatuses = ['accepted', 'ojt_confirmed', 'ojt_started', 'on_leave', 'stoppage_requested', 'pull_out_requested', 'completed', 'withdrawn_emergency'];
+        $matchingInterests = StudentOjtInterest::with('posting:id,company_name,company_user_id')
+            ->where('student_user_id', $log->user_id)
             ->whereIn('ojt_posting_id', $postingIds)
-            ->exists()) {
-            return true;
+            ->whereIn('status', $activeStatuses)
+            ->get();
+
+        if ($matchingInterests->isNotEmpty()) {
+            if ($recordCompany === '') {
+                return true;
+            }
+            foreach ($matchingInterests as $mi) {
+                $postingCompany = strtolower(trim((string) ($mi->posting?->company_name ?? '')));
+                if ($postingCompany !== '' && $postingCompany === $recordCompany) {
+                    return true;
+                }
+                if ($companyName !== '' && $recordCompany === $companyName) {
+                    return true;
+                }
+            }
+            return false;
         }
 
-        $companyName = strtolower(trim((string) ($companyUser->companyProfile?->company_name ?? $companyUser->name ?? '')));
         if ($companyName === '') {
             return false;
         }
 
-        $recordCompany = strtolower(trim((string) ($log->ojtRecord?->company_name ?? '')));
         return $recordCompany !== '' && $recordCompany === $companyName;
     }
 
@@ -4385,11 +4402,7 @@ class CompanyController extends Controller
 
         $log = TimeLog::with(['user.studentProfile', 'ojtRecord'])->findOrFail($logId);
 
-        $isCompanyTrainee = StudentOjtInterest::where('student_user_id', $log->user_id)
-            ->whereIn('ojt_posting_id', $companyPostingIds)
-            ->exists();
-
-        if (!$isCompanyTrainee) {
+        if (!$this->isTimeLogOwnedByCompany($log, $request->user(), $companyPostingIds)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This trainee is not enrolled in any of your active OJT listings.',
@@ -4500,11 +4513,7 @@ class CompanyController extends Controller
 
         $log = TimeLog::with(['user', 'ojtRecord'])->findOrFail($logId);
 
-        $isCompanyTrainee = StudentOjtInterest::where('student_user_id', $log->user_id)
-            ->whereIn('ojt_posting_id', $companyPostingIds)
-            ->exists();
-
-        if (!$isCompanyTrainee) {
+        if (!$this->isTimeLogOwnedByCompany($log, $request->user(), $companyPostingIds)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This trainee is not enrolled in any of your active OJT listings.',
@@ -4562,11 +4571,7 @@ class CompanyController extends Controller
 
         $log = TimeLog::with(['user', 'ojtRecord'])->findOrFail($logId);
 
-        $isCompanyTrainee = StudentOjtInterest::where('student_user_id', $log->user_id)
-            ->whereIn('ojt_posting_id', $companyPostingIds)
-            ->exists();
-
-        if (!$isCompanyTrainee) {
+        if (!$this->isTimeLogOwnedByCompany($log, $request->user(), $companyPostingIds)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This trainee is not enrolled in any of your active OJT listings.',
@@ -4639,11 +4644,7 @@ class CompanyController extends Controller
 
         $log = TimeLog::with(['user', 'ojtRecord'])->findOrFail($logId);
 
-        $isCompanyTrainee = StudentOjtInterest::where('student_user_id', $log->user_id)
-            ->whereIn('ojt_posting_id', $companyPostingIds)
-            ->exists();
-
-        if (!$isCompanyTrainee) {
+        if (!$this->isTimeLogOwnedByCompany($log, $request->user(), $companyPostingIds)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized: This trainee is not enrolled in any of your active OJT listings.',
