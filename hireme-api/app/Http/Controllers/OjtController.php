@@ -74,10 +74,6 @@ class OjtController extends Controller
                 $occupiedCount = $p->interests->count();
                 $slotsTotal = (int) ($p->slots_total ?? 1);
                 $slotsRemaining = max(0, $slotsTotal - $occupiedCount);
-                if ($p->slots_remaining !== $slotsRemaining) {
-                    $p->slots_remaining = $slotsRemaining;
-                    $p->saveQuietly();
-                }
 
                 $required = $p->required_skills ?? [];
                 if (is_string($required)) {

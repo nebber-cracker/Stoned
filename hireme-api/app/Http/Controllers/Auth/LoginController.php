@@ -228,6 +228,8 @@ class LoginController extends Controller
         return response()->json($data);
     }
 
+    public const CURRENT_TERMS_VERSION = '1.0';
+
     /**
      * POST /api/auth/accept-terms
      * Record acceptance of the Terms of Service and Privacy Policy for the authenticated user.
@@ -235,7 +237,10 @@ class LoginController extends Controller
     public function acceptTerms(Request $request)
     {
         $user = $request->user();
-        $version = $request->input('version', '1.0');
+        $validated = $request->validate([
+            'version' => ['nullable', 'string', 'max:20', \Illuminate\Validation\Rule::in([self::CURRENT_TERMS_VERSION])],
+        ]);
+        $version = $validated['version'] ?? self::CURRENT_TERMS_VERSION;
 
         $user->update([
             'terms_accepted_at' => now(),
@@ -454,13 +459,17 @@ class LoginController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $user = User::where('email', strtolower(trim($data['email'])))->first();
+        $email = strtolower(trim($data['email']));
+        $user = User::where('email', $email)->first();
+        $mailSkipped = StudentIdHelper::isNonDeliverableTestEmail($email);
+        $genericMessage = 'If an account exists for that email address, a password reset link has been sent.';
 
-        if (! $user) {
+        if (! $user || $mailSkipped) {
             return response()->json([
-                'success' => false,
-                'message' => 'No account found with this email address. Please check your spelling or register a new account.',
-            ], 404);
+                'success'      => true,
+                'mail_skipped' => $mailSkipped,
+                'message'      => $genericMessage,
+            ]);
         }
 
         try {
@@ -472,15 +481,6 @@ class LoginController extends Controller
 
             // Construct link pointing to the dedicated reset password page
             $resetUrl = $baseUrl . '/reset-password.html?token=' . urlencode($token) . '&email=' . urlencode($user->email);
-
-            $mailSkipped = StudentIdHelper::isNonDeliverableTestEmail($user->email);
-            if ($mailSkipped) {
-                return response()->json([
-                    'success'      => true,
-                    'mail_skipped' => true,
-                    'message'      => 'Password reset delivery skipped for reserved non-deliverable test email address.',
-                ]);
-            }
 
             // Send branded email notification
             Mail::to($user->email)->send(new ResetPasswordMail(
@@ -494,15 +494,18 @@ class LoginController extends Controller
             return response()->json([
                 'success'      => true,
                 'mail_skipped' => false,
-                'message'      => 'A password reset link has been sent to your email address.',
+                'message'      => $genericMessage,
             ]);
         } catch (\Throwable $e) {
             Log::error('[forgotPassword] Mail delivery failure: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
-            return response()->json([
+            $payload = [
                 'success' => false,
                 'message' => 'Could not send reset email at this moment. Please try again shortly or contact your administrator.',
-                'error'   => config('app.debug') ? $e->getMessage() : null,
-            ], 500);
+            ];
+            if (config('app.debug')) {
+                $payload['error'] = $e->getMessage();
+            }
+            return response()->json($payload, 500);
         }
     }
 

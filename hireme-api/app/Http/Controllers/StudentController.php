@@ -352,6 +352,68 @@ class StudentController extends Controller
      * GET /api/students/{userId}/public-profile
      * Returns a read-only public profile of a student, viewable by any authenticated user (e.g. company).
      */
+    private function canViewRequirementsDrive($viewer, User $target, $studentProfile): bool
+    {
+        if (!$viewer || empty($studentProfile?->requirements_drive_url)) {
+            return false;
+        }
+        if ((int) $viewer->id === (int) $target->id || $viewer->role === 'admin') {
+            return true;
+        }
+        if ($viewer->role === 'supervisor') {
+            $course = $viewer->supervisorProfile?->getAssignedCourse();
+            if (!$course) {
+                return false;
+            }
+            $aliases = \App\Services\CourseNormalizer::getAliases($course);
+            if (!in_array($studentProfile->program, $aliases, true)) {
+                return false;
+            }
+            $supCampus = \App\Services\OjtHourSettingsService::normalizeCampus($viewer->supervisorProfile?->campus);
+            if ($supCampus) {
+                $campusAliases = array_map('strtolower', \App\Services\OjtHourSettingsService::campusAliases($supCampus));
+                $stuCampus = strtolower(trim((string) ($studentProfile->campus ?? '')));
+                if ($stuCampus === '' || !in_array($stuCampus, $campusAliases, true)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if ($viewer->role === 'company') {
+            $postingIds = \App\Models\OjtPosting::where('company_user_id', $viewer->id)->pluck('id');
+            if ($postingIds->isNotEmpty()) {
+                $activeInterestStatuses = [
+                    'interested', 'company_invited', 'endorsement_requested', 'endorsed',
+                    'interview_scheduled', 'company_accepted', 'accepted', 'ojt_confirmed',
+                    'ojt_started', 'on_leave', 'stoppage_requested', 'pull_out_requested',
+                    'completed', 'withdrawn_emergency',
+                ];
+                if (\App\Models\StudentOjtInterest::where('student_user_id', $target->id)
+                    ->whereIn('ojt_posting_id', $postingIds)
+                    ->whereIn('status', $activeInterestStatuses)
+                    ->exists()) {
+                    return true;
+                }
+            }
+            $jobIds = \App\Models\JobListing::where('company_user_id', $viewer->id)->pluck('id');
+            if ($jobIds->isNotEmpty()) {
+                if (\App\Models\JobApplication::where('applicant_user_id', $target->id)
+                    ->whereIn('job_listing_id', $jobIds)
+                    ->whereNotIn('status', ['invite_declined', 'invite_expired', 'withdrawn', 'rejected'])
+                    ->exists()) {
+                    return true;
+                }
+            }
+            $companyName = strtolower(trim((string) ($viewer->companyProfile?->company_name ?? $viewer->name ?? '')));
+            if ($companyName !== '') {
+                return \App\Models\OjtRecord::where('user_id', $target->id)
+                    ->whereRaw('LOWER(TRIM(company_name)) = ?', [$companyName])
+                    ->exists();
+            }
+        }
+        return false;
+    }
+
     public function publicProfile(Request $request, $userId)
     {
         $user = User::find($userId);
@@ -443,7 +505,9 @@ class StudentController extends Controller
                     'gpa'              => null, // stored per education entry
                     'github_url'             => $githubUrl,
                     'linkedin_url'           => $linkedin,
-                    'requirements_drive_url' => $studentProfile?->requirements_drive_url,
+                    'requirements_drive_url' => $this->canViewRequirementsDrive($request->user(), $user, $studentProfile)
+                        ? $studentProfile?->requirements_drive_url
+                        : null,
                     'resume_type'            => $resumeType,
                     'resume_objective'       => $resumeObj,
                     'cover_color'      => $studentProfile?->cover_color,

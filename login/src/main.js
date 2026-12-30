@@ -727,7 +727,7 @@ function renderForgotPasswordSuccess() {
 
       <h2 class="login-header__title" style="margin-bottom: 0.5rem;">Check Your Email</h2>
       <p class="login-header__subtitle" style="margin-bottom: 1.5rem; line-height: 1.6;">
-        We've sent a password reset link to<br>
+        If an account exists for this email, we've sent a password reset link to<br>
         <strong style="color: var(--text-primary); font-size: 0.95rem; display: inline-block; margin-top: 4px;">${escapeHtml(resetRequestedEmail)}</strong>
       </p>
 
@@ -1417,7 +1417,7 @@ async function handleForgotResend() {
       return;
     }
 
-    showToast('Reset email resent successfully! Check your inbox.');
+    showToast('If an account exists for this email, a new reset link has been sent.');
     startResendTimer();
   } catch {
     showToast('Could not connect to server.');
