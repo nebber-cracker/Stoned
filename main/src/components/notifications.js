@@ -27,6 +27,12 @@ async function apiNotif(method, path, body = null) {
 
 const TYPE_CFG = {
   student_applied:                { ic: 'userPlus',        color: '#4A6CF7', defaultRoute: '#/applications' },
+  ojt_invitation_received:        { ic: 'send',            color: '#7C3AED', defaultRoute: '#/applications' },
+  ojt_invite_expired:             { ic: 'clock',           color: '#64748B', defaultRoute: '#/applications' },
+  ojt_invite_withdrawn:           { ic: 'alertCircle',     color: '#64748B', defaultRoute: '#/applications' },
+  job_invitation_received:        { ic: 'send',            color: '#7C3AED', defaultRoute: '#/applications' },
+  job_invite_expired:             { ic: 'clock',           color: '#64748B', defaultRoute: '#/applications' },
+  job_invite_withdrawn:           { ic: 'alertCircle',     color: '#64748B', defaultRoute: '#/applications' },
   application_rejected:           { ic: 'xCircle',          color: '#EF4444', defaultRoute: '#/applications' },
   company_accepted:               { ic: 'checkCircle',      color: '#10B981', defaultRoute: '#/applications' },
   company_rejected:               { ic: 'xCircle',          color: '#EF4444', defaultRoute: '#/applications' },

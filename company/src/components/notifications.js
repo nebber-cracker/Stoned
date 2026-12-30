@@ -26,6 +26,12 @@ async function apiNotif(method, path, body = null) {
 
 const TYPE_CFG = {
   student_applied:                   { ic: 'userPlus',        color: '#4A6CF7', defaultRoute: '#/applicants' },
+  ojt_invite_accepted:               { ic: 'checkCircle',     color: '#10B981', defaultRoute: '#/applicants' },
+  ojt_invite_declined:               { ic: 'xCircle',         color: '#64748B', defaultRoute: '#/applicants' },
+  ojt_invite_expired:                { ic: 'clock',           color: '#64748B', defaultRoute: '#/applicants' },
+  job_invite_accepted:               { ic: 'checkCircle',     color: '#10B981', defaultRoute: '#/applicants' },
+  job_invite_declined:               { ic: 'xCircle',         color: '#64748B', defaultRoute: '#/applicants' },
+  job_invite_expired:                { ic: 'clock',           color: '#64748B', defaultRoute: '#/applicants' },
   offer_accepted:                    { ic: 'checkCircle',      color: '#10B981', defaultRoute: '#/applicants' },
   offer_rejected:                    { ic: 'xCircle',          color: '#EF4444', defaultRoute: '#/applicants' },
   company_accepted:                  { ic: 'checkCircle',      color: '#10B981', defaultRoute: '#/applicants' },
@@ -63,7 +69,12 @@ function cfg(type) {
 
 function normalizeActionUrl(rawRoute, notifType = '') {
   if (notifType === 'chat_message') return '';
-  if (notifType === 'ojt_approved' || notifType === 'endorsement_sent' || notifType === 'endorsement_requested' || notifType === 'supervisor_rejected') {
+  if (
+    notifType === 'ojt_approved' || notifType === 'endorsement_sent' || notifType === 'endorsement_requested' ||
+    notifType === 'supervisor_rejected' ||
+    notifType === 'ojt_invite_accepted' || notifType === 'ojt_invite_declined' || notifType === 'ojt_invite_expired' ||
+    notifType === 'job_invite_accepted' || notifType === 'job_invite_declined' || notifType === 'job_invite_expired'
+  ) {
     return '#/applicants';
   }
   if (notifType === 'moa_approved') return '#/profile';
