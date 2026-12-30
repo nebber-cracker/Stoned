@@ -96,7 +96,7 @@ function normalizePosting(p, studentSkills = []) {
     industry:         p.industry        || '',
     scheduleType:     p.schedule_type   || p.scheduleType || 'full_day',
     schedule:         (p.schedule_type || p.scheduleType) === 'half_day' ? 'Half Day' : 'Full Day',
-    duration:         p.duration        || '5 months (600 hours)',
+    duration:         p.duration        || 'Standard Required Hours',
     location:         p.location        || 'Philippines',
     slots:            p.slots_total     || p.slots     || 1,
     slotsRemaining:   p.slots_remaining != null ? p.slots_remaining : (p.slotsRemaining || 0),
@@ -579,7 +579,7 @@ async function renderBrowsingState(container, empStatus = null) {
 
       // Clean metadata pieces
       const cleanLoc = (s.location || '').split(',')[0].trim();
-      const cleanDuration = s.duration ? s.duration.replace(/\s*\(600\s*hours\)/i, ' · 600h') : '5 mos';
+      const cleanDuration = s.duration ? s.duration.replace(/\s*\((\d+)\s*hours?\)/i, ' · $1h') : 'Standard OJT';
       const cleanSchedule = s.schedule || 'Full Day';
 
       return `

@@ -127,7 +127,7 @@ export async function renderAnalytics(container) {
           <div><strong>Report Generated:</strong> ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
           <div><strong>Academic Year:</strong> AY 2025–2026 · Second Semester</div>
           <div><strong>Verification:</strong> HireMe Industry Portal 2.0</div>
-          <div><strong>Curricular Target:</strong> 600 Hours Standard</div>
+          <div><strong>Curricular Target:</strong> Configured Required Hours</div>
         </div>
       </div>
 
@@ -867,7 +867,7 @@ function renderTraineesTable(trainees) {
                     </div>
                     <span class="an2-progress-pct" style="color:${pc}">${pct}%</span>
                   </div>
-                  <span class="an2-progress-hours">${t.hours_rendered ?? 0} of 600 hours</span>
+                  <span class="an2-progress-hours">${t.hours_rendered ?? 0} of ${t.required_hours ?? 600} hours</span>
                 </td>
                 <td class="an2-td--meta"><span class="an2-date-chip">${t.started_at}</span></td>
               </tr>`;

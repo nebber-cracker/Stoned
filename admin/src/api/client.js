@@ -22,7 +22,9 @@ export {
   isDataEqual,
 };
 
-const API_BASE = 'http://localhost:8000/api';
+const isLocal = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const API_BASE = isLocal ? 'http://localhost:8000/api' : '/api';
 const DELAY = 600;
 
 export function storageUrl(path) {
@@ -87,6 +89,12 @@ function invalidateForMutation(path) {
     invalidateCache('/admin/supervisors');
     invalidateCache('/admin/ojt');
     invalidateCache('/admin/dashboard');
+  } else if (cleanPath.includes('/admin/ojt-hour-settings')) {
+    invalidateCache('/admin/ojt-hour-settings');
+    invalidateCache('/admin/students');
+    invalidateCache('/admin/ojt');
+    invalidateCache('/admin/dashboard');
+    invalidateCache('/admin/sidebar');
   } else if (cleanPath.includes('/admin/ojt')) {
     invalidateCache('/admin/ojt');
     invalidateCache('/admin/dashboard');

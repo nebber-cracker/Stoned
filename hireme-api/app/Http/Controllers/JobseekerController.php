@@ -136,7 +136,7 @@ class JobseekerController extends Controller
                 $cName = $cu?->companyProfile?->company_name ?? $cu?->name ?? '';
             }
             $cName = $cName ?: 'Host Training Establishment';
-            $hrs = round((float) ($ojtRecord?->completed_hours ?? 600));
+            $hrs = round((float) ($ojtRecord?->completed_hours ?? $ojtRecord?->required_hours ?? \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours']));
             $sDate = $ojtRecord?->start_date ? \Carbon\Carbon::parse($ojtRecord->start_date)->format('M Y') : 'Start';
             $eDate = $ojtRecord?->end_date ? \Carbon\Carbon::parse($ojtRecord->end_date)->format('M Y') : date('M Y');
 

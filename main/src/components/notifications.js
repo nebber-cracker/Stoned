@@ -68,6 +68,7 @@ const TYPE_CFG = {
   ojt_evaluation_request:         { ic: 'fileText',         color: '#D97706', defaultRoute: '#/portfolio' },
   ojt_evaluation_reminder:        { ic: 'clock',            color: '#D97706', defaultRoute: '#/portfolio' },
   ojt_evaluation_sent:            { ic: 'send',             color: '#10B981', defaultRoute: '#/portfolio' },
+  ojt_required_hours_updated:     { ic: 'clock',            color: '#0284C7', defaultRoute: '#/ojt-tracker' },
   moa_approved:                   { ic: 'shieldCheck',      color: '#10B981', defaultRoute: '#/portfolio' },
   moa_request:                    { ic: 'fileText',         color: '#0284C7', defaultRoute: '#/portfolio' },
   chat_message:                   { ic: 'messageCircle',    color: '#4A6CF7', defaultRoute: '#/chat' },

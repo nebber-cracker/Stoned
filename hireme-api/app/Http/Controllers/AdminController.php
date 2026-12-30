@@ -314,52 +314,56 @@ class AdminController extends Controller
                 ->whereDoesntHave('ojtInterests', fn($oi) => $oi->whereIn('status', ['ojt_started', 'accepted', 'ojt_confirmed']))
                 ->whereHas('studentProfile', fn($sp) => $sp->where('approval_status', '!=', 'pending'));
             } elseif ($norm === 'ojtactive' || $norm === 'activeojt' || $norm === 'active') {
-                $query->where(function ($sq) {
-                    $sq->whereHas('ojtRecord', function ($oq) {
+                $globalTarget = (int) \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'];
+                $query->where(function ($sq) use ($globalTarget) {
+                    $sq->whereHas('ojtRecord', function ($oq) use ($globalTarget) {
                         $oq->where('status', '!=', 'pulled_out')
-                           ->where(function ($hq) {
-                               $hq->where('completed_hours', '<', 600)
+                           ->where(function ($hq) use ($globalTarget) {
+                               $hq->whereRaw("COALESCE(completed_hours, 0) < CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END")
                                   ->orWhereNull('completed_hours');
                            });
                     })
-                    ->orWhere(function ($sq2) {
+                    ->orWhere(function ($sq2) use ($globalTarget) {
                         $sq2->whereHas('ojtInterests', fn($oi) => $oi->whereIn('status', ['ojt_started', 'accepted', 'ojt_confirmed']))
-                            ->whereDoesntHave('ojtRecord', fn($oq) => $oq->where('completed_hours', '>=', 600));
+                            ->whereDoesntHave('ojtRecord', fn($oq) => $oq->whereRaw("COALESCE(completed_hours, 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END"));
                     });
                 })
                 ->whereHas('studentProfile', fn($sp) => $sp->where('approval_status', '!=', 'pending'));
             } elseif ($norm === 'pendingevaluations' || $norm === 'pendingevaluation' || $norm === 'needsevaluation') {
-                $query->where(function ($q) {
+                $globalTarget = (int) \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'];
+                $query->where(function ($q) use ($globalTarget) {
                     $q->whereHas('studentEvaluations', fn($eq) => $eq->where('status', 'pending'))
-                      ->orWhere(function ($sub) {
-                          $sub->whereHas('ojtRecord', function ($oq) {
-                              $oq->where('completed_hours', '>=', 600)
+                      ->orWhere(function ($sub) use ($globalTarget) {
+                          $sub->whereHas('ojtRecord', function ($oq) use ($globalTarget) {
+                              $oq->whereRaw("COALESCE(completed_hours, 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END")
                                  ->orWhere('status', 'completed');
                           })
                           ->whereDoesntHave('studentEvaluations', fn($eq) => $eq->where('status', 'submitted'));
                       });
                 })
                 ->whereHas('studentProfile', fn($sp) => $sp->where('approval_status', '!=', 'pending'));
-            } elseif ($norm === 'completed600hrs' || $norm === 'completed600hours' || $norm === 'completedojt' || $norm === 'completed' || $norm === 'eligibleforpromotion' || $norm === 'eligible') {
+            } elseif ($norm === 'completed600hrs' || $norm === 'completed600hours' || $norm === 'completedrequiredhours' || $norm === 'completedojt' || $norm === 'completed' || $norm === 'eligibleforpromotion' || $norm === 'eligible') {
+                $globalTarget = (int) \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'];
                 $hasPullOuts = \Illuminate\Support\Facades\Schema::hasTable('ojt_pull_out_requests');
                 $hasTimeLogs = \Illuminate\Support\Facades\Schema::hasTable('time_logs');
-                $query->where(function ($q) use ($hasPullOuts, $hasTimeLogs) {
-                    $q->whereHas('ojtRecord', function ($oq) use ($hasPullOuts, $hasTimeLogs) {
-                        $oq->where('completed_hours', '>=', 600)
-                           ->orWhere('status', 'completed')
-                           ->orWhereRaw('completed_hours >= required_hours AND required_hours > 0');
+                $query->where(function ($q) use ($hasPullOuts, $hasTimeLogs, $globalTarget) {
+                    $q->whereHas('ojtRecord', function ($oq) use ($hasPullOuts, $hasTimeLogs, $globalTarget) {
+                        $oq->where('status', 'completed')
+                           ->orWhereRaw("COALESCE(completed_hours, 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END");
 
                         if ($hasPullOuts) {
+                            $accreditedSql = "COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0)";
                             $oq->orWhereRaw(
-                                'COALESCE(completed_hours, 0) + COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END',
+                                "(COALESCE(completed_hours, 0) + CASE WHEN COALESCE(required_hours, 0) = 0 OR required_hours >= {$globalTarget} THEN {$accreditedSql} ELSE 0 END) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END",
                                 ['approved']
                             );
                         }
 
                         if ($hasTimeLogs) {
+                            $accreditedSql = "COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0)";
                             $logsExpr = $hasPullOuts
-                                ? 'COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) + COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END'
-                                : 'COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END';
+                                ? "(COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) + CASE WHEN COALESCE(required_hours, 0) = 0 OR required_hours >= {$globalTarget} THEN {$accreditedSql} ELSE 0 END) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END"
+                                : "COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE {$globalTarget} END";
                             $bindings = $hasPullOuts ? ['approved', 'approved'] : ['approved'];
                             $oq->orWhereRaw($logsExpr, $bindings);
                         }
@@ -460,7 +464,8 @@ class AdminController extends Controller
             $ojtRequired = (int) $promoEval['required_hours'];
             $ojtHours = (float) $promoEval['completed_hours'];
             $totalCurriculumHours = (float) $promoEval['total_curriculum_hours'];
-            $ojtPct = min(100, (int) round(($totalCurriculumHours / max(1, $ojtRequired)) * 100));
+            $effectiveRendered = (float) ($promoEval['effective_rendered_hours'] ?? $totalCurriculumHours);
+            $ojtPct = $ojtRequired > 0 ? min(100, (int) round(($effectiveRendered / $ojtRequired) * 100)) : 100;
 
             // Evaluation status resolution (aligned with GraduatePromotionService)
             $evalList = $u->studentEvaluations ?? collect();
@@ -475,8 +480,8 @@ class AdminController extends Controller
             $evaluatorPosition = $submittedEval?->evaluator_position;
             $evalSubmittedAt = $submittedEval?->submitted_at?->format('Y-m-d');
 
-            // Gate 1: Required OJT hours completed (logged + accredited pull-out hours)
-            $isHoursCompleted = ($totalCurriculumHours >= 600 || ($ojtRequired > 0 && $totalCurriculumHours >= $ojtRequired && $totalCurriculumHours > 0));
+            // Gate 1: Required OJT hours completed (aligned with GraduatePromotionService; avoids pull-out double-counting)
+            $isHoursCompleted = (bool) ($promoEval['is_hours_completed'] ?? ($ojtRequired > 0 && $effectiveRendered >= $ojtRequired));
 
             $approvalStatus = $p?->approval_status ?? 'approved';
             if ($approvalStatus === 'pending') {
@@ -485,7 +490,7 @@ class AdminController extends Controller
                 $status = 'Alumni';
             } elseif ($isHoursCompleted) {
                 if ($hasCompanyEval) {
-                    $status = 'Completed 600hrs';
+                    $status = 'Completed OJT';
                 } else {
                     $status = 'Pending Evaluation';
                 }

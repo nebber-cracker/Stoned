@@ -49,10 +49,30 @@ class GraduatePromotionService
 
         $totalCurriculumRendered = $completedHours + $accreditedHours;
 
-        $requiredHours = (int) ($ojt?->required_hours ?? 600);
-        if ($requiredHours <= 0) {
-            $requiredHours = 600;
+        $resolvedTarget = OjtHourSettingsService::resolveForUser($user);
+        $curriculumTarget = (int) $resolvedTarget['total_required_hours'];
+        $rawRequiredHours = (int) ($ojt?->required_hours ?? 0);
+
+        // Standard rows written by startOjt / OjtScheduleService / saveAndApply store net remaining hours
+        // (target - accredited), so compare completedHours directly against required_hours.
+        // Only legacy rows storing the full curriculum target (>= curriculumTarget) add accreditedHours.
+        $isFullTargetRow = $accreditedHours > 0 && $rawRequiredHours > 0 && $rawRequiredHours >= $curriculumTarget;
+        if ($rawRequiredHours > 0) {
+            $requiredHours = $rawRequiredHours;
+        } elseif ($accreditedHours > 0) {
+            $requiredHours = max(0, (int) round($curriculumTarget - $accreditedHours));
+        } else {
+            $requiredHours = $curriculumTarget;
         }
+
+        $effectiveRenderedHours = ($accreditedHours > 0 && ($isFullTargetRow || $rawRequiredHours <= 0))
+            ? $completedHours + ($rawRequiredHours <= 0 ? 0.0 : $accreditedHours)
+            : $completedHours;
+        if ($accreditedHours > 0 && $rawRequiredHours <= 0) {
+            $requiredHours = max(0, (int) round($curriculumTarget - $accreditedHours));
+            $effectiveRenderedHours = $completedHours;
+        }
+        $isHoursCompleted = ($requiredHours > 0 ? $effectiveRenderedHours >= $requiredHours : ($totalCurriculumRendered >= $curriculumTarget));
 
         $evals = $user->relationLoaded('studentEvaluations')
             ? $user->studentEvaluations
@@ -79,10 +99,13 @@ class GraduatePromotionService
         $base = [
             'eligible'               => false,
             'status'                 => 'ineligible',
-            'completed_hours'        => $completedHours,
-            'accredited_hours'       => $accreditedHours,
-            'total_curriculum_hours' => $totalCurriculumRendered,
-            'required_hours'         => $requiredHours,
+            'completed_hours'          => $completedHours,
+            'accredited_hours'         => $accreditedHours,
+            'total_curriculum_hours'   => $totalCurriculumRendered,
+            'effective_rendered_hours' => $effectiveRenderedHours,
+            'curriculum_target'        => $curriculumTarget,
+            'required_hours'           => $requiredHours,
+            'is_hours_completed'       => $isHoursCompleted,
             'evaluation_status'      => $evalStatus,
             'evaluation_score'       => $compositeScore,
             'has_scored_eval'        => $scoredSubmitted->isNotEmpty(),
@@ -106,11 +129,9 @@ class GraduatePromotionService
             return $base;
         }
 
-        // Gate 1: Required hours completed
-        $isHoursCompleted = ($totalCurriculumRendered >= 600)
-            || ($totalCurriculumRendered >= $requiredHours && $totalCurriculumRendered > 0);
+        // Gate 1: Required hours completed (respects dynamic required_hours; no hardcoded 600 bypass or pull-out double-count)
         if (!$isHoursCompleted) {
-            $base['reason'] = "Incomplete OJT hours ({$totalCurriculumRendered}/{$requiredHours}h logged)";
+            $base['reason'] = "Incomplete OJT hours ({$effectiveRenderedHours}/{$requiredHours}h logged)";
             return $base;
         }
 

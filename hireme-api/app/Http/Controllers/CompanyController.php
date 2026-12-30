@@ -187,6 +187,7 @@ class CompanyController extends Controller
             $validated['required_skills'] = \App\Services\SkillNormalizer::normalizeArray($validated['required_skills']);
         }
 
+        $defaultHours = \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'];
         $posting = OjtPosting::create([
             ...$validated,
             'company_name'    => $companyName,
@@ -195,7 +196,7 @@ class CompanyController extends Controller
             'industry'        => $validated['industry']        ?? $profile?->company_type,
             'contact_name'    => $validated['contact_name']    ?? $profile?->contact_person,
             'contact_phone'   => $validated['contact_phone']   ?? $profile?->contact_phone,
-            'duration'        => '5 months (600 hours)',
+            'duration'        => !empty($validated['duration']) ? $validated['duration'] : ($defaultHours . ' hours'),
             'company_user_id' => $request->user()->id,
             'slots_remaining' => $validated['slots_total'],
             'status'          => $validated['status']          ?? 'open',
@@ -874,28 +875,36 @@ class CompanyController extends Controller
         // Sync remaining slots now that OJT is officially starting
         $posting->syncSlotsRemaining();
 
-        // Fixed university curriculum target: 600 hours less accredited hours from prior approved pull-outs
-        $curriculumTarget = 600;
+        // Dynamic university/program curriculum target less accredited hours from prior approved pull-outs
+        $targetStudent = \App\Models\User::with('studentProfile')->find($interest->student_user_id);
+        $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($targetStudent);
         $accreditedHours  = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $interest->student_user_id)
             ->where('status', 'approved')
             ->sum('credited_hours');
-
-        $requiredHours = max(0, $curriculumTarget - $accreditedHours);
+        $split = \App\Services\OjtHourSettingsService::computeEffectiveSplitForTarget(
+            $resolvedTarget['company_required_hours'],
+            $resolvedTarget['supervisor_required_hours'],
+            $accreditedHours
+        );
 
         // Create (or update) the student's OJT record
-        OjtRecord::updateOrCreate(
-            ['user_id' => $interest->student_user_id],
-            [
-                'company_name'     => $posting->company_name,
-                'supervisor_name'  => $interest->endorser?->name ?? '',
-                'supervisor_email' => $interest->endorser?->email ?? '',
-                'location'         => $posting->location,
-                'start_date'       => now()->toDateString(),
-                'required_hours'   => $requiredHours,
-                'completed_hours'  => 0,
-                'status'           => 'active',
-            ]
-        );
+        $recPayload = [
+            'company_name'     => $posting->company_name,
+            'supervisor_name'  => $interest->endorser?->name ?? '',
+            'supervisor_email' => $interest->endorser?->email ?? '',
+            'location'         => $posting->location,
+            'start_date'       => now()->toDateString(),
+            'required_hours'   => $split['required_hours'],
+            'completed_hours'  => 0,
+            'status'           => 'active',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('ojt_records', 'company_required_hours')) {
+            $recPayload['company_required_hours'] = $split['company_required_hours'];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('ojt_records', 'supervisor_required_hours')) {
+            $recPayload['supervisor_required_hours'] = $split['supervisor_required_hours'];
+        }
+        OjtRecord::updateOrCreate(['user_id' => $interest->student_user_id], $recPayload);
 
         // Notify student that OJT has started
         AppNotification::send(
@@ -1490,7 +1499,7 @@ class CompanyController extends Controller
                         'department'       => $p->department,
                         'company_name'     => $p->company_name,
                         'location'         => $p->location,
-                        'duration'         => '5 months (800 hours)',
+                        'duration'         => $p->duration ?: (\App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'] . ' hours'),
                         'schedule_type'    => $p->schedule_type,
                         'slots_total'      => $p->slots_total,
                         'slots_remaining'  => $p->slots_remaining,
@@ -1542,7 +1551,7 @@ class CompanyController extends Controller
                             'ojt_record_id'   => $record?->id,
                             'status'          => $i->status,
                             'completed_hours' => $completedHours,
-                            'required_hours'  => (int) ($record?->required_hours ?? 600),
+                            'required_hours'  => ($record && $record->required_hours !== null) ? (int) $record->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($i->student)['total_required_hours'],
                             'today_dtr'       => $todayDtr,
                             'emergency_request' => $latestEmer ? [
                                 'id'                      => $latestEmer->id,
@@ -1660,7 +1669,7 @@ class CompanyController extends Controller
                     'ojt_record_id'    => $record->id,
                     'status'           => $record->status === 'pending' ? 'ojt_confirmed' : 'ojt_started',
                     'completed_hours'  => $completedHours,
-                    'required_hours'   => (int) ($record->required_hours ?? 600),
+                    'required_hours'   => $record->required_hours !== null ? (int) $record->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($record->user)['total_required_hours'],
                     'today_dtr'        => $todayDtr,
                     'emergency_request'=> $latestEmer ? [
                         'id'                      => $latestEmer->id,
@@ -1740,7 +1749,7 @@ class CompanyController extends Controller
                         'department'       => 'Direct Placement',
                         'company_name'     => $companyName,
                         'location'         => $request->user()->companyProfile?->company_location ?? '',
-                        'duration'         => '600 hours',
+                        'duration'         => \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'] . ' hours',
                         'schedule_type'    => 'full_day',
                         'slots_total'      => $directTrainees->count(),
                         'slots_remaining'  => 0,
@@ -1940,8 +1949,8 @@ class CompanyController extends Controller
         if ($completedHours == 0 && $totalHoursFromLogs > 0) {
             $completedHours = $totalHoursFromLogs;
         }
-        $requiredHours         = (int) ($record?->required_hours ?? 600);
-        $progressPct           = $requiredHours > 0 ? min(100, (int) round(($completedHours / $requiredHours) * 100)) : 0;
+        $requiredHours         = ($record && $record->required_hours !== null) ? (int) $record->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($interest->student ?? null)['total_required_hours'];
+        $progressPct           = $requiredHours > 0 ? min(100, (int) round(($completedHours / $requiredHours) * 100)) : ($record ? 100 : 0);
         $pendingApprovalsCount = $rawLogs->where('approval_status', 'pending_company')->count();
 
         $inSiteCount = $logs->where('locationValidity', 'In Site')->count();
@@ -2677,9 +2686,9 @@ class CompanyController extends Controller
                     'company'          => $posting?->company_name ?? '',
                     'is_ojt'           => true,
                     'duration'         => $posting?->duration,
-                    'required_hours'   => max(0, 600 - (float) \App\Models\OjtPullOutRequest::where('student_user_id', $student?->id)->where('status', 'approved')->sum('credited_hours')),
+                    'required_hours'   => max(0, \App\Services\OjtHourSettingsService::resolveForUser($student)['total_required_hours'] - (float) \App\Models\OjtPullOutRequest::where('student_user_id', $student?->id)->where('status', 'approved')->sum('credited_hours')),
                     'accredited_hours' => (float) \App\Models\OjtPullOutRequest::where('student_user_id', $student?->id)->where('status', 'approved')->sum('credited_hours'),
-                    'curriculum_target'=> 600,
+                    'curriculum_target'=> \App\Services\OjtHourSettingsService::resolveForUser($student)['total_required_hours'],
                 ],
                 'applicant' => [
                     'id'                  => $student?->id,
@@ -4422,7 +4431,7 @@ class CompanyController extends Controller
 
         $ojtRecord = $log->ojtRecord ?? OjtRecord::where('user_id', $log->user_id)->first();
         $appliedDelta = $log->syncCreditedHours($ojtRecord);
-        $requiredHours = (float) ($ojtRecord?->required_hours ?? 600);
+        $requiredHours = ($ojtRecord && $ojtRecord->required_hours !== null) ? (float) $ojtRecord->required_hours : (float) \App\Services\OjtHourSettingsService::resolveForUser(\App\Models\User::with('studentProfile')->find($log->user_id))['total_required_hours'];
 
         $creditMsg = $appliedDelta <= 0
             ? "Overtime verified, but trainee has already reached 100% ({$requiredHours} hrs). 0.00 additional hours credited."

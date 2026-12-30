@@ -93,7 +93,7 @@ class OjtController extends Controller
                     'slots_remaining'      => $slotsRemaining,
                     'occupied_slots'       => $occupiedCount,
                     'is_full'              => $slotsRemaining <= 0,
-                    'duration'             => $p->duration ?: '5 months (600 hours)',
+                    'duration'             => $p->duration ?: (\App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'] . ' hours'),
                     'is_interested'        => in_array($p->id, $myInterestIds),
                     'interest_status'      => $myStatuses[$p->id] ?? null,
                     'posted_date'          => $p->created_at->diffForHumans(),

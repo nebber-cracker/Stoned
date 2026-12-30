@@ -482,7 +482,7 @@ function openPromoteModal({ students, onPromote, container }) {
           <div class="gpm-alert__title">
             ${icon('award', 15)} Dual-Gate Requirements Verified
           </div>
-          <div>Each candidate has completed the required 600 hours of on-the-job training (including any accredited hours) and has at least <strong>1 submitted monthly evaluation</strong> with zero pending monthly evaluations. Promoting them updates their status to <strong>Graduate / Alumni</strong> and records them in the alumni network.</div>
+          <div>Each candidate has completed their required OJT hours (including any accredited hours) and has at least <strong>1 submitted monthly evaluation</strong> with zero pending monthly evaluations. Promoting them updates their status to <strong>Graduate / Alumni</strong> and records them in the alumni network.</div>
         </div>
 
         <div>
@@ -615,7 +615,7 @@ function showModal(s, container, onRefresh) {
   const programTitle = s.program || 'Bachelor of Science in Information Technology';
   const statusKey = s.approval_status === 'pending'
     ? 'pending'
-    : (s.status === 'Active OJT' ? 'ojt' : s.status === 'Completed 600hrs' ? 'active' : 'other');
+    : (s.status === 'Active OJT' ? 'ojt' : (s.status === 'Completed OJT' || s.status === 'Completed 600hrs') ? 'active' : 'other');
 
   // Standardized CHMSU Campus display
   const formatCampus = (raw) => {
@@ -872,7 +872,7 @@ function showModal(s, container, onRefresh) {
             </div>
             <div class="spm-readiness-banner__content">
               <h4 class="spm-readiness-banner__title" style="color:var(--text-primary);">Promotion Readiness: Ineligible</h4>
-              <p class="spm-readiness-banner__desc">${escapeHtml(s.ineligible_reason || 'Dual-gate requirements not fully met. Both 600 hours and submitted monthly evaluation(s) are required.')}</p>
+              <p class="spm-readiness-banner__desc">${escapeHtml(s.ineligible_reason || `Dual-gate requirements not fully met. Both ${s.ojt_required ?? 600} required hours and submitted monthly evaluation(s) are required.`)}</p>
             </div>
           </div>
         `}
@@ -1179,10 +1179,10 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
                    <span class="st-status-dot" style="background:#DC2626;"></span>
                    <span>Rejected</span>
                  </span>`
-              : (s.status === 'Completed 600hrs' || s.is_eligible_for_promotion)
+              : (s.status === 'Completed OJT' || s.status === 'Completed 600hrs' || s.is_eligible_for_promotion)
               ? `<span class="st-status-pill st-status-pill--completed">
                    <span class="st-status-dot"></span>
-                   <span>Completed 600hrs</span>
+                   <span>Completed ${s.ojt_required || 600}hrs</span>
                  </span>`
               : (s.status === 'Pending Evaluation' || (s.ojt_hours >= (s.ojt_required || 600) && s.evaluation_status !== 'submitted'))
                 ? `<span class="st-status-pill st-status-pill--eval">
@@ -1265,8 +1265,8 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
                 ? `<span class="st-status-pill st-status-pill--pending"><span class="st-status-dot"></span> Pending Approval</span>`
                 : s.approval_status === 'rejected'
                   ? `<span class="st-status-pill st-status-pill--rejected" style="background:#FEF2F2;border-color:#FECDD3;color:#DC2626;"><span class="st-status-dot" style="background:#DC2626;"></span> Rejected</span>`
-                  : (s.status === 'Completed 600hrs' || s.is_eligible_for_promotion)
-                  ? `<span class="st-status-pill st-status-pill--completed"><span class="st-status-dot"></span> Completed 600hrs</span>`
+                  : (s.status === 'Completed OJT' || s.status === 'Completed 600hrs' || s.is_eligible_for_promotion)
+                  ? `<span class="st-status-pill st-status-pill--completed"><span class="st-status-dot"></span> Completed ${s.ojt_required || 600}hrs</span>`
                   : (s.status === 'Pending Evaluation' || (totalCurriculumHrs >= (s.ojt_required || 600) && s.evaluation_status !== 'submitted'))
                     ? `<span class="st-status-pill st-status-pill--eval"><span class="st-status-dot"></span> Pending Evaluation</span>`
                     : s.status === 'Active OJT'
@@ -1526,7 +1526,7 @@ export default async function StudentsPage(container) {
             <option value="ojt_active">OJT Active</option>
             <option value="pending_evaluations">Pending Evaluations</option>
             <option value="pending_approval">Pending Approval</option>
-            <option value="completed_600hrs">Completed 600hrs</option>
+            <option value="completed_600hrs">Completed Required Hours</option>
           </select>
         </div>
         <div class="st-toolbar__right">

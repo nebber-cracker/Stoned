@@ -43,7 +43,8 @@ function getSupHours(t) {
 }
 
 function getSupCap(t) {
-  return Number(t?.supervisorRequiredHours ?? 100) || 100;
+  const val = t?.supervisorRequiredHours ?? t?.supervisor_required_hours;
+  return val !== undefined && val !== null && val !== '' ? Number(val) : 100;
 }
 
 function getSupRemaining(t) {
@@ -58,8 +59,9 @@ function isStudentEligible(t) {
   if (!t.isEligibleForSupervisorHours && t.status !== 'Active OJT') {
     return { ok: false, reason: t.status || 'Not Active OJT' };
   }
+  const cap = getSupCap(t);
   if (getSupRemaining(t) <= 0) {
-    return { ok: false, reason: 'Maxed (100/100h)' };
+    return { ok: false, reason: cap === 0 ? 'No coordinator hours (0h)' : `Maxed (${cap}/${cap}h)` };
   }
   return { ok: true, reason: null };
 }
@@ -132,7 +134,7 @@ export function openSupervisorHoursModal({
             </h3>
             <p style="margin:3px 0 0;font-size:0.78rem;color:rgba(255,255,255,0.88);">
               ${isBatch
-                ? 'Credit events, seminars, or orientations (100h Coordinator Allocation)'
+                ? 'Credit events, seminars, or orientations (Coordinator Allocation)'
                 : `${esc(student.name)} · ${esc(student.studentId || 'Active Trainee')}`}
             </p>
           </div>
@@ -164,7 +166,7 @@ export function openSupervisorHoursModal({
               <strong style="color:#0284C7;">${fmtHours(singleCurrent)} / ${singleCap} hrs (${fmtHours(singleRemaining)}h remaining)</strong>
             </div>
             <div style="height:8px;border-radius:99px;background:var(--border-default,#e2e8f0);overflow:hidden;">
-              <div style="height:100%;width:${Math.min(100, Math.round((singleCurrent / singleCap) * 100))}%;background:#0284C7;border-radius:99px;"></div>
+              <div style="height:100%;width:${singleCap > 0 ? Math.min(100, Math.round((singleCurrent / singleCap) * 100)) : 100}%;background:#0284C7;border-radius:99px;"></div>
             </div>
           </div>
 
@@ -447,7 +449,7 @@ export function openSupervisorHoursModal({
           );
           if (cappedStudents.length > 0) {
             capNotice.style.display = 'block';
-            capNotice.innerHTML = `<strong>${cappedStudents.length} trainee(s) near 100h cap:</strong> ${cappedStudents.slice(0, 3).map(s => `${esc(s.name)} (+${fmtHours(getSupRemaining(s))}h max)`).join(', ')}${cappedStudents.length > 3 ? ` and ${cappedStudents.length - 3} more` : ''} will be automatically capped at 100 coordinator hours.`;
+            capNotice.innerHTML = `<strong>${cappedStudents.length} trainee(s) near coordinator cap:</strong> ${cappedStudents.slice(0, 3).map(s => `${esc(s.name)} (+${fmtHours(getSupRemaining(s))}h max)`).join(', ')}${cappedStudents.length > 3 ? ` and ${cappedStudents.length - 3} more` : ''} will be automatically capped at their configured coordinator hours.`;
           } else {
             capNotice.style.display = 'none';
           }
@@ -556,12 +558,13 @@ export function openSupervisorHoursModal({
       previewEl.style.background = '#FEF2F2';
       previewEl.style.borderColor = '#FECACA';
       previewEl.style.color = '#991B1B';
-      previewEl.innerHTML = `<strong>Exceeds 100h limit:</strong> ${isDouble ? `${fmtHours(baseHrs)}h &times; 2 = <strong>${fmtHours(hrs)} hrs</strong>, but only` : 'Only'} <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in coordinator allocation.`;
+      previewEl.innerHTML = `<strong>Exceeds ${singleCap}h limit:</strong> ${isDouble ? `${fmtHours(baseHrs)}h &times; 2 = <strong>${fmtHours(hrs)} hrs</strong>, but only` : 'Only'} <strong>${fmtHours(singleRemaining)} hrs</strong> remaining in coordinator allocation.`;
     } else {
       previewEl.style.background = 'rgba(2,132,199,0.06)';
       previewEl.style.borderColor = 'rgba(2,132,199,0.2)';
       previewEl.style.color = '#0369A1';
-      previewEl.innerHTML = `Crediting <strong>+${fmtHours(hrs)} hrs</strong>${isDouble ? ` (${fmtHours(baseHrs)}h &times; 2 Double Hours)` : ''} &middot; Coordinator <strong>${fmtHours(singleCurrent)} &rarr; ${fmtHours(nextSup)} / ${singleCap} hrs</strong> &middot; Total OJT: <strong>${fmtHours(nextTotal)} / 600 hrs</strong>`;
+      const singleTotalCap = Number(student?.requiredHours ?? student?.required_hours ?? (singleCompanyCap + singleCap));
+      previewEl.innerHTML = `Crediting <strong>+${fmtHours(hrs)} hrs</strong>${isDouble ? ` (${fmtHours(baseHrs)}h &times; 2 Double Hours)` : ''} &middot; Coordinator <strong>${fmtHours(singleCurrent)} &rarr; ${fmtHours(nextSup)} / ${singleCap} hrs</strong> &middot; Total OJT: <strong>${fmtHours(nextTotal)} / ${singleTotalCap} hrs</strong>`;
     }
   }
 
@@ -768,7 +771,7 @@ export function openEditSupervisorHourModal({ student, entry, onSaved } = {}) {
       return;
     }
     if (effectiveHrs > maxAllowed) {
-      errEl.textContent = `Cannot exceed ${fmtHours(maxAllowed)} hrs for this entry (100h cap).`;
+      errEl.textContent = `Cannot exceed ${fmtHours(maxAllowed)} hrs for this entry (${supCap}h cap).`;
       errEl.style.display = 'block';
       return;
     }

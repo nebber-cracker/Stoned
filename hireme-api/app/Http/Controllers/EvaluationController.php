@@ -509,8 +509,10 @@ class EvaluationController extends Controller
                 }
             }
 
-            $storedRequired = (int) ($record?->required_hours ?? 0);
-            $requiredHours = ($storedRequired > 0 && $storedRequired <= 2000) ? $storedRequired : 600;
+            $fallbackRequired = \App\Services\OjtHourSettingsService::resolveForUser($student)['total_required_hours'];
+            $requiredHours = ($record && $record->required_hours !== null && (int) $record->required_hours >= 0 && (int) $record->required_hours <= 2000)
+                ? (int) $record->required_hours
+                : $fallbackRequired;
 
             $hasPlacement = $record !== null || $companyName !== null;
 
@@ -521,8 +523,7 @@ class EvaluationController extends Controller
             $totalCurriculumRendered = $completedHours + $accreditedHours;
 
             $isMidtermEligible = $hasPlacement && (
-                $totalCurriculumRendered >= 300 || 
-                ($requiredHours > 0 && $completedHours >= ($requiredHours * 0.5))
+                $requiredHours > 0 && $totalCurriculumRendered >= ($requiredHours * 0.5)
             );
 
             $isHoursCompleted = $hasPlacement && $requiredHours > 0 && (
@@ -825,7 +826,7 @@ class EvaluationController extends Controller
                 ->sum('hours_rendered');
         }
         $storedRequired = (int) ($record?->required_hours ?? 0);
-        $requiredHours  = ($storedRequired > 0 && $storedRequired <= 2000) ? $storedRequired : 600;
+        $requiredHours  = ($storedRequired > 0 && $storedRequired <= 2000) ? $storedRequired : \App\Services\OjtHourSettingsService::resolveForUser($student)['total_required_hours'];
         $isHoursCompleted = $requiredHours > 0 && (
             $completedHours >= $requiredHours || in_array($record?->status, ['completed', 'finished'], true)
         );
@@ -1022,7 +1023,7 @@ class EvaluationController extends Controller
                     ->where('ojt_record_id', $record->id)
                     ->sum('hours_rendered');
             }
-            $requiredHours  = (int) ($record?->required_hours ?? 600);
+            $requiredHours  = (int) ($record?->required_hours ?: \App\Services\OjtHourSettingsService::resolveForUser($student)['total_required_hours']);
 
             // Check if student already has a pending evaluation for this exact month
             $hasPendingForMonth = $student->studentEvaluations
@@ -1192,7 +1193,7 @@ class EvaluationController extends Controller
                 ],
                 'ojt'                => [
                     'completed_hours'=> (float) ($evaluation->ojtRecord?->completed_hours ?? 0),
-                    'required_hours' => (int) ($evaluation->ojtRecord?->required_hours ?? 600),
+                    'required_hours' => (int) ($evaluation->ojtRecord?->required_hours ?: \App\Services\OjtHourSettingsService::resolveForUser($evaluation->student ?? null)['total_required_hours']),
                 ],
                 'categories'         => $groupedAnswers,
             ],
@@ -1241,7 +1242,7 @@ class EvaluationController extends Controller
                     ],
                     'posting_title'    => $e->ojtPosting?->title ?? 'OJT Position',
                     'completed_hours'  => (float) ($record?->completed_hours ?? 0),
-                    'required_hours'   => (int) ($record?->required_hours ?? 600),
+                    'required_hours'   => (int) ($record?->required_hours ?: \App\Services\OjtHourSettingsService::resolveForUser($e->student)['total_required_hours']),
                 ];
             });
 
@@ -1304,7 +1305,7 @@ class EvaluationController extends Controller
                 ],
                 'ojt'             => [
                     'completed_hours' => (float) ($record?->completed_hours ?? 0),
-                    'required_hours'  => (int) ($record?->required_hours ?? 600),
+                    'required_hours'  => (int) ($record?->required_hours ?: \App\Services\OjtHourSettingsService::resolveForUser($evaluation->student)['total_required_hours']),
                     'start_date'      => $record?->start_date?->format('M d, Y'),
                     'end_date'        => $record?->end_date?->format('M d, Y'),
                 ],
@@ -1471,11 +1472,13 @@ class EvaluationController extends Controller
                     ->sum('credited_hours');
             }
             $totalCurriculumHours = $completedHours + $accreditedHours;
-            $requiredHours = (int) ($evaluation->ojtRecord?->required_hours ?? 600);
+            $studentUser = User::with('studentProfile')->find($evaluation->student_user_id);
+            $fallbackReq = \App\Services\OjtHourSettingsService::resolveForUser($studentUser)['total_required_hours'];
+            $requiredHours = (int) ($evaluation->ojtRecord?->required_hours ?? 0);
             if ($requiredHours <= 0) {
-                $requiredHours = 600;
+                $requiredHours = $fallbackReq;
             }
-            $isHoursComplete = ($totalCurriculumHours >= 600) || ($requiredHours > 0 && $totalCurriculumHours >= $requiredHours);
+            $isHoursComplete = ($requiredHours > 0 && $totalCurriculumHours >= $requiredHours);
 
             // If trainee completed required curriculum hours (logged + accredited) and no evaluations are pending, mark ojtRecord completed
             if ($evaluation->ojtRecord && $isHoursComplete && $pendingCount === 0) {

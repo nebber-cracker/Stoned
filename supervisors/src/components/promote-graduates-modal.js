@@ -96,7 +96,7 @@ export function openPromoteGraduatesModal({ students = [], onPromoted } = {}) {
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                     <span style="font-size:0.72rem;font-weight:700;color:#0369a1;background:rgba(2,132,199,0.1);padding:3px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;">
-                      ${icon('checkCircle', 11)} ${Number(st.totalCurriculumHours ?? st.completedHours ?? 0)}h / ${st.requiredHours || 600}h
+                      ${icon('checkCircle', 11)} ${Number(st.totalCurriculumHours ?? st.completedHours ?? 0)}h / ${st.requiredHours ?? st.required_hours ?? 600}h
                     </span>
                     <span style="font-size:0.72rem;font-weight:700;color:#047857;background:rgba(16,185,129,0.12);padding:3px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;">
                       ${st.evaluation_score != null
@@ -110,7 +110,7 @@ export function openPromoteGraduatesModal({ students = [], onPromoted } = {}) {
           </div>
         ` : `
           <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px;color:#991b1b;font-size:0.84rem;font-weight:600;">
-            None of the selected students currently meet both graduation requirements (600 OJT hours + submitted monthly evaluation with no pending monthly evaluations).
+            None of the selected students currently meet both graduation requirements (required OJT hours + submitted monthly evaluation with no pending monthly evaluations).
           </div>
         `}
 

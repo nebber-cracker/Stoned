@@ -13,6 +13,7 @@ import { openReviewPullOutModal } from '../components/review-pullout-modal.js';
 import { openScheduleRequestModal } from '../components/schedule-request-modal.js';
 import { openEditSupervisorHourModal, openDeleteSupervisorHourConfirm } from '../components/supervisor-hours-modal.js';
 import { openPromoteGraduatesModal } from '../components/promote-graduates-modal.js';
+import { openOjtHoursSettingsModal } from '../components/ojt-hours-settings-modal.js';
 import { openDtrPrintModal } from '@shared/dtr-print-modal.js';
 import { showToast } from '../components/ui-feedback.js';
 
@@ -325,6 +326,9 @@ export default function traineesPage(container) {
         </button>
         <button class="btn btn--outline btn--sm" onclick="location.hash='/map'">
           ${icon('map', 15)} <span>Trainee Map</span>
+        </button>
+        <button class="btn btn--outline btn--sm" id="ojt-hours-settings-btn" title="Customize required OJT hours for your program and campus">
+          ${icon('clock', 15)} <span id="ojt-hours-settings-label">Required Hours</span>
         </button>
         <button class="btn btn--outline btn--sm tr2-btn-emerald" id="batch-assign-packet-btn" title="Batch assign OJT requirements packet to multiple or all students in one click">
           ${icon('clipboardCheck', 15)} <span>Batch Packet</span>
@@ -866,6 +870,31 @@ export default function traineesPage(container) {
     });
   }
 
+  // Required Hours Settings (strictly coordinator's own program + campus)
+  const ojtHoursBtn = container.querySelector('#ojt-hours-settings-btn');
+  const ojtHoursLabel = container.querySelector('#ojt-hours-settings-label');
+  const refreshHoursBadge = async () => {
+    try {
+      const hRes = await apiGet('/supervisor/ojt-hour-settings');
+      const eff = hRes?.data?.effective;
+      if (eff && ojtHoursLabel) {
+        ojtHoursLabel.textContent = `Required: ${eff.total_required_hours}h`;
+        ojtHoursBtn.title = `${eff.company_required_hours}h company + ${eff.supervisor_required_hours}h coordinator (${hRes.data.has_override ? 'Custom Override' : 'Global Default'})`;
+      }
+    } catch { /* non-blocking */ }
+  };
+  refreshHoursBadge();
+  if (ojtHoursBtn) {
+    ojtHoursBtn.addEventListener('click', () => {
+      openOjtHoursSettingsModal({
+        onUpdated: () => {
+          refreshHoursBadge();
+          loadTrainees(true);
+        },
+      });
+    });
+  }
+
   // Floating bar Trigger Assign button
   const batchTriggerBtn = container.querySelector('#tr2-batch-trigger-btn');
   if (batchTriggerBtn) {
@@ -1104,10 +1133,10 @@ export default function traineesPage(container) {
     // Rows rendering (8 Columns)
     tbody.innerHTML = pageData.map(t => {
       const init = initials(t.name);
-      const targetHours = (t.requiredHours && t.requiredHours > 0) ? t.requiredHours : 600;
-      const pct  = (targetHours > 0 && t.completedHours > 0)
-        ? Math.min(100, Math.round((t.completedHours / targetHours) * 100))
-        : 0;
+      const targetHours = (t.requiredHours !== undefined && t.requiredHours !== null && Number.isFinite(Number(t.requiredHours))) ? Number(t.requiredHours) : 600;
+      const pct  = targetHours > 0
+        ? (t.completedHours > 0 ? Math.min(100, Math.round((t.completedHours / targetHours) * 100)) : 0)
+        : 100;
       const barColor = BAR_COLOR(pct);
       const badgeCfg = STATUS_BADGES[t.status] || { cls: 'tr2-badge--undeployed', text: t.status };
 
@@ -1640,16 +1669,18 @@ export default function traineesPage(container) {
               </div>
             ` : ''}
 
-            <!-- Hours Progress (500h Company + 100h Supervisor = 600h Total) -->
+            <!-- Hours Progress (Company DTR + Coordinator = Total Required) -->
             ${(() => {
               const compHrs = Number(t.companyHours ?? t.completedHours ?? 0);
-              const compCap = Number(t.companyRequiredHours ?? 500) || 500;
-              const compPct = Math.min(100, Math.round((compHrs / compCap) * 100));
+              const compCapRaw = t.companyRequiredHours ?? t.company_required_hours;
+              const compCap = (compCapRaw !== undefined && compCapRaw !== null && compCapRaw !== '') ? Number(compCapRaw) : 500;
+              const compPct = compCap > 0 ? Math.min(100, Math.round((compHrs / compCap) * 100)) : 100;
               const supHrs = Number(t.supervisorHours ?? 0);
-              const supCap = Number(t.supervisorRequiredHours ?? 100) || 100;
-              const supPct = Math.min(100, Math.round((supHrs / supCap) * 100));
+              const supCapRaw = t.supervisorRequiredHours ?? t.supervisor_required_hours;
+              const supCap = (supCapRaw !== undefined && supCapRaw !== null && supCapRaw !== '') ? Number(supCapRaw) : 100;
+              const supPct = supCap > 0 ? Math.min(100, Math.round((supHrs / supCap) * 100)) : 100;
               const supRem = Math.max(0, Number((supCap - supHrs).toFixed(2)));
-              const canAddSup = Boolean(t.isEligibleForSupervisorHours || t.status === 'Active OJT') && supRem > 0;
+              const canAddSup = Boolean(t.isEligibleForSupervisorHours || t.status === 'Active OJT') && supCap > 0 && supRem > 0;
               return `
                 <div class="tr2-modal-prog" style="background:var(--bg-secondary);padding:18px 20px;border-radius:14px;margin-bottom:20px;border:1px solid var(--border-default);">
                   <div class="tr2-modal-prog__labels" style="margin-bottom:8px;">
@@ -1682,7 +1713,7 @@ export default function traineesPage(container) {
                         <div class="tr2-prog-fill" style="width:${supPct}%;background:#0284C7;"></div>
                       </div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <span style="font-size:0.71rem;color:var(--text-tertiary);">${supRem > 0 ? `${fmtHrs(supRem)}h remaining` : '100h completed'}</span>
+                        <span style="font-size:0.71rem;color:var(--text-tertiary);">${supCap === 0 ? 'No coordinator hours (0h)' : (supRem > 0 ? `${fmtHrs(supRem)}h remaining` : `${supCap}h completed`)}</span>
                         ${canAddSup ? `
                           <a
                             href="#/map"

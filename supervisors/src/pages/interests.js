@@ -1672,7 +1672,7 @@ function showBatchEndorsementModal(selectedIds, slot, students, body, bd, allInt
   const companyAddress = slot.location || slot.full_address || 'Negros Occidental, Philippines';
   const contactName    = slot.contact_name || 'The Internship Director / Human Resources Management';
   const posting        = slot.title || slot.slotTitle || 'OJT Industry Trainee';
-  const duration       = slot.duration || '600 Hours';
+  const duration       = slot.duration || 'Standard Required Hours';
 
   // Supervisor info from local storage
   let supervisorUser = {};
@@ -1770,7 +1770,7 @@ function showBatchEndorsementModal(selectedIds, slot, students, body, bd, allInt
                 <label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:4px;">
                   Special Coordinator Remarks / Instructions (Optional)
                 </label>
-                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for 600 hours standard OJT. Orientation completed." value="" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
+                <input type="text" id="el-input-notes" placeholder="e.g. Cleared for required OJT hours. Orientation completed." value="" class="form-input" style="font-size:0.84rem;padding:7px 10px;" />
               </div>
             </div>
 
@@ -2067,7 +2067,7 @@ function showEndorsementUploadModal(interestId, slot, students, body, bd, allInt
   const companyAddress = slot.location || slot.full_address || 'Negros Occidental, Philippines';
   const contactName    = slot.contact_name || 'The Internship Director / Human Resources Management';
   const posting        = slot.title || slot.slotTitle || 'OJT Industry Trainee';
-  const duration       = slot.duration || '600 Hours';
+  const duration       = slot.duration || 'Standard Required Hours';
   const hasExisting    = !!record?.endorsement_letter;
   const existingUrl    = record?.endorsement_letter_url || null;
 

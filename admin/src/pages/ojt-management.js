@@ -1249,10 +1249,10 @@ export default async function OjtManagementPage(container) {
     // 3. Hours Completion Milestone Progress
     const hh = res.hoursHistogram || {};
     const milestoneDefs = [
-      { key: '0-25%', phase: 'Phase 1', range: '0–150 hrs', label: 'Early Stage', desc: 'Workplace onboarding & initial orientation logging' },
-      { key: '25-50%', phase: 'Phase 2', range: '151–300 hrs', label: 'In Progress', desc: 'Core operational duties & daily supervisor verification' },
-      { key: '50-75%', phase: 'Phase 3', range: '301–450 hrs', label: 'Advanced', desc: 'Ongoing monthly competency evaluations & technical synthesis' },
-      { key: '75-100%', phase: 'Phase 4', range: '451–600 hrs', label: 'Near Completion', desc: 'Final deliverables, exit clearance & certificate signoff' },
+      { key: '0-25%', phase: 'Phase 1', range: '0–25%', label: 'Early Stage', desc: 'Workplace onboarding & initial orientation logging' },
+      { key: '25-50%', phase: 'Phase 2', range: '26–50%', label: 'In Progress', desc: 'Core operational duties & daily supervisor verification' },
+      { key: '50-75%', phase: 'Phase 3', range: '51–75%', label: 'Advanced', desc: 'Ongoing monthly competency evaluations & technical synthesis' },
+      { key: '75-100%', phase: 'Phase 4', range: '76–100%', label: 'Near Completion', desc: 'Final deliverables, exit clearance & certificate signoff' },
     ];
     const totalWithHours = Object.values(hh).reduce((a, b) => a + b, 0) || 1;
 
@@ -1262,11 +1262,11 @@ export default async function OjtManagementPage(container) {
           <div class="ojt-chart-card__icon">${icon('clock', 16)}</div>
           <div>
             <h3 class="ojt-chart-card__title">Hours Completion Milestones</h3>
-            <p class="ojt-chart-card__subtitle">Progression toward 600-hour graduation requirement</p>
+            <p class="ojt-chart-card__subtitle">Progression toward configured required OJT hours</p>
           </div>
         </div>
         <span class="ojt-chart-card__badge">
-          ${icon('target', 12)} 600h Target
+          ${icon('target', 12)} Configured Target
         </span>
       </div>
       <div class="ojt-chart-card__body">

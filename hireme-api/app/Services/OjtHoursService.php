@@ -74,14 +74,24 @@ class OjtHoursService
                 ->latest('id')
                 ->first();
 
+            $resolvedTarget = OjtHourSettingsService::resolveForUser($student);
+            $accredited = (float) OjtPullOutRequest::where('student_user_id', $student->id)
+                ->where('status', 'approved')
+                ->sum('credited_hours');
+            $split = OjtHourSettingsService::computeEffectiveSplitForTarget(
+                $resolvedTarget['company_required_hours'],
+                $resolvedTarget['supervisor_required_hours'],
+                $accredited
+            );
+
             $record = OjtRecord::create([
                 'user_id'                   => $student->id,
                 'company_name'              => $activeInterest?->posting?->company_name ?? 'Host Training Establishment',
                 'location'                  => $activeInterest?->posting?->location ?? '',
                 'start_date'                => $activeInterest?->ojt_start_date ?? now()->toDateString(),
-                'required_hours'            => self::TOTAL_REQUIRED_HOURS,
-                'company_required_hours'    => self::COMPANY_REQUIRED_HOURS,
-                'supervisor_required_hours' => self::SUPERVISOR_REQUIRED_HOURS,
+                'required_hours'            => $split['required_hours'],
+                'company_required_hours'    => $split['company_required_hours'],
+                'supervisor_required_hours' => $split['supervisor_required_hours'],
                 'company_hours'             => 0,
                 'supervisor_hours'          => 0,
                 'completed_hours'           => 0,
@@ -98,15 +108,20 @@ class OjtHoursService
     public function getStudentSummary(User $student): array
     {
         $record = OjtRecord::where('user_id', $student->id)->first();
-        $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
-        $compCap = (float) ($record?->company_required_hours ?: self::COMPANY_REQUIRED_HOURS);
-        $totalCap = (float) ($record?->required_hours ?: ($compCap + $supCap));
+        $resolved = OjtHourSettingsService::resolveForUser($student);
+        $supCap = ($record && $record->supervisor_required_hours !== null)
+            ? (float) $record->supervisor_required_hours
+            : (float) $resolved['supervisor_required_hours'];
+        $compCap = ($record && $record->company_required_hours !== null)
+            ? (float) $record->company_required_hours
+            : (float) $resolved['company_required_hours'];
+        $totalCap = ($record && $record->required_hours !== null && (int) $record->required_hours > 0)
+            ? (float) $record->required_hours
+            : ($compCap + $supCap);
 
         $supHours = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
-        $supHours = min($supCap, $supHours);
-
         $compHours = round((float) ($record?->company_hours ?? 0), 2);
-        $totalHours = round(min($totalCap, $compHours + $supHours), 2);
+        $totalHours = round($compHours + $supHours, 2);
 
         return [
             'company_hours'              => $compHours,
@@ -125,25 +140,32 @@ class OjtHoursService
     public function syncSupervisorHours(User $student, ?OjtRecord $lockedRecord = null): array
     {
         $record = $lockedRecord ?? OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
+        $resolved = OjtHourSettingsService::resolveForUser($student);
 
-        $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
-        $compCap = (float) ($record?->company_required_hours ?: self::COMPANY_REQUIRED_HOURS);
-        $totalCap = (float) ($record?->required_hours ?: ($compCap + $supCap));
+        $supCap = ($record && $record->supervisor_required_hours !== null)
+            ? (float) $record->supervisor_required_hours
+            : (float) $resolved['supervisor_required_hours'];
+        $compCap = ($record && $record->company_required_hours !== null)
+            ? (float) $record->company_required_hours
+            : (float) $resolved['company_required_hours'];
+        $totalCap = ($record && $record->required_hours !== null && (int) $record->required_hours > 0)
+            ? (float) $record->required_hours
+            : ($compCap + $supCap);
 
         $rawSupSum = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
-        $supHours = min($supCap, max(0.0, $rawSupSum));
+        $supHours = max(0.0, $rawSupSum);
 
         if ($record) {
-            $compHours = min($compCap, max(0.0, round((float) ($record->company_hours ?? 0), 2)));
-            $totalHours = round(min($totalCap, $compHours + $supHours), 2);
+            $compHours = max(0.0, round((float) ($record->company_hours ?? 0), 2));
+            $totalHours = round($compHours + $supHours, 2);
 
             $record->supervisor_hours = $supHours;
             $record->company_hours = $compHours;
             $record->completed_hours = $totalHours;
-            if (!$record->company_required_hours) {
+            if ($record->company_required_hours === null) {
                 $record->company_required_hours = (int) $compCap;
             }
-            if (!$record->supervisor_required_hours) {
+            if ($record->supervisor_required_hours === null) {
                 $record->supervisor_required_hours = (int) $supCap;
             }
             $record->save();
@@ -233,7 +255,10 @@ class OjtHoursService
 
         $result = DB::transaction(function () use ($supervisor, $student, $requestedHours, $baseHours, $isDouble, $title, $reason, $activityDate) {
             $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
-            $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
+            $resolved = OjtHourSettingsService::resolveForUser($student);
+            $supCap = ($record && $record->supervisor_required_hours !== null)
+                ? (float) $record->supervisor_required_hours
+                : (float) $resolved['supervisor_required_hours'];
             $currentSup = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
             $remaining = max(0.0, round($supCap - $currentSup, 2));
 
@@ -340,7 +365,10 @@ class OjtHoursService
 
             $outcome = DB::transaction(function () use ($supervisor, $student, $requestedHours, $baseHours, $isDouble, $title, $reason, $activityDate, $batchId) {
                 $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
-                $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
+                $resolved = OjtHourSettingsService::resolveForUser($student);
+                $supCap = ($record && $record->supervisor_required_hours !== null)
+                    ? (float) $record->supervisor_required_hours
+                    : (float) $resolved['supervisor_required_hours'];
                 $currentSup = round((float) SupervisorHourLog::where('student_user_id', $student->id)->sum('hours'), 2);
                 $remaining = max(0.0, round($supCap - $currentSup, 2));
 
@@ -437,7 +465,7 @@ class OjtHoursService
 
         $parts = ["Credited hours to {$totalAppliedCount} trainee(s)"];
         if (count($capped) > 0) {
-            $parts[] = count($capped) . ' capped at 100h limit';
+            $parts[] = count($capped) . ' capped at coordinator limit';
         }
         if (count($skipped) > 0) {
             $parts[] = count($skipped) . ' skipped';
@@ -482,7 +510,10 @@ class OjtHoursService
 
         $result = DB::transaction(function () use ($supervisor, $student, $entry, $newHours, $newBaseHours, $newIsDouble, $newTitle, $newReason, $newDate) {
             $record = OjtRecord::where('user_id', $student->id)->lockForUpdate()->first();
-            $supCap = (float) ($record?->supervisor_required_hours ?: self::SUPERVISOR_REQUIRED_HOURS);
+            $resolved = OjtHourSettingsService::resolveForUser($student);
+            $supCap = ($record && $record->supervisor_required_hours !== null)
+                ? (float) $record->supervisor_required_hours
+                : (float) $resolved['supervisor_required_hours'];
 
             $otherHours = round((float) SupervisorHourLog::where('student_user_id', $student->id)
                 ->where('id', '!=', $entry->id)

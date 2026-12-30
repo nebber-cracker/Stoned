@@ -350,16 +350,28 @@ class OjtScheduleService
             ];
         }
 
-        // Fixed university curriculum target: 600 hours less accredited hours from prior approved pull-outs
-        $curriculumTarget = 600;
+        // Dynamic curriculum target (global default or program/campus override) less accredited hours from prior approved pull-outs
+        $resolvedTarget   = OjtHourSettingsService::resolveForUser($student);
+        $curriculumTarget = $resolvedTarget['total_required_hours'];
         $accreditedHours  = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $student->id)
             ->where('status', 'approved')
             ->sum('credited_hours');
+        $split = OjtHourSettingsService::computeEffectiveSplitForTarget(
+            $resolvedTarget['company_required_hours'],
+            $resolvedTarget['supervisor_required_hours'],
+            $accreditedHours
+        );
 
         $existingRequired = (int) ($record?->required_hours ?? 0);
         $requiredHours    = ($existingRequired > 0 && $existingRequired <= 2000)
             ? $existingRequired
-            : max(0, $curriculumTarget - $accreditedHours);
+            : $split['required_hours'];
+        $companyRequiredHours = ($record && $record->company_required_hours !== null)
+            ? (int) $record->company_required_hours
+            : $split['company_required_hours'];
+        $supervisorRequiredHours = ($record && $record->supervisor_required_hours !== null)
+            ? (int) $record->supervisor_required_hours
+            : $split['supervisor_required_hours'];
 
         $scheduleDays = $payload['schedule_days'] ?? $record?->schedule_days ?? $interest?->schedule_days ?? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
         if (!is_array($scheduleDays) || empty($scheduleDays)) {
@@ -492,6 +504,12 @@ class OjtScheduleService
             'max_overtime_hours'   => $maxOt,
             'estimated_end_date'   => $estimatedEndDate,
         ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('ojt_records', 'company_required_hours')) {
+            $recordData['company_required_hours'] = $companyRequiredHours;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('ojt_records', 'supervisor_required_hours')) {
+            $recordData['supervisor_required_hours'] = $supervisorRequiredHours;
+        }
         if ($hasRecordConfirmCol) {
             $recordData['schedule_confirmed_at'] = $now;
         }

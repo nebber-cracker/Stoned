@@ -47,6 +47,15 @@ function handleMutationInvalidation(path) {
       '/supervisor/pull-out-requests*',
       '/supervisor/schedule-requests*'
     ]);
+  } else if (p.includes('/ojt-hour-settings')) {
+    apiCache.invalidate([
+      '/supervisor/ojt-hour-settings*',
+      '/supervisor/trainees*',
+      '/supervisor/monitoring*',
+      '/supervisor/evaluations*',
+      '/supervisor/dashboard*',
+      '/supervisor/analytics*'
+    ]);
   } else if (p.includes('/supervisor-hours') || p.includes('/trainees') || p.includes('/evaluat') || p.includes('/students') || p.includes('/import')) {
     apiCache.invalidate([
       '/supervisor/evaluations*',

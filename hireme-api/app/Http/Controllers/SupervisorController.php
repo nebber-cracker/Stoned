@@ -211,9 +211,10 @@ class SupervisorController extends Controller
             // Re-derive required hours from the posting if the stored value looks
             // corrupted (old FILTER_SANITIZE_NUMBER_INT bug made "5 months (800 hours)" → 5800)
             $storedRequired = (int) ($record?->required_hours ?? 0);
+            $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($i->student);
             $requiredHours  = ($storedRequired > 0 && $storedRequired <= 2000)
                 ? $storedRequired
-                : $this->parseRequiredHours($i->posting?->duration ?? null, 600);
+                : $this->parseRequiredHours($i->posting?->duration ?? null, $resolvedTarget['total_required_hours']);
 
             return [
                 'id'             => $i->id,
@@ -250,7 +251,7 @@ class SupervisorController extends Controller
                         ->where('ojt_record_id', $record->id)
                         ->sum('hours_rendered');
                 }
-                $requiredHours = (int) ($record->required_hours ?? 600);
+                $requiredHours = $record->required_hours !== null ? (int) $record->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($i->student)['total_required_hours'];
                 return [
                     'id'        => $i->student->id,
                     'name'      => $i->student->name ?? '—',
@@ -370,7 +371,7 @@ class SupervisorController extends Controller
                         'department'      => $i->posting->department,
                         'industry'        => $i->posting->industry,
                         'location'        => $i->posting->location,
-                        'duration'        => $i->posting->duration ?? '600 Hours',
+                        'duration'        => $i->posting->duration ?? (\App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'] . ' Hours'),
                         'contact_name'    => $i->posting->contact_name,
                         'contact_phone'   => $i->posting->contact_phone,
                         'company_color'   => $i->posting->company_color,
@@ -1033,20 +1034,23 @@ class SupervisorController extends Controller
             $supervisorName = $record?->supervisor_name ?? null;
             $companyAddress = $record?->location ?? $posting?->location ?? null;
 
+            $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($student);
             $storedRequired = (int) ($record?->required_hours ?? 0);
             $requiredHours  = ($storedRequired > 0 && $storedRequired <= 2000)
                 ? $storedRequired
-                : $this->parseRequiredHours($posting?->duration ?? null, 600);
-            $companyRequiredHours = (int) ($record?->company_required_hours ?? 500);
-            $supervisorRequiredHours = (int) ($record?->supervisor_required_hours ?? 100);
+                : $this->parseRequiredHours($posting?->duration ?? null, $resolvedTarget['total_required_hours']);
+            $companyRequiredHours = ($record && $record->company_required_hours !== null)
+                ? (int) $record->company_required_hours
+                : (int) $resolvedTarget['company_required_hours'];
+            $supervisorRequiredHours = ($record && $record->supervisor_required_hours !== null)
+                ? (int) $record->supervisor_required_hours
+                : (int) $resolvedTarget['supervisor_required_hours'];
 
             $studentSupLogs = $supLogsByStudent->get($student->id, collect());
-            $supervisorHours = round(min(
-                (float) $supervisorRequiredHours,
-                (float) ($record?->supervisor_hours ?? $studentSupLogs->sum('hours'))
-            ), 2);
+            // Keep true logged supervisor hours intact even if the cap was lowered afterward
+            $supervisorHours = round((float) ($record?->supervisor_hours ?? $studentSupLogs->sum('hours')), 2);
             if ($studentSupLogs->isNotEmpty() && $supervisorHours == 0.0) {
-                $supervisorHours = round(min((float) $supervisorRequiredHours, (float) $studentSupLogs->sum('hours')), 2);
+                $supervisorHours = round((float) $studentSupLogs->sum('hours'), 2);
             }
 
             $hasPlacement   = $record !== null || $companyName !== null;
@@ -1479,8 +1483,9 @@ class SupervisorController extends Controller
                     $completedHours = $logsSum;
                 }
             }
-            $requiredHours = (int) ($ojt?->required_hours ?? 600);
-            if ($requiredHours <= 0) $requiredHours = 600;
+            $fallbackReq = \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'];
+            $requiredHours = (int) ($ojt?->required_hours ?? 0);
+            if ($requiredHours <= 0) $requiredHours = $fallbackReq;
 
             // Evaluations calculation
             $submittedEvals = $evals->where('status', 'submitted');
@@ -1723,8 +1728,8 @@ class SupervisorController extends Controller
                     'location'         => $user->ojtRecord?->location ?? '—',
                     'start_date'       => $user->ojtRecord?->start_date ? Carbon::parse($user->ojtRecord->start_date)->format('M d, Y') : '—',
                     'end_date'         => $user->ojtRecord?->end_date ? Carbon::parse($user->ojtRecord->end_date)->format('M d, Y') : '—',
-                    'completed_hours'  => (float) ($user->ojtRecord?->completed_hours ?? 600),
-                    'required_hours'   => (int) ($user->ojtRecord?->required_hours ?? 600),
+                    'completed_hours'  => (float) ($user->ojtRecord?->completed_hours ?? 0),
+                    'required_hours'   => ($user->ojtRecord && $user->ojtRecord->required_hours !== null) ? (int) $user->ojtRecord->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'],
                     'shift'            => ($user->ojtRecord?->shift_start && $user->ojtRecord?->shift_end)
                                             ? "{$user->ojtRecord->shift_start} — {$user->ojtRecord->shift_end}"
                                             : '8:00 AM — 5:00 PM',
@@ -1799,7 +1804,8 @@ class SupervisorController extends Controller
                         : ($user ? TimeLog::where('user_id', $user->id)->sum('hours_rendered') : 0);
                     $completed = $logsSum > 0 ? $logsSum : ($record?->completed_hours ?? 0);
                 }
-                $required  = $record?->required_hours ?? max(0, 600 - $accredited);
+                $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($user);
+                $required  = ($record && $record->required_hours !== null) ? (int) $record->required_hours : max(0, $resolvedTarget['total_required_hours'] - $accredited);
 
                 $name     = $user?->name ?? 'Unknown';
                 $initials = collect(explode(' ', $name))
@@ -1816,7 +1822,7 @@ class SupervisorController extends Controller
                     'completedHours'  => (float) $completed,
                     'requiredHours'   => (float) $required,
                     'accreditedHours' => $accredited,
-                    'curriculumTarget'=> 600,
+                    'curriculumTarget'=> $resolvedTarget['total_required_hours'],
                     'status'          => $record?->status === 'flagged' ? 'flagged' : 'active',
                     'flag'           => null,
                     'lastSeen'       => $lastLog ? (function () use ($lastLog) {
@@ -1973,8 +1979,9 @@ class SupervisorController extends Controller
                     ? (float) TimeLog::where('ojt_record_id', $record->id)->sum('hours_rendered')
                     : (float) TimeLog::where('user_id', $i->student->id)->sum('hours_rendered');
             }
-            $required = (int) ($record?->required_hours ?? max(0, 600 - $accredited));
-            $pct = $required > 0 ? min(100, round(($completed / $required) * 100)) : 0;
+            $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($i->student);
+            $required = ($record && $record->required_hours !== null) ? (int) $record->required_hours : max(0, $resolvedTarget['total_required_hours'] - $accredited);
+            $pct = $required > 0 ? min(100, round(($completed / $required) * 100)) : ($record ? 100 : 0);
             return [
                 'id'              => $i->student?->id,
                 'name'            => $i->student?->name ?? '—',
@@ -1985,7 +1992,7 @@ class SupervisorController extends Controller
                 'completedHours'  => $completed,
                 'requiredHours'   => $required,
                 'accreditedHours' => $accredited,
-                'curriculumTarget'=> 600,
+                'curriculumTarget'=> $resolvedTarget['total_required_hours'],
                 'pct'             => $pct,
                 'status'          => $record?->status === 'flagged' ? 'flagged' : ($pct >= 100 ? 'completed' : 'active'),
                 'startDate'       => $record?->start_date?->format('M d, Y') ?? 'Feb 02, 2026',
@@ -2121,19 +2128,20 @@ class SupervisorController extends Controller
      * NEVER use FILTER_SANITIZE_NUMBER_INT — it concatenates ALL digit sequences
      * (e.g. "5 months (800 hours)" → "5800").
      */
-    private function parseRequiredHours(?string $duration, int $default = 600): int
+    private function parseRequiredHours(?string $duration, ?int $default = null): int
     {
+        $fallback = $default ?? \App\Services\OjtHourSettingsService::getGlobal()['total_required_hours'];
         if ($duration) {
             // Match explicit hours: "600 hours", "486 hrs", "(600 hours)", "/ 600 hrs"
             if (preg_match('/(\d+)\s*h(?:ours?|rs?)/i', $duration, $m)) {
-                return (int) $m[1] ?: $default;
+                return (int) $m[1] ?: $fallback;
             }
             // Plain number string: "800"
             if (preg_match('/^\s*(\d+)\s*$/', trim($duration), $m)) {
-                return (int) $m[1] ?: $default;
+                return (int) $m[1] ?: $fallback;
             }
         }
-        return $default;
+        return $fallback;
     }
 
     /**
@@ -3167,7 +3175,7 @@ class SupervisorController extends Controller
                 'key'         => 'final_clearance',
                 'items'       => [
                     'Certificate of OJT Completion from Host Company',
-                    'Final Daily Time Record (600 Hours Completed)',
+                    'Final Daily Time Record (Required Hours Completed)',
                     'Host Company Supervisor Final Performance Evaluation',
                     'Comprehensive OJT Narrative / Capstone Report',
                     'Student Practicum Exit Survey / Clearance Form',

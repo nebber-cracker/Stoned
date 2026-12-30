@@ -58,12 +58,13 @@ class StudentController extends Controller
                 // Extract explicit hours from duration string (e.g. "5 months (600 hours)" → 600).
                 // NEVER use FILTER_SANITIZE_NUMBER_INT — it concatenates ALL digit sequences,
                 // turning "5 months (600 hours)" into 5600.
-                $totalHours = 600; // default (minimum institutional curriculum requirement)
+                $globalDefaultHours = \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'];
+                $totalHours = $globalDefaultHours;
                 if ($p->duration) {
                     if (preg_match('/(\d+)\s*h(?:ours?|rs?)/i', $p->duration, $m)) {
-                        $totalHours = (int) $m[1] ?: 600;
+                        $totalHours = (int) $m[1] ?: $globalDefaultHours;
                     } elseif (preg_match('/^\s*(\d+)\s*$/', trim($p->duration), $m)) {
-                        $totalHours = (int) $m[1] ?: 600;
+                        $totalHours = (int) $m[1] ?: $globalDefaultHours;
                     }
                 }
                 // Get hours from time logs
@@ -115,13 +116,16 @@ class StudentController extends Controller
                 'icon'  => 'briefcase',
             ]);
 
-        // Curriculum requirement: 600 hours (less any credited hours from approved pull-outs)
+        // Curriculum requirement: dynamic global/program target (less credited hours from approved pull-outs)
+        $resolvedTarget = \App\Services\OjtHourSettingsService::resolveForUser($user);
         $accreditedHours = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $user->id)
             ->where('status', 'approved')
             ->sum('credited_hours');
-        $effectiveRequired = (int) ($ojt?->required_hours ?? ($ojtDeployment['requiredHours'] ?? max(0, 600 - (int) $accreditedHours)));
-        if ($effectiveRequired <= 0) {
-            $effectiveRequired = 600;
+        $effectiveRequired = ($ojt && $ojt->required_hours !== null)
+            ? (int) $ojt->required_hours
+            : (int) ($ojtDeployment['requiredHours'] ?? max(0, $resolvedTarget['total_required_hours'] - (int) $accreditedHours));
+        if ($effectiveRequired < 0 || ($effectiveRequired === 0 && (!$ojt || $ojt->required_hours === null) && $accreditedHours <= 0)) {
+            $effectiveRequired = $resolvedTarget['total_required_hours'];
         }
 
         return response()->json([
@@ -230,7 +234,7 @@ class StudentController extends Controller
                     $cName = $cu?->companyProfile?->company_name ?? $cu?->name ?? '';
                 }
                 $cName = $cName ?: 'Host Training Establishment';
-                $hrs = round((float) ($ojtRecord?->completed_hours ?? 600));
+                $hrs = round((float) ($ojtRecord?->completed_hours ?? $ojtRecord?->required_hours ?? \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours']));
                 $sDate = $ojtRecord?->start_date ? \Carbon\Carbon::parse($ojtRecord->start_date)->format('M Y') : 'Start';
                 $eDate = $ojtRecord?->end_date ? \Carbon\Carbon::parse($ojtRecord->end_date)->format('M Y') : date('M Y');
 
@@ -1103,7 +1107,7 @@ class StudentController extends Controller
                         'scheduleType'    => $posting->schedule_type ?? 'Full Day · Mon–Fri',
                         'supervisor'      => $ojtRecord?->supervisor_name ?? null,
                         'supervisorEmail' => $ojtRecord?->supervisor_email ?? null,
-                        'requiredHours'   => $ojtRecord?->required_hours ?? 600,
+                        'requiredHours'   => ($ojtRecord && $ojtRecord->required_hours !== null) ? (int) $ojtRecord->required_hours : \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'],
                         'interestId'      => $interest->id,
                         'schedule'        => [
                             'days'             => $interest->schedule_days ?? $ojtRecord?->schedule_days ?? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
@@ -1130,8 +1134,9 @@ class StudentController extends Controller
             ->whereIn('status', ['active', 'completed', 'on_leave', 'withdrawn_emergency'])
             ->first();
 
-        // University curriculum target and carry-forward accredited hours
-        $curriculumTarget = 600;
+        // Dynamic university/program curriculum target and carry-forward accredited hours
+        $resolvedTarget   = \App\Services\OjtHourSettingsService::resolveForUser($user);
+        $curriculumTarget = $resolvedTarget['total_required_hours'];
         $accreditedHours  = (float) \App\Models\OjtPullOutRequest::where('student_user_id', $user->id)
             ->where('status', 'approved')
             ->sum('credited_hours');
@@ -1413,6 +1418,8 @@ class StudentController extends Controller
                 'startDate'        => $startDate ? ($startDate instanceof \DateTimeInterface ? $startDate->format('M d, Y') : \Carbon\Carbon::parse($startDate)->format('M d, Y')) : null,
                 'endDate'          => $endDate ? ($endDate instanceof \DateTimeInterface ? $endDate->format('M d, Y') : \Carbon\Carbon::parse($endDate)->format('M d, Y')) : null,
                 'requiredHours'    => (int) $totalHours,
+                'companyRequiredHours' => ($ojtRecord && $ojtRecord->company_required_hours !== null) ? (int) $ojtRecord->company_required_hours : (int) $resolvedTarget['company_required_hours'],
+                'supervisorRequiredHours' => ($ojtRecord && $ojtRecord->supervisor_required_hours !== null) ? (int) $ojtRecord->supervisor_required_hours : (int) $resolvedTarget['supervisor_required_hours'],
                 'curriculumTarget' => (float) $curriculumTarget,
                 'accreditedHours'  => (float) $accreditedHours,
                 'interestId'       => $interest->id,
@@ -3825,7 +3832,8 @@ class StudentController extends Controller
         } else {
             $hoursSnapshot = (float) TimeLog::where('user_id', $user->id)->sum('hours_rendered');
         }
-        $requiredSnapshot = (float) ($ojtRecord?->required_hours ?? 600.00);
+        $fallbackReq = (float) \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'];
+        $requiredSnapshot = (float) ($ojtRecord?->required_hours ?? $fallbackReq);
 
         // 5. Create Emergency Request
         $emergency = OjtEmergencyRequest::create([

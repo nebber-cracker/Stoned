@@ -3060,7 +3060,7 @@ function openSlotWizard({ isEdit = false, slot = null, container, allSlots }) {
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
           <span class="ojts-tag" style="font-size:0.72rem;">${icon('bookOpen', 11)} ${escapeHtml(courses.length ? courses.join(', ') : 'Open to All')}</span>
-          <span class="ojts-tag" style="font-size:0.72rem;">${icon('calendar', 11)} 5 months (600 hours)</span>
+          <span class="ojts-tag" style="font-size:0.72rem;">${icon('calendar', 11)} Standard Required Hours</span>
           <span class="ojts-tag" style="font-size:0.72rem;">${icon('mapPin', 11)} ${escapeHtml(loc.split(',')[0])}</span>
         </div>
 

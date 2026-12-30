@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CierController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\OjtController;
+use App\Http\Controllers\OjtHourSettingController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\JobseekerController;
@@ -327,12 +328,18 @@ Route::middleware('auth:sanctum')->prefix('supervisor')->group(function () {
     Route::get('schedule-requests',                       [SupervisorController::class, 'listScheduleRequests']);
     Route::post('schedule-requests',                      [SupervisorController::class, 'requestOjtSchedules']);
 
-    // Supervisor Hours (100h Events & Seminars allocation)
+    // Supervisor Hours (Coordinator Events & Seminars allocation)
     Route::get('trainees/{studentId}/supervisor-hours',   [SupervisorController::class, 'supervisorHoursIndex']);
     Route::post('trainees/{studentId}/supervisor-hours',  [SupervisorController::class, 'addSupervisorHours']);
     Route::post('supervisor-hours/batch',                 [SupervisorController::class, 'batchAddSupervisorHours']);
     Route::put('supervisor-hours/{entryId}',              [SupervisorController::class, 'updateSupervisorHours']);
     Route::delete('supervisor-hours/{entryId}',           [SupervisorController::class, 'deleteSupervisorHours']);
+
+    // Program & Campus OJT Required Hours Override (strictly own course + campus)
+    Route::get('ojt-hour-settings',                       [OjtHourSettingController::class, 'supervisorShow']);
+    Route::post('ojt-hour-settings/preview',              [OjtHourSettingController::class, 'supervisorPreview']);
+    Route::put('ojt-hour-settings',                       [OjtHourSettingController::class, 'supervisorSave']);
+    Route::delete('ojt-hour-settings',                    [OjtHourSettingController::class, 'supervisorReset']);
 });
 
 // ── Student routes ────────────────────────────────────────────────────────────
@@ -525,6 +532,8 @@ Route::middleware(['auth:sanctum', 'role:cier'])->prefix('cier')->group(function
 });
 
 
+Route::middleware('auth:sanctum')->get('ojt/hour-settings/global', [OjtHourSettingController::class, 'currentGlobal']);
+
 // ── Admin routes ──────────────────────────────────────────────────────────────
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('dashboard',                        [AdminController::class, 'dashboard']);
@@ -564,6 +573,12 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
 
     // OJT Analytics
     Route::get('ojt-analytics',                    [AdminController::class, 'ojtAnalytics']);
+
+    // OJT Required Hours Settings (Global Default + Program/Campus Overrides)
+    Route::get('ojt-hour-settings',                [OjtHourSettingController::class, 'adminIndex']);
+    Route::post('ojt-hour-settings/preview',       [OjtHourSettingController::class, 'adminPreview']);
+    Route::put('ojt-hour-settings',                [OjtHourSettingController::class, 'adminSave']);
+    Route::delete('ojt-hour-settings/{id}',        [OjtHourSettingController::class, 'adminReset']);
 
     // Notifications & Broadcast
     Route::post('notifications/broadcast',         [NotificationController::class, 'broadcastToStudents']);

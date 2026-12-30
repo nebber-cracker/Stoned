@@ -239,13 +239,26 @@ class TimeLog extends Model
         $desiredDelta = round($desiredCredited - $oldCredited, 2);
 
         $record = $ojtRecord ?? $this->ojtRecord ?? OjtRecord::where('user_id', $this->user_id)->first();
+        $resolved = $record
+            ? \App\Services\OjtHourSettingsService::resolveForUser(User::find($record->user_id))
+            : \App\Services\OjtHourSettingsService::getGlobal();
+        $companyCap = ($record && $record->company_required_hours !== null)
+            ? (float) $record->company_required_hours
+            : (float) $resolved['company_required_hours'];
+        $supCap = ($record && $record->supervisor_required_hours !== null)
+            ? (float) $record->supervisor_required_hours
+            : (float) $resolved['supervisor_required_hours'];
+        $totalCap = ($record && $record->required_hours !== null && (int) $record->required_hours >= 0)
+            ? (float) $record->required_hours
+            : ($companyCap + $supCap);
+
         $appliedDelta = $desiredDelta;
 
         if ($desiredDelta > 0) {
             if ($record) {
-                $companyCap = (float) ($record->company_required_hours ?: OjtRecord::DEFAULT_COMPANY_HOURS);
                 $currentCompany = (float) ($record->company_hours ?? 0);
-                if ($companyCap > 0) {
+                // Always enforce cap including 0 (e.g. over-accredited student with 0 remaining required hours)
+                if ($companyCap >= 0) {
                     $remainingRoom = max(0.0, round($companyCap - $currentCompany, 2));
                     $appliedDelta = round(min($desiredDelta, $remainingRoom), 2);
                 }
@@ -264,16 +277,19 @@ class TimeLog extends Model
         }
 
         if ($record && abs($appliedDelta) >= 0.01) {
-            $companyCap = (float) ($record->company_required_hours ?: OjtRecord::DEFAULT_COMPANY_HOURS);
             $currentCompany = (float) ($record->company_hours ?? 0);
-            $newCompany = $appliedDelta > 0
-                ? min($companyCap, round($currentCompany + $appliedDelta, 2))
-                : max(0.0, round($currentCompany + $appliedDelta, 2));
             $supHours = round((float) ($record->supervisor_hours ?? 0), 2);
-            $totalCap = (float) ($record->required_hours ?: ($companyCap + (float) ($record->supervisor_required_hours ?: OjtRecord::DEFAULT_SUPERVISOR_HOURS)));
+            // Never shrink already-logged hours below current total when a cap is lowered; only block new additions over cap.
+            $newCompany = $appliedDelta > 0
+                ? ($currentCompany >= $companyCap ? $currentCompany : min($companyCap, round($currentCompany + $appliedDelta, 2)))
+                : max(0.0, round($currentCompany + $appliedDelta, 2));
 
             $record->company_hours = $newCompany;
-            $record->completed_hours = round(min($totalCap, $newCompany + $supHours), 2);
+            $currentCompleted = round((float) ($record->completed_hours ?? 0), 2);
+            $sumHours = round($newCompany + $supHours, 2);
+            $record->completed_hours = $appliedDelta > 0
+                ? ($currentCompleted >= $totalCap ? $currentCompleted : round(min($totalCap, $sumHours), 2))
+                : $sumHours;
             $record->save();
         }
 

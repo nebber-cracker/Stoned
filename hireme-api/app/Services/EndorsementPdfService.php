@@ -159,7 +159,7 @@ class EndorsementPdfService
         $contactPerson   = self::escape($data['contact_person'] ?? 'The Internship Director / Human Resources Management');
         $contactTitle    = self::escape($data['contact_title'] ?? '');
         $positionTitle   = self::escape($data['position_title'] ?? 'OJT Industry Trainee');
-        $durationHours   = self::escape($data['duration_hours'] ?? '600 Hours');
+        $durationHours   = self::escape($data['duration_hours'] ?? (OjtHourSettingsService::getGlobal()['total_required_hours'] . ' Hours'));
         $coordinatorName = self::escape($data['coordinator_name'] ?? 'Prof. Mariene Labrador');
         $coordinatorTitle= self::escape($data['coordinator_title'] ?? 'OJT Academic Coordinator');
         $coordinatorEmail= self::escape($data['coordinator_email'] ?? 'ojt.coordinator@chmsu.edu.ph');
@@ -472,7 +472,7 @@ class EndorsementPdfService
         $contactTitle   = $companyProfile?->contact_title ?? 'Internship Supervisor';
 
         $positionTitle  = $posting?->title ?? 'OJT Industry Trainee';
-        $durationHours  = $posting?->duration ?? '600 Hours';
+        $durationHours  = $posting?->duration ?? (OjtHourSettingsService::getGlobal()['total_required_hours'] . ' Hours');
 
         $coordinatorName  = $supervisor->name;
         $coordinatorTitle = $supervisor->supervisorProfile?->position ?? 'OJT Academic Coordinator';

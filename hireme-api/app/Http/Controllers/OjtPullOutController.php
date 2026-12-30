@@ -131,7 +131,8 @@ class OjtPullOutController extends Controller
         } else {
             $hoursSnapshot = (float) TimeLog::where('user_id', $user->id)->sum('hours_rendered');
         }
-        $requiredSnapshot = (float) ($ojtRecord?->required_hours ?? 600.00);
+        $fallbackReq = \App\Services\OjtHourSettingsService::resolveForUser($user)['total_required_hours'];
+        $requiredSnapshot = (float) ($ojtRecord?->required_hours ?? $fallbackReq);
 
         // Create Pull Out Request
         $pullOut = OjtPullOutRequest::create([

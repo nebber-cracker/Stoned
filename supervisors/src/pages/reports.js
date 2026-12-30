@@ -119,7 +119,7 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
   lines.push(`# Department / College: "${supervisorDept.replace(/"/g, '""')}"`);
   lines.push(`# Academic Year: 2025-2026 | Term: Second Semester`);
   lines.push(`# Report Generated: ${dateStr} ${timeStr}`);
-  lines.push('# Standard Curricular Requirement: 600 Hours (CHED CMO 104, s. 2017)');
+  lines.push('# Standard Curricular Requirement: Configured Required Hours');
   lines.push('#');
 
   // 2. Executive Metrics Summary Block
@@ -164,7 +164,7 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
     const acc = t.accreditedHours || 0;
     const rem = Math.max(0, req - comp);
     const pct = t.pct ?? (req > 0 ? Math.round((comp / req) * 100) : 0);
-    const pacing = t.status === 'flagged' ? 'Flagged / Requires Audit' : (pct >= 100 ? 'Completed (600h)' : (pct >= 50 ? 'On Track (>=50%)' : 'Behind Pace (<50%)'));
+    const pacing = t.status === 'flagged' ? 'Flagged / Requires Audit' : (pct >= 100 ? `Completed (${req}h)` : (pct >= 50 ? 'On Track (>=50%)' : 'Behind Pace (<50%)'));
     const remarks = t.status === 'flagged' ? 'Irregular attendance or documentation hold' : (pct >= 100 ? 'Curricular requirement satisfied' : 'Actively rendering prescribed hours');
 
     const row = [
@@ -191,7 +191,7 @@ function exportMasterCohortCsv(data, supervisorName, supervisorDept) {
   lines.push('#');
 
   // 4. Milestone Completion Brackets Summary
-  lines.push('# --- CURRICULUM MILESTONE BRACKETS (600 HOURS STANDARD) ---');
+  lines.push('# --- CURRICULUM MILESTONE BRACKETS ---');
   lines.push('Milestone Bracket,Trainee Count,Percentage of Cohort');
   hoursBuckets.forEach(b => {
     const bPct = trainees.length ? Math.round((b.count / trainees.length) * 100) : 0;
@@ -285,7 +285,7 @@ function exportExecutiveSummaryCsv(data, supervisorName, supervisorDept) {
   lines.push(`Cohort Scope,Active in Placement,${kpi.activeTrainees || trainees.length},100% Industry Deployed`);
   lines.push(`Hours Completion,Total Hours Rendered,${kpi.totalHoursLogged || 0},Cumulative logged hours across cohort`);
   const avgHrs = trainees.length ? (trainees.reduce((s, t) => s + (t.completedHours || 0), 0) / trainees.length).toFixed(1) : 0;
-  lines.push(`Hours Completion,Average Hours Completed,${avgHrs},Prescribed target: 600 hours`);
+  lines.push(`Hours Completion,Average Hours Completed,${avgHrs},Based on configured required hours`);
   const avgPct = trainees.length ? Math.round(trainees.reduce((s, t) => s + (t.pct || 0), 0) / trainees.length) : 0;
   lines.push(`Hours Completion,Average Progress Percentage,${avgPct}%,Overall cohort pacing metric`);
   lines.push(`Attendance Verification,On-Site Geofence Compliance,${inSitePct}%,Verified within 50m registered worksite`);
@@ -603,7 +603,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
           </div>
           <p class="an-briefing-item__text">
             The cohort is currently operating at an average completion velocity of <strong>${avgHoursCompleted} hours (${avgCompletionPct}%)</strong>.
-            <strong>${onTrackCount} of ${totalTrainees} students</strong> have satisfied more than 50% of the prescribed 600 hours, keeping the cohort on schedule for standard graduation clearances.
+            <strong>${onTrackCount} of ${totalTrainees} students</strong> have satisfied more than 50% of their configured required OJT hours, keeping the cohort on schedule for standard graduation clearances.
           </p>
         </div>
 
@@ -812,7 +812,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
           </select>
           <select class="an-filter-select" id="an-status-filter">
             <option value="all">All Statuses</option>
-            <option value="completed">Completed (600h)</option>
+            <option value="completed">Completed (100%)</option>
             <option value="ontrack">On Track (≥50%)</option>
             <option value="behind">Behind Pace (&lt;50%)</option>
             <option value="flagged">Flagged for Audit</option>
@@ -830,7 +830,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
               <th>Student Trainee</th>
               <th>Academic Program</th>
               <th>Host Partner Company (HTE)</th>
-              <th>Hours Progress (Target 600h)</th>
+              <th>Hours Progress</th>
               <th>Completion Rate</th>
               <th>Status</th>
               <th class="text-right">Action</th>
@@ -1000,7 +1000,7 @@ async function loadAnalytics(container, supervisorName, supervisorDept, todayFor
           <div class="an-sheet-meta-col">
             <div><strong>OJT Coordinator:</strong> ${supervisorName}</div>
             <div><strong>Academic Department:</strong> ${supervisorDept}</div>
-            <div><strong>Curricular Hour Standard:</strong> 600 Hours (CHED CMO 104)</div>
+            <div><strong>Curricular Hour Standard:</strong> Dynamic (per Program / Global Setting)</div>
           </div>
           <div class="an-sheet-meta-col">
             <div><strong>Report Generation Date:</strong> ${todayFormatted}</div>

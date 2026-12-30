@@ -41,8 +41,12 @@ class PlacementEligibilityService
         return $default;
     }
 
-    public static function getRemainingCurriculumHours(int $studentUserId, int $curriculumTarget = self::DEFAULT_CURRICULUM_HOURS): array
+    public static function getRemainingCurriculumHours(int $studentUserId, ?int $curriculumTarget = null): array
     {
+        if ($curriculumTarget === null) {
+            $student = User::with('studentProfile')->find($studentUserId);
+            $curriculumTarget = OjtHourSettingsService::resolveForUser($student)['total_required_hours'];
+        }
         $accredited = 0.0;
         if (Schema::hasTable('ojt_pull_out_requests')) {
             $accredited = (float) OjtPullOutRequest::where('student_user_id', $studentUserId)
@@ -117,23 +121,33 @@ class PlacementEligibilityService
             return false;
         }
 
-        if (OjtRecord::where('user_id', $userId)->where('status', 'completed')->exists()) {
+        $user = User::with('studentProfile')->find($userId);
+        $isAlumni = ($user && ($user->role === 'graduate' || strtolower((string) ($user->studentProfile?->status ?? '')) === 'alumni'));
+        if ($isAlumni) {
             return true;
         }
 
         if (Schema::hasColumn('ojt_records', 'completed_hours') && Schema::hasColumn('ojt_records', 'required_hours')) {
             $record = OjtRecord::where('user_id', $userId)->latest('id')->first();
             if ($record) {
-                $required = (int) ($record->required_hours ?? self::DEFAULT_CURRICULUM_HOURS);
-                if ($required <= 0) {
-                    $required = self::DEFAULT_CURRICULUM_HOURS;
-                }
-                $accredited = self::getRemainingCurriculumHours($userId, $required)['accredited'];
-                $total = (float) ($record->completed_hours ?? 0) + $accredited;
-                if ($total >= $required) {
+                $curriculumTarget = OjtHourSettingsService::resolveForUser($user)['total_required_hours'];
+                $rawRequired = $record->required_hours !== null ? (int) $record->required_hours : null;
+                $completed = (float) ($record->completed_hours ?? 0);
+                $accredited = self::getRemainingCurriculumHours($userId, $curriculumTarget)['accredited'];
+
+                if ($rawRequired !== null && $rawRequired === 0 && $accredited >= $curriculumTarget) {
                     return true;
                 }
+                if ($accredited > 0 && $rawRequired !== null && $rawRequired > 0 && $rawRequired < $curriculumTarget) {
+                    return $completed >= $rawRequired;
+                }
+                $required = ($rawRequired !== null && $rawRequired > 0) ? $rawRequired : $curriculumTarget;
+                return $required > 0 && ($completed + $accredited) >= $required;
             }
+        }
+
+        if (OjtRecord::where('user_id', $userId)->where('status', 'completed')->exists()) {
+            return true;
         }
 
         return false;
