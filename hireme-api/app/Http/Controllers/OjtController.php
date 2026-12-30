@@ -48,18 +48,20 @@ class OjtController extends Controller
         }
 
         $postings = $query
-            ->with(['interests' => fn($q) => $q->whereIn('status', ['company_accepted', 'accepted', 'ojt_confirmed', 'ojt_started'])])
+            ->with(['interests' => fn($q) => $q->whereIn('status', OjtPosting::OCCUPYING_STATUSES)])
             ->withCount('interests')
             ->get();
 
-        // Which postings has this student already expressed interest in?
-        $myInterestIds = StudentOjtInterest::where('student_user_id', $user->id)
-            ->pluck('ojt_posting_id')
-            ->toArray();
-
+        // Which postings has this student currently applied to or been invited to?
+        // Declined/expired invites stay in $myStatuses for history but should NOT block re-applying.
         $myStatuses = StudentOjtInterest::where('student_user_id', $user->id)
             ->pluck('status', 'ojt_posting_id')
             ->toArray();
+
+        $myInterestIds = array_keys(array_filter(
+            $myStatuses,
+            fn ($st) => !in_array($st, ['invite_declined', 'invite_expired'], true)
+        ));
 
         // Student skills for matching calculation
         $userSkills = \App\Models\StudentSkill::where('user_id', $user->id)
@@ -91,7 +93,7 @@ class OjtController extends Controller
                     'slots_remaining'      => $slotsRemaining,
                     'occupied_slots'       => $occupiedCount,
                     'is_full'              => $slotsRemaining <= 0,
-                    'duration'             => '5 months (600 hours)',
+                    'duration'             => $p->duration ?: '5 months (600 hours)',
                     'is_interested'        => in_array($p->id, $myInterestIds),
                     'interest_status'      => $myStatuses[$p->id] ?? null,
                     'posted_date'          => $p->created_at->diffForHumans(),
@@ -132,21 +134,39 @@ class OjtController extends Controller
             return response()->json($payload, $eligibility['http_status']);
         }
 
-        $exists = StudentOjtInterest::where('student_user_id', $user->id)
+        $existing = StudentOjtInterest::where('student_user_id', $user->id)
             ->where('ojt_posting_id', $id)
-            ->exists();
+            ->first();
 
-        if ($exists) {
-            return response()->json(['success' => false, 'message' => 'You have already expressed interest in this posting.'], 409);
+        if ($existing) {
+            if ($existing->status === 'company_invited') {
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'INVITATION_PENDING',
+                    'message' => 'This company has already invited you to this OJT slot. Open My Applications to accept or decline the invitation.',
+                ], 409);
+            }
+
+            if (in_array($existing->status, ['invite_declined', 'invite_expired'], true)) {
+                $existing->update([
+                    'status'              => 'interested',
+                    'initiated_by'        => 'student',
+                    'invite_responded_at' => null,
+                    'student_message'     => $request->message,
+                ]);
+                $interest = $existing;
+            } else {
+                return response()->json(['success' => false, 'message' => 'You have already expressed interest in this posting.'], 409);
+            }
+        } else {
+            $interest = StudentOjtInterest::create([
+                'student_user_id' => $user->id,
+                'ojt_posting_id'  => $id,
+                'status'          => 'interested',
+                'initiated_by'    => 'student',
+                'student_message' => $request->message,
+            ]);
         }
-
-        StudentOjtInterest::create([
-            'student_user_id' => $user->id,
-            'ojt_posting_id'  => $id,
-            'status'          => 'interested',
-            'initiated_by'    => 'student',
-            'student_message' => $request->message,
-        ]);
 
         // Notify the company that a student applied
         AppNotification::send(
@@ -154,7 +174,7 @@ class OjtController extends Controller
             'student_applied',
             'New OJT Application',
             "{$user->name} applied to your OJT posting \"{$posting->title}\".",
-            ['interest_id' => null, 'posting_id' => $posting->id, 'student_name' => $user->name]
+            ['interest_id' => $interest->id, 'posting_id' => $posting->id, 'student_name' => $user->name]
         );
 
         return response()->json(['success' => true, 'message' => 'Interest recorded. Your OJT Coordinator will review and endorse you to the company.']);
@@ -198,25 +218,38 @@ class OjtController extends Controller
             ->with(['posting', 'student.studentProfile'])
             ->firstOrFail();
 
-        $posting = $interest->posting;
-        if (!$posting) {
-            return response()->json(['success' => false, 'message' => 'This OJT posting is no longer available.'], 404);
-        }
+        $eligibilityError = null;
+        $posting = null;
 
-        $eligibility = PlacementEligibilityService::evaluateOjtEligibility($user, $posting, requireVerifiedDocs: true);
-        if (!$eligibility['eligible']) {
-            $payload = [
-                'success' => false,
-                'code'    => $eligibility['blocker_code'],
-                'message' => $eligibility['blocker_message'],
-            ];
-            if ($eligibility['blocker_code'] === 'REQUIREMENTS_UNVERIFIED') {
-                $payload['requirement_status'] = $eligibility['requirement_status'];
+        DB::transaction(function () use ($interest, $user, $validated, &$eligibilityError, &$posting) {
+            $posting = OjtPosting::where('id', $interest->ojt_posting_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$posting) {
+                $eligibilityError = [
+                    'success' => false,
+                    'message' => 'This OJT posting is no longer available.',
+                    'status'  => 404,
+                ];
+                return;
             }
-            return response()->json($payload, $eligibility['http_status']);
-        }
 
-        DB::transaction(function () use ($interest, $posting, $user, $validated) {
+            $eligibility = PlacementEligibilityService::evaluateOjtEligibility($user, $posting, requireVerifiedDocs: true);
+            if (!$eligibility['eligible']) {
+                $payload = [
+                    'success' => false,
+                    'code'    => $eligibility['blocker_code'],
+                    'message' => $eligibility['blocker_message'],
+                    'status'  => $eligibility['http_status'],
+                ];
+                if ($eligibility['blocker_code'] === 'REQUIREMENTS_UNVERIFIED') {
+                    $payload['requirement_status'] = $eligibility['requirement_status'];
+                }
+                $eligibilityError = $payload;
+                return;
+            }
+
             $interest->update([
                 'status'                   => 'endorsement_requested',
                 'invite_responded_at'      => now(),
@@ -225,8 +258,17 @@ class OjtController extends Controller
                 'student_message'          => $validated['message'] ?? $interest->student_message,
             ]);
 
+            $posting->syncSlotsRemaining();
             PlacementEligibilityService::expireOtherPendingOjtInvites($user->id, $interest->id, $user->name);
+            PlacementEligibilityService::expireOtherPendingJobInvites($user->id, null, $user->name, 'accepted an OJT placement');
+            PlacementEligibilityService::expirePendingOjtInvitesForFullPosting($posting);
         });
+
+        if ($eligibilityError !== null) {
+            $httpStatus = $eligibilityError['status'];
+            unset($eligibilityError['status']);
+            return response()->json($eligibilityError, $httpStatus);
+        }
 
         // Notify company
         AppNotification::send(

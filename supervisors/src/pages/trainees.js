@@ -1807,7 +1807,7 @@ export default function traineesPage(container) {
                   <div style="min-width:0;">
                     <strong style="display:block;font-size:0.88rem;color:#065f46;margin-bottom:2px;">Dual-Gate Qualified for Graduation</strong>
                     <span style="font-size:0.77rem;color:#047857;">
-                      ${fmtHrs(t.totalCurriculumHours ?? t.completedHours)}h / ${t.requiredHours || 600}h verified &middot; ${t.evaluation_score != null ? `${Number(t.evaluation_score).toFixed(1)}/5.0 company eval` : 'Company eval submitted'}
+                      ${fmtHrs(t.totalCurriculumHours ?? t.completedHours)}h / ${t.requiredHours || 600}h verified &middot; ${t.submitted_eval_count ? `${t.submitted_eval_count} monthly eval${t.submitted_eval_count === 1 ? '' : 's'}${t.latest_eval_label ? ` (Last: ${escapeHtml(t.latest_eval_label)})` : ''} &middot; ` : ''}${t.evaluation_score != null ? `${Number(t.evaluation_score).toFixed(1)}/5.0 avg` : 'Qualitative monthly eval submitted'}
                     </span>
                   </div>
                 </div>
@@ -1819,7 +1819,7 @@ export default function traineesPage(container) {
               <div style="background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:14px;padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px;font-size:0.8rem;color:var(--text-secondary);">
                 <span style="color:#64748b;flex-shrink:0;">${icon('info', 16)}</span>
                 <div>
-                  <strong style="color:var(--text-primary);">Graduation Promotion: Not Yet Eligible</strong> — ${escapeHtml(t.ineligible_reason || 'Requires 600 OJT hours and submitted company evaluation with no pending evaluations.')}
+                  <strong style="color:var(--text-primary);">Graduation Promotion: Not Yet Eligible</strong> — ${escapeHtml(t.ineligible_reason || 'Requires 600 OJT hours and submitted monthly evaluation with no pending monthly evaluations.')}
                 </div>
               </div>
             `}

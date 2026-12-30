@@ -108,13 +108,16 @@ class PromoteGraduatesTest extends TestCase
         Schema::create('student_evaluations', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('template_id')->default(1);
-            $table->string('term', 20)->default('endterm');
+            $table->string('term', 20)->default('monthly');
+            $table->string('month_label', 100)->nullable();
             $table->foreignId('student_user_id');
             $table->foreignId('company_user_id');
             $table->unsignedBigInteger('ojt_record_id')->nullable();
             $table->string('status', 30)->default('pending');
             $table->boolean('is_waived')->default(false);
             $table->decimal('overall_score', 5, 2)->nullable();
+            $table->string('evaluator_name')->nullable();
+            $table->string('evaluator_position')->nullable();
             $table->string('recommendation', 100)->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->timestamps();
@@ -295,7 +298,7 @@ class PromoteGraduatesTest extends TestCase
         $this->assertFalse($edu->is_current);
         $this->assertSame('2026-2027', $edu->year_end);
 
-        // Re-promoting an already graduated student returns 422 cleanly
+        // Re-promoting an already graduated student returns 422
         $secondResponse = $this->postJson('/api/admin/students/promote-graduates', [
             'student_ids' => [$student->id],
             'batch'       => '2026-2027',
@@ -306,5 +309,182 @@ class PromoteGraduatesTest extends TestCase
                 'success'        => false,
                 'promoted_count' => 0,
             ]);
+    }
+
+    public function test_admin_can_promote_student_with_monthly_only_and_qualitative_evaluations_and_blocks_pending(): void
+    {
+        $admin = User::create([
+            'name'     => 'Admin Monthly',
+            'email'    => 'admin.monthly@chmsu.edu.ph',
+            'password' => bcrypt('password'),
+            'role'     => 'admin',
+        ]);
+
+        $company = User::create([
+            'name'     => 'Host Corp',
+            'email'    => 'hostcorp@example.com',
+            'password' => bcrypt('password'),
+            'role'     => 'company',
+        ]);
+
+        // Student A: 600h + 1 submitted qualitative-only monthly evaluation (score null)
+        $qualStudent = User::create([
+            'name'     => 'Qual Student',
+            'email'    => 'qual@chmsu.edu.ph',
+            'password' => bcrypt('password'),
+            'role'     => 'student',
+        ]);
+        StudentProfile::create([
+            'user_id'    => $qualStudent->id,
+            'campus'     => 'Alijis Campus',
+            'program'    => 'Bachelor of Science in Information Technology',
+            'year_level' => '4th Year',
+            'status'     => 'active_ojt',
+        ]);
+        $qualOjt = OjtRecord::create([
+            'user_id'         => $qualStudent->id,
+            'company_name'    => 'Host Corp',
+            'required_hours'  => 600,
+            'completed_hours' => 600,
+            'status'          => 'active',
+        ]);
+        StudentEvaluation::create([
+            'template_id'     => 1,
+            'term'            => 'monthly',
+            'month_label'     => 'December 2026',
+            'student_user_id' => $qualStudent->id,
+            'company_user_id' => $company->id,
+            'ojt_record_id'   => $qualOjt->id,
+            'status'          => 'submitted',
+            'overall_score'   => null,
+            'submitted_at'    => now(),
+        ]);
+
+        // Student B: 600h + 1 submitted monthly + 1 pending monthly -> must be BLOCKED
+        $pendingStudent = User::create([
+            'name'     => 'Pending Student',
+            'email'    => 'pending.monthly@chmsu.edu.ph',
+            'password' => bcrypt('password'),
+            'role'     => 'student',
+        ]);
+        StudentProfile::create([
+            'user_id'    => $pendingStudent->id,
+            'campus'     => 'Alijis Campus',
+            'program'    => 'Bachelor of Science in Information Technology',
+            'year_level' => '4th Year',
+            'status'     => 'active_ojt',
+        ]);
+        $pendingOjt = OjtRecord::create([
+            'user_id'         => $pendingStudent->id,
+            'company_name'    => 'Host Corp',
+            'required_hours'  => 600,
+            'completed_hours' => 600,
+            'status'          => 'active',
+        ]);
+        StudentEvaluation::create([
+            'template_id'     => 1,
+            'term'            => 'monthly',
+            'month_label'     => 'November 2026',
+            'student_user_id' => $pendingStudent->id,
+            'company_user_id' => $company->id,
+            'ojt_record_id'   => $pendingOjt->id,
+            'status'          => 'submitted',
+            'overall_score'   => 4.50,
+            'submitted_at'    => now()->subMonth(),
+        ]);
+        StudentEvaluation::create([
+            'template_id'     => 1,
+            'term'            => 'monthly',
+            'month_label'     => 'December 2026',
+            'student_user_id' => $pendingStudent->id,
+            'company_user_id' => $company->id,
+            'ojt_record_id'   => $pendingOjt->id,
+            'status'          => 'pending',
+        ]);
+
+        // Student C: 400h logged + 200h accredited + 1 submitted monthly -> eligible!
+        $accStudent = User::create([
+            'name'     => 'Accredited Student',
+            'email'    => 'acc.monthly@chmsu.edu.ph',
+            'password' => bcrypt('password'),
+            'role'     => 'student',
+        ]);
+        StudentProfile::create([
+            'user_id'    => $accStudent->id,
+            'campus'     => 'Alijis Campus',
+            'program'    => 'Bachelor of Science in Information Technology',
+            'year_level' => '4th Year',
+            'status'     => 'active_ojt',
+        ]);
+        $accOjt = OjtRecord::create([
+            'user_id'         => $accStudent->id,
+            'company_name'    => 'Host Corp',
+            'required_hours'  => 600,
+            'completed_hours' => 400,
+            'status'          => 'active',
+        ]);
+        DB::table('ojt_pull_out_requests')->insert([
+            'student_user_id' => $accStudent->id,
+            'status'          => 'approved',
+            'credited_hours'  => 200,
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+        StudentEvaluation::create([
+            'template_id'     => 1,
+            'term'            => 'monthly',
+            'month_label'     => 'December 2026',
+            'student_user_id' => $accStudent->id,
+            'company_user_id' => $company->id,
+            'ojt_record_id'   => $accOjt->id,
+            'status'          => 'submitted',
+            'overall_score'   => 4.75,
+            'submitted_at'    => now(),
+        ]);
+
+        // Create student_skills table for AdminController::listStudents
+        Schema::dropIfExists('student_skills');
+        Schema::create('student_skills', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('name');
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->timestamps();
+        });
+
+        Sanctum::actingAs($admin);
+
+        // Admin listStudents agrees with GraduatePromotionService for all 3 cases
+        $listRes = $this->getJson('/api/admin/students?per_page=50')->assertOk();
+        $rows = collect($listRes->json('data'));
+
+        $qualRow = $rows->firstWhere('id', $qualStudent->id);
+        $this->assertTrue($qualRow['is_eligible_for_promotion']);
+        $this->assertNull($qualRow['evaluation_score']);
+        $this->assertSame(1, $qualRow['submitted_eval_count']);
+        $this->assertSame('December 2026', $qualRow['latest_eval_label']);
+
+        $pendingRow = $rows->firstWhere('id', $pendingStudent->id);
+        $this->assertFalse($pendingRow['is_eligible_for_promotion']);
+        $this->assertTrue($pendingRow['has_pending_evaluation']);
+
+        $accRow = $rows->firstWhere('id', $accStudent->id);
+        $this->assertTrue($accRow['is_eligible_for_promotion']);
+        $this->assertEquals(200.0, (float) $accRow['accredited_hours']);
+        $this->assertEquals(600.0, (float) $accRow['total_curriculum_hours']);
+
+        // Promoting pendingStudent is blocked
+        $this->postJson('/api/admin/students/promote-graduates', [
+            'student_ids' => [$pendingStudent->id],
+        ])->assertStatus(422);
+
+        // Promoting qualStudent and accStudent succeeds with monthly-only evals
+        $this->postJson('/api/admin/students/promote-graduates', [
+            'student_ids' => [$qualStudent->id, $accStudent->id],
+        ])->assertOk()
+          ->assertJsonPath('promoted_count', 2);
+
+        $this->assertSame('graduate', $qualStudent->fresh()->role);
+        $this->assertSame('graduate', $accStudent->fresh()->role);
     }
 }

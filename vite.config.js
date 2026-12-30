@@ -37,11 +37,13 @@ export default defineConfig({
   const origFetch = window.fetch;
   window.fetch = async function(input, init) {
     init = init || {};
-    if (!init.credentials) {
-      init.credentials = 'include';
-    }
     if (typeof input === 'string') {
       input = input.replace(/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?/, '');
+    }
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isSameOrigin = urlStr.startsWith('/') || !/^https?:\\/\\//i.test(urlStr) || urlStr.startsWith(window.location.origin);
+    if (isSameOrigin && !init.credentials) {
+      init.credentials = 'include';
     }
     const res = await origFetch.call(this, input, init);
     const origJson = res.json.bind(res);

@@ -18,9 +18,10 @@ class PlacementEligibilityService
     public const DEFAULT_CURRICULUM_HOURS = 600;
 
     public const ACTIVE_OJT_INTEREST_STATUSES = [
-        'company_accepted',
         'endorsement_requested',
         'endorsed',
+        'interview_scheduled',
+        'company_accepted',
         'ojt_confirmed',
         'ojt_started',
         'accepted',
@@ -110,6 +111,61 @@ class PlacementEligibilityService
         return false;
     }
 
+    public static function hasCompletedOjt(int $userId): bool
+    {
+        if (!Schema::hasTable('ojt_records')) {
+            return false;
+        }
+
+        if (OjtRecord::where('user_id', $userId)->where('status', 'completed')->exists()) {
+            return true;
+        }
+
+        if (Schema::hasColumn('ojt_records', 'completed_hours') && Schema::hasColumn('ojt_records', 'required_hours')) {
+            $record = OjtRecord::where('user_id', $userId)->latest('id')->first();
+            if ($record) {
+                $required = (int) ($record->required_hours ?? self::DEFAULT_CURRICULUM_HOURS);
+                if ($required <= 0) {
+                    $required = self::DEFAULT_CURRICULUM_HOURS;
+                }
+                $accredited = self::getRemainingCurriculumHours($userId, $required)['accredited'];
+                $total = (float) ($record->completed_hours ?? 0) + $accredited;
+                if ($total >= $required) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public static function isAccountApproved(User $user): array
+    {
+        if ($user->role === 'student') {
+            $status = strtolower((string) ($user->studentProfile?->approval_status ?? 'approved'));
+            if (in_array($status, ['pending', 'rejected'], true)) {
+                return [
+                    'approved' => false,
+                    'reason'   => $status === 'rejected'
+                        ? 'This student account was rejected and cannot be invited.'
+                        : 'This student account is still pending approval.',
+                ];
+            }
+        } elseif ($user->role === 'graduate') {
+            $status = strtolower((string) ($user->graduateProfile?->approval_status ?? 'approved'));
+            if (in_array($status, ['pending', 'rejected'], true)) {
+                return [
+                    'approved' => false,
+                    'reason'   => $status === 'rejected'
+                        ? 'This graduate account was rejected and cannot be invited.'
+                        : 'This graduate account is still pending approval.',
+                ];
+            }
+        }
+
+        return ['approved' => true, 'reason' => null];
+    }
+
     public static function isHired(int $userId): bool
     {
         if (!Schema::hasTable('job_applications')) {
@@ -155,6 +211,24 @@ class PlacementEligibilityService
             return $base;
         }
 
+        $sp = $student->studentProfile;
+        $isAlumniStudent = strtolower((string) ($sp?->status ?? '')) === 'alumni'
+            || str_contains(strtolower((string) ($sp?->year_level ?? '')), 'graduat')
+            || (Schema::hasTable('graduate_profiles') && $student->graduateProfile()->exists());
+        if ($isAlumniStudent) {
+            $base['blocker_code'] = 'INVALID_ROLE';
+            $base['blocker_message'] = 'Graduated / alumni accounts cannot be invited to OJT postings.';
+            return $base;
+        }
+
+        $approval = self::isAccountApproved($student);
+        if (!$approval['approved']) {
+            $base['blocker_code'] = 'ACCOUNT_NOT_APPROVED';
+            $base['blocker_message'] = $approval['reason'];
+            $base['http_status'] = 403;
+            return $base;
+        }
+
         if ($posting->status === 'closed' || $posting->status === 'draft') {
             $base['blocker_code'] = 'POSTING_NOT_OPEN';
             $base['blocker_message'] = $posting->status === 'draft'
@@ -171,6 +245,13 @@ class PlacementEligibilityService
             }
             $base['blocker_code'] = 'NO_SLOTS_AVAILABLE';
             $base['blocker_message'] = 'This OJT listing has no available slots remaining.';
+            return $base;
+        }
+
+        if (self::hasCompletedOjt($student->id)) {
+            $base['blocker_code'] = 'OJT_COMPLETED';
+            $base['blocker_message'] = 'This student has already completed their required OJT hours.';
+            $base['http_status'] = 403;
             return $base;
         }
 
@@ -227,6 +308,14 @@ class PlacementEligibilityService
         if (!in_array($candidate->role, ['student', 'graduate', 'jobseeker'], true)) {
             $base['blocker_code'] = 'INVALID_ROLE';
             $base['blocker_message'] = 'Only student, graduate, or jobseeker accounts can be invited to job listings.';
+            return $base;
+        }
+
+        $approval = self::isAccountApproved($candidate);
+        if (!$approval['approved']) {
+            $base['blocker_code'] = 'ACCOUNT_NOT_APPROVED';
+            $base['blocker_message'] = $approval['reason'];
+            $base['http_status'] = 403;
             return $base;
         }
 
@@ -309,10 +398,15 @@ class PlacementEligibilityService
     }
 
     /**
-     * Auto-expire other pending invited job applications when a candidate accepts another offer/invite.
+     * Auto-expire other pending invited job applications when a candidate accepts another offer/invite
+     * or starts an OJT placement.
      */
-    public static function expireOtherPendingJobInvites(int $candidateUserId, ?int $exceptApplicationId = null, ?string $candidateName = null): int
+    public static function expireOtherPendingJobInvites(int $candidateUserId, ?int $exceptApplicationId = null, ?string $candidateName = null, ?string $reason = null): int
     {
+        if (!Schema::hasTable('job_applications')) {
+            return 0;
+        }
+
         $query = JobApplication::where('applicant_user_id', $candidateUserId)
             ->where('status', 'invited')
             ->with('jobListing');
@@ -327,6 +421,7 @@ class PlacementEligibilityService
         }
 
         $displayName = $candidateName ?: (User::where('id', $candidateUserId)->value('name') ?? 'The candidate');
+        $reasonPhrase = $reason ?: 'accepted another opportunity';
 
         foreach ($invites as $invite) {
             $invite->update([
@@ -339,12 +434,68 @@ class PlacementEligibilityService
                     $invite->jobListing->company_user_id,
                     'job_invite_expired',
                     'Job Invitation Expired',
-                    "{$displayName} accepted another opportunity, so your invitation for \"{$invite->jobListing->title}\" has expired.",
+                    "{$displayName} {$reasonPhrase}, so your invitation for \"{$invite->jobListing->title}\" has expired.",
                     ['job_id' => $invite->job_listing_id, 'application_id' => $invite->id]
                 );
             }
         }
 
         return $invites->count();
+    }
+
+    /**
+     * Auto-expire remaining pending company_invited rows on a posting whose slots just hit 0.
+     */
+    public static function expirePendingOjtInvitesForFullPosting(OjtPosting $posting): int
+    {
+        if ($posting->calculateSlotsRemaining() > 0) {
+            return 0;
+        }
+
+        $pending = StudentOjtInterest::where('ojt_posting_id', $posting->id)
+            ->where('status', 'company_invited')
+            ->get();
+
+        if ($pending->isEmpty()) {
+            return 0;
+        }
+
+        foreach ($pending as $invite) {
+            $invite->update([
+                'status'              => 'invite_expired',
+                'invite_responded_at' => now(),
+            ]);
+
+            AppNotification::send(
+                $invite->student_user_id,
+                'ojt_invite_expired',
+                'OJT Invitation Expired',
+                "All available slots for \"{$posting->title}\" at {$posting->company_name} have been filled, so this invitation has expired.",
+                ['posting_id' => $posting->id, 'interest_id' => $invite->id]
+            );
+        }
+
+        return $pending->count();
+    }
+
+    /**
+     * Remove stale invitation notifications for a specific withdrawn invite (DB-dialect safe).
+     */
+    public static function clearInvitationNotifications(int $userId, string $notifType, string $idKey, int $recordId): void
+    {
+        if (!Schema::hasTable('app_notifications')) {
+            return;
+        }
+
+        $notifs = AppNotification::where('user_id', $userId)
+            ->where('type', $notifType)
+            ->get();
+
+        foreach ($notifs as $notif) {
+            $data = is_array($notif->data) ? $notif->data : [];
+            if (isset($data[$idKey]) && (int) $data[$idKey] === $recordId) {
+                $notif->delete();
+            }
+        }
     }
 }

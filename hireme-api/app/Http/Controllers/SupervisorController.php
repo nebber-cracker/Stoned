@@ -806,6 +806,7 @@ class SupervisorController extends Controller
         }
 
         $interest->update(['status' => 'rejected']);
+        $interest->posting?->syncSlotsRemaining();
 
         // Notify student that supervisor declined the endorsement
         AppNotification::send(
@@ -1207,6 +1208,9 @@ class SupervisorController extends Controller
                 'batch'          => $sp?->batch ?? null,
                 'evaluation_status' => $promoEval['evaluation_status'],
                 'evaluation_score'  => $promoEval['evaluation_score'],
+                'submitted_eval_count' => $promoEval['submitted_eval_count'],
+                'latest_eval_label' => $promoEval['latest_eval_label'],
+                'latest_eval_date'  => $promoEval['latest_eval_date'],
                 'has_pending_evaluation' => $promoEval['has_pending_evaluation'],
                 'can_promote'    => $promoEval['eligible'],
                 'graduation_ready' => $promoEval['eligible'],
@@ -1409,19 +1413,13 @@ class SupervisorController extends Controller
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
 
-        // Fetch users who have completed graduation / alumni promotion and completed their OJT practicum
-        $graduatesQuery = User::where(function ($top) {
-                $top->whereHas('ojtRecord', function ($oq) {
-                    $oq->where('status', 'completed')
-                       ->orWhere('completed_hours', '>=', 600);
-                })->orWhere(function ($q) {
-                    $q->where(function ($sub) {
-                        $sub->where('role', 'graduate')
-                            ->orWhereHas('graduateProfile')
-                            ->orWhereHas('studentProfile', fn($sp) => $sp->where('status', 'alumni')->orWhereRaw('LOWER(year_level) LIKE ?', ['%graduat%']));
-                    })->whereHas('ojtRecord');
-                });
+        // Fetch users who have actually been promoted / graduated to Alumni (exclude active students with pending evals)
+        $graduatesQuery = User::where(function ($q) {
+                $q->where('role', 'graduate')
+                  ->orWhereHas('graduateProfile')
+                  ->orWhereHas('studentProfile', fn($sp) => $sp->where('status', 'alumni')->orWhereRaw('LOWER(year_level) LIKE ?', ['%graduat%']));
             })
+            ->whereHas('ojtRecord')
             ->with([
                 'studentProfile',
                 'graduateProfile',
@@ -1486,7 +1484,8 @@ class SupervisorController extends Controller
 
             // Evaluations calculation
             $submittedEvals = $evals->where('status', 'submitted');
-            $avgScore = $submittedEvals->count() > 0 ? round($submittedEvals->avg('overall_score'), 2) : null;
+            $scoredEvals = $submittedEvals->whereNotNull('overall_score');
+            $avgScore = $scoredEvals->count() > 0 ? round($scoredEvals->avg('overall_score'), 2) : null;
             $latestEval = $submittedEvals->sortByDesc('submitted_at')->first();
 
             // Company Name & Location
@@ -1569,8 +1568,8 @@ class SupervisorController extends Controller
         // Compute KPIs across this scoped cohort
         $totalGraduates = $mapped->count();
         $totalHours = round($mapped->sum('completed_hours'));
-        $evalScores = $mapped->pluck('evaluation_score')->filter()->values();
-        $avgScore = $evalScores->count() > 0 ? round($evalScores->avg(), 2) : 5.0;
+        $evalScores = $mapped->pluck('evaluation_score')->filter(fn($s) => $s !== null)->values();
+        $avgScore = $evalScores->count() > 0 ? round($evalScores->avg(), 2) : null;
 
         $employedCount = $mapped->filter(fn($m) => in_array(strtolower($m['employment_status']), ['employed', 'freelance']))->count();
         $employmentRate = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100) : 0;
@@ -1658,7 +1657,7 @@ class SupervisorController extends Controller
                 'id'                 => $ev->id,
                 'term'               => $ev->term,
                 'month_label'        => $ev->month_label ?: 'Official Performance Appraisal',
-                'overall_score'      => (float) $ev->overall_score,
+                'overall_score'      => $ev->overall_score !== null ? (float) $ev->overall_score : null,
                 'evaluator_name'     => $ev->evaluator_name ?: ($ev->company?->name ?? 'Host Supervisor'),
                 'evaluator_position' => $ev->evaluator_position ?: 'Authorized Company Mentor',
                 'company_name'       => $ev->company?->companyProfile?->company_name ?? ($user->ojtRecord?->company_name ?? 'Host Company'),

@@ -4,6 +4,7 @@
  */
 import { icon } from '../components/icons.js';
 import { apiGet, apiPost, apiDelete, apiUpload, storageUrl } from '../api/client.js';
+import { getState, setState } from '../store.js';
 
 /* ── HTML Escape Helper ── */
 function escapeHtml(str) {
@@ -1517,11 +1518,14 @@ export async function renderApplications(container) {
     const panel = container.querySelector('#js-company-invitations-panel');
     if (!panel) return;
     const invites = allApplications.filter(a => a.rawStatus === 'invited');
+    setState('pendingJobInvitesCount', invites.length);
     if (!invites.length) {
       panel.style.display = 'none';
       panel.innerHTML = '';
       return;
     }
+    const comp = getState('profileCompleteness');
+    const isIncomplete = Boolean(comp && !comp.is_complete);
     panel.style.display = 'block';
     panel.innerHTML = `
       <div style="background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(0,89,48,0.06));border:1px solid rgba(124,58,237,0.28);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
@@ -1531,6 +1535,12 @@ export async function renderApplications(container) {
           </div>
           <span style="font-size:0.75rem;color:#64748b;">Companies manually invited you to consider these roles.</span>
         </div>
+        ${isIncomplete ? `
+          <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;font-size:0.8rem;color:#92400e;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span><strong>Profile incomplete:</strong> You can accept or decline your pending invitation${invites.length === 1 ? '' : 's'} right now. Finish your profile afterward so employers can review your full resume.</span>
+            <a href="#/portfolio" style="color:#92400e;font-weight:700;text-decoration:underline;white-space:nowrap;">Complete Profile &rarr;</a>
+          </div>
+        ` : ''}
         ${invites.map(inv => `
           <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
             <div style="flex:1;min-width:220px;">

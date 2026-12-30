@@ -255,7 +255,7 @@ class AdminController extends Controller
         $courseFilter  = $request->input('course', $request->input('program', ''));
         $perPage       = max(1, min(100, (int) $request->input('per_page', 9)));
 
-        $query = User::with(['studentProfile', 'ojtRecord'])
+        $query = User::with(['studentProfile', 'ojtRecord', 'studentEvaluations'])
             ->where('role', 'student')
             ->whereDoesntHave('graduateProfile')
             ->whereHas('studentProfile', function ($sp) {
@@ -341,11 +341,28 @@ class AdminController extends Controller
                 })
                 ->whereHas('studentProfile', fn($sp) => $sp->where('approval_status', '!=', 'pending'));
             } elseif ($norm === 'completed600hrs' || $norm === 'completed600hours' || $norm === 'completedojt' || $norm === 'completed' || $norm === 'eligibleforpromotion' || $norm === 'eligible') {
-                $query->where(function ($q) {
-                    $q->whereHas('ojtRecord', function ($oq) {
+                $hasPullOuts = \Illuminate\Support\Facades\Schema::hasTable('ojt_pull_out_requests');
+                $hasTimeLogs = \Illuminate\Support\Facades\Schema::hasTable('time_logs');
+                $query->where(function ($q) use ($hasPullOuts, $hasTimeLogs) {
+                    $q->whereHas('ojtRecord', function ($oq) use ($hasPullOuts, $hasTimeLogs) {
                         $oq->where('completed_hours', '>=', 600)
                            ->orWhere('status', 'completed')
                            ->orWhereRaw('completed_hours >= required_hours AND required_hours > 0');
+
+                        if ($hasPullOuts) {
+                            $oq->orWhereRaw(
+                                'COALESCE(completed_hours, 0) + COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END',
+                                ['approved']
+                            );
+                        }
+
+                        if ($hasTimeLogs) {
+                            $logsExpr = $hasPullOuts
+                                ? 'COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) + COALESCE((SELECT SUM(credited_hours) FROM ojt_pull_out_requests WHERE ojt_pull_out_requests.student_user_id = ojt_records.user_id AND ojt_pull_out_requests.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END'
+                                : 'COALESCE((SELECT SUM(hours_rendered) FROM time_logs WHERE time_logs.user_id = ojt_records.user_id AND time_logs.status = ?), 0) >= CASE WHEN COALESCE(required_hours, 0) > 0 THEN required_hours ELSE 600 END';
+                            $bindings = $hasPullOuts ? ['approved', 'approved'] : ['approved'];
+                            $oq->orWhereRaw($logsExpr, $bindings);
+                        }
                     });
                 })
                 ->whereHas('studentProfile', fn($sp) => $sp->where('approval_status', '!=', 'pending'));
@@ -413,14 +430,18 @@ class AdminController extends Controller
             ->get()
             ->groupBy('student_user_id');
 
-        // Load company evaluations for current page
-        $evaluationsMap = StudentEvaluation::whereIn('student_user_id', $userIds)
-            ->orderByDesc('submitted_at')
-            ->orderByDesc('id')
-            ->get()
-            ->groupBy('student_user_id');
+        // Load approved pull-out accredited hours in bulk (aligns list eligibility with GraduatePromotionService)
+        $accreditedMap = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('ojt_pull_out_requests') && $userIds->isNotEmpty()) {
+            $accreditedMap = \App\Models\OjtPullOutRequest::whereIn('student_user_id', $userIds)
+                ->where('status', 'approved')
+                ->selectRaw('student_user_id, SUM(credited_hours) as total_credited')
+                ->groupBy('student_user_id')
+                ->pluck('total_credited', 'student_user_id')
+                ->all();
+        }
 
-        $mapped = $users->through(function ($u) use ($skillsMap, $interestsMap, $evaluationsMap) {
+        $mapped = $users->through(function ($u) use ($skillsMap, $interestsMap, $accreditedMap) {
             $p   = $u->studentProfile;
             $ojt = $u->ojtRecord;
             $rawStatus = strtolower($p?->status ?? '');
@@ -433,36 +454,29 @@ class AdminController extends Controller
 
             $skills = ($skillsMap[$u->id] ?? collect())->pluck('name')->toArray();
 
-            $ojtRequired = (int) ($ojt?->required_hours ?? 600);
-            if ($ojtRequired <= 0) $ojtRequired = 600;
+            $accreditedHours = (float) ($accreditedMap[$u->id] ?? 0);
+            $promoEval = \App\Services\GraduatePromotionService::evaluateEligibility($u, $accreditedHours);
 
-            $ojtHours = (float) ($ojt?->completed_hours ?? 0);
-            if ($ojtHours == 0) {
-                $logsSum = (float) \App\Models\TimeLog::where('user_id', $u->id)
-                    ->where('status', 'approved')
-                    ->sum('hours_rendered');
-                if ($logsSum > 0) {
-                    $ojtHours = $logsSum;
-                }
-            }
+            $ojtRequired = (int) $promoEval['required_hours'];
+            $ojtHours = (float) $promoEval['completed_hours'];
+            $totalCurriculumHours = (float) $promoEval['total_curriculum_hours'];
+            $ojtPct = min(100, (int) round(($totalCurriculumHours / max(1, $ojtRequired)) * 100));
 
-            $ojtPct = min(100, (int) round(($ojtHours / $ojtRequired) * 100));
-
-            // Evaluation status resolution
-            $evalList = $evaluationsMap[$u->id] ?? collect();
+            // Evaluation status resolution (aligned with GraduatePromotionService)
+            $evalList = $u->studentEvaluations ?? collect();
             $submittedEvals = $evalList->where('status', 'submitted');
-            $hasPendingEval = $evalList->contains('status', 'pending');
-            $submittedCount = $submittedEvals->count();
+            $hasPendingEval = (bool) $promoEval['has_pending_evaluation'];
+            $submittedCount = (int) $promoEval['submitted_eval_count'];
             $hasCompanyEval = (!$hasPendingEval && $submittedCount > 0);
-            $evalStatus = $hasPendingEval ? 'pending' : ($submittedCount > 0 ? 'submitted' : 'none');
-            $submittedEval = $submittedEvals->sortByDesc('submitted_at')->first();
-            $evalScore = $submittedCount > 0 ? round($submittedEvals->avg('overall_score'), 2) : null;
+            $evalStatus = $promoEval['evaluation_status'];
+            $submittedEval = $promoEval['latest_submitted_eval'];
+            $evalScore = $promoEval['evaluation_score'];
             $evaluatorName = $submittedEval?->evaluator_name;
             $evaluatorPosition = $submittedEval?->evaluator_position;
             $evalSubmittedAt = $submittedEval?->submitted_at?->format('Y-m-d');
 
-            // Gate 1: Required OJT hours completed
-            $isHoursCompleted = ($ojtHours >= 600 || ($ojtRequired > 0 && $ojtHours >= $ojtRequired && $ojtHours > 0));
+            // Gate 1: Required OJT hours completed (logged + accredited pull-out hours)
+            $isHoursCompleted = ($totalCurriculumHours >= 600 || ($ojtRequired > 0 && $totalCurriculumHours >= $ojtRequired && $totalCurriculumHours > 0));
 
             $approvalStatus = $p?->approval_status ?? 'approved';
             if ($approvalStatus === 'pending') {
@@ -481,24 +495,13 @@ class AdminController extends Controller
                 $status = 'Undeployed';
             }
 
-            // Gate 2: Host company evaluation submitted
-            // Dual-Gate: Student is eligible for graduation promotion ONLY IF active, completed hours, AND company evaluation submitted
-            $isEligible = (!$isAlumni && $u->role === 'student') && $isHoursCompleted && $hasCompanyEval;
+            // Dual-Gate: Student is eligible for graduation promotion ONLY IF active, completed hours, AND monthly evaluation(s) cleared
+            $isEligible = (bool) $promoEval['eligible'];
 
             // Precise reason if student is currently ineligible
-            $ineligibleReason = null;
-            if ($isAlumni) {
-                $ineligibleReason = 'Already graduated / alumni';
-            } elseif ($u->role !== 'student') {
-                $ineligibleReason = 'Account role is not a student';
-            } elseif (!$isHoursCompleted && !$hasCompanyEval) {
-                $ineligibleReason = "Incomplete OJT hours (" . round($ojtHours) . "/{$ojtRequired}h) & Pending/No company evaluation";
-            } elseif (!$isHoursCompleted) {
-                $ineligibleReason = "Incomplete OJT hours (" . round($ojtHours) . "/{$ojtRequired}h logged)";
-            } elseif (!$hasCompanyEval) {
-                $ineligibleReason = $hasPendingEval
-                    ? 'Host company monthly evaluation is still pending'
-                    : 'No host company evaluation submitted';
+            $ineligibleReason = $promoEval['reason'];
+            if (!$isAlumni && $u->role === 'student' && !$isHoursCompleted && !$hasCompanyEval) {
+                $ineligibleReason = "Incomplete OJT hours (" . round($totalCurriculumHours) . "/{$ojtRequired}h) & Pending/No monthly evaluation";
             }
 
             return [
@@ -520,14 +523,20 @@ class AdminController extends Controller
                 'skills'                    => $skills,
                 'ojt_company'               => $companyName,
                 'ojt_hours'                 => $ojtHours,
+                'accredited_hours'          => $accreditedHours,
+                'total_curriculum_hours'    => $totalCurriculumHours,
                 'ojt_required'              => $ojtRequired,
                 'ojt_pct'                   => $ojtPct,
                 'ojt_status'                => $ojt?->status,
                 'is_eligible_for_promotion' => $isEligible,
                 'ineligible_reason'         => $ineligibleReason,
                 'has_company_evaluation'    => $hasCompanyEval,
+                'has_pending_evaluation'    => $hasPendingEval,
                 'evaluation_status'         => $evalStatus,
                 'evaluation_score'          => $evalScore,
+                'submitted_eval_count'      => $submittedCount,
+                'latest_eval_label'         => $promoEval['latest_eval_label'],
+                'latest_eval_date'          => $promoEval['latest_eval_date'],
                 'evaluator_name'            => $evaluatorName,
                 'evaluator_position'        => $evaluatorPosition,
                 'evaluation_date'           => $evalSubmittedAt,

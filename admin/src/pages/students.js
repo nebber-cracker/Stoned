@@ -471,7 +471,7 @@ function openPromoteModal({ students, onPromote, container }) {
           </div>
           <div>
             <h3 class="gpm-header__title">Promote to Alumni / Graduate</h3>
-            <p class="gpm-header__sub">${students.length} student${students.length !== 1 ? 's' : ''} verified (Hours + Company Evaluation)</p>
+            <p class="gpm-header__sub">${students.length} student${students.length !== 1 ? 's' : ''} verified (Hours + Monthly Evaluation)</p>
           </div>
         </div>
         <button class="modal__close" id="gpm-close" aria-label="Close">${icon('x', 16)}</button>
@@ -482,7 +482,7 @@ function openPromoteModal({ students, onPromote, container }) {
           <div class="gpm-alert__title">
             ${icon('award', 15)} Dual-Gate Requirements Verified
           </div>
-          <div>Each candidate has completed the required 600 hours of on-the-job training and received an approved performance evaluation from their host company. Promoting them updates their status to <strong>Graduate / Alumni</strong> and records them in the alumni network.</div>
+          <div>Each candidate has completed the required 600 hours of on-the-job training (including any accredited hours) and has at least <strong>1 submitted monthly evaluation</strong> with zero pending monthly evaluations. Promoting them updates their status to <strong>Graduate / Alumni</strong> and records them in the alumni network.</div>
         </div>
 
         <div>
@@ -517,14 +517,18 @@ function openPromoteModal({ students, onPromote, container }) {
                   <div class="gpm-student-item__meta">
                     ${st.program || 'No Program'}${st.section ? ' &middot; ' + st.section : ''} &middot; ID: ${st.student_id || '—'}
                     ${st.batch ? ` &middot; <strong style="color:var(--color-primary);">S.Y. ${st.batch}</strong>` : ''}
+                    ${st.submitted_eval_count != null ? ` &middot; ${st.submitted_eval_count} monthly eval${st.submitted_eval_count === 1 ? '' : 's'}${st.latest_eval_label ? ` (Last: ${escapeHtml(st.latest_eval_label)})` : ''}` : ''}
                   </div>
+                  ${st.submitted_eval_count === 1 ? `<div style="font-size:0.71rem;color:#b45309;margin-top:2px;">Only 1 monthly evaluation on record — verify no final month is missing before promoting.</div>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   <span class="badge badge--info" style="font-size:0.72rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
-                    ${icon('check-circle', 11)} ${st.ojt_hours}h / ${st.ojt_required || 600}h
+                    ${icon('check-circle', 11)} ${Number(st.total_curriculum_hours ?? st.ojt_hours ?? 0)}h / ${st.ojt_required || 600}h
                   </span>
                   <span class="badge badge--success" style="font-size:0.72rem;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
-                    <span style="color:#F59E0B;display:inline-flex;align-items:center;">${icon('star-filled', 11)}</span> ${Number(st.evaluation_score || 5).toFixed(1)} Eval
+                    ${st.evaluation_score != null
+                      ? `<span style="color:#F59E0B;display:inline-flex;align-items:center;">${icon('star-filled', 11)}</span> ${Number(st.evaluation_score).toFixed(1)} Eval`
+                      : `${icon('check-circle', 11)} Qualitative`}
                   </span>
                 </div>
               </div>
@@ -587,11 +591,12 @@ function showModal(s, container, onRefresh) {
   const existing = container.querySelector('.modal-backdrop');
   if (existing) existing.remove();
 
+  const totalCurriculumHrs = Number(s.total_curriculum_hours ?? s.ojt_hours ?? 0);
   const pct = s.ojt_required > 0
-    ? Math.min(100, Math.round((s.ojt_hours / s.ojt_required) * 100))
+    ? Math.min(100, Math.round((totalCurriculumHrs / s.ojt_required) * 100))
     : 0;
   const barColor = pct >= 100 ? '#10B981' : pct >= 40 ? '#005930' : '#F59E0B';
-  const isGate1Passed = (s.ojt_hours >= (s.ojt_required || 600) && (s.ojt_required || 600) > 0);
+  const isGate1Passed = (totalCurriculumHrs >= (s.ojt_required || 600) && (s.ojt_required || 600) > 0);
   const isGate2Passed = (s.evaluation_status === 'submitted');
   const isDualGateQualified = Boolean(s.is_eligible_for_promotion);
 
@@ -768,7 +773,7 @@ function showModal(s, container, onRefresh) {
 
               <div class="spm-progress-wrap">
                 <div class="spm-progress-header">
-                  <span class="spm-progress-hours">${s.ojt_hours || 0} / ${s.ojt_required || 600} hrs logged</span>
+                  <span class="spm-progress-hours">${s.ojt_hours || 0} / ${s.ojt_required || 600} hrs logged${s.accredited_hours > 0 ? ` (+${s.accredited_hours}h accredited)` : ''}</span>
                   <span class="spm-progress-pct">${pct}%</span>
                 </div>
                 <div class="spm-progress-track">
@@ -777,7 +782,7 @@ function showModal(s, container, onRefresh) {
                 <div style="font-size:0.72rem;color:var(--text-tertiary);margin-top:2px;display:flex;align-items:center;gap:4px;">
                   ${isGate1Passed
                     ? `${icon('check-circle', 12)} <span>Required ${s.ojt_required || 600}h threshold achieved</span>`
-                    : `${Math.max(0, (s.ojt_required || 600) - (s.ojt_hours || 0))} hours remaining to complete OJT`}
+                    : `${Math.max(0, (s.ojt_required || 600) - (s.total_curriculum_hours ?? s.ojt_hours ?? 0))} hours remaining to complete OJT`}
                 </div>
               </div>
             </div>
@@ -787,7 +792,7 @@ function showModal(s, container, onRefresh) {
               <div class="spm-gate-card__top">
                 <div class="spm-gate-badge ${isGate2Passed ? 'spm-gate-badge--success' : (s.evaluation_status === 'pending' ? 'spm-gate-badge--warning' : 'spm-gate-badge--neutral')}">
                   ${isGate2Passed ? icon('check-circle', 14) : icon('award', 14)}
-                  <span>Gate 2: Performance Evaluation</span>
+                  <span>Gate 2: Monthly Evaluation(s)</span>
                 </div>
                 ${isGate2Passed ? `<span class="badge badge--success" style="font-size:0.72rem;padding:2px 7px;">Verified</span>` : ''}
               </div>
@@ -795,15 +800,25 @@ function showModal(s, container, onRefresh) {
               ${s.evaluation_status === 'submitted' ? `
                 <div class="spm-eval-score-card">
                   <div class="spm-eval-score" style="align-items:center;">
-                    <span class="spm-star" style="display:inline-flex;align-items:center;">${icon('star-filled', 14)}</span>
-                    <span>${Number(s.evaluation_score || 5).toFixed(1)}</span>
-                    <span class="spm-score-max">/ 5.0</span>
+                    ${s.evaluation_score != null ? `
+                      <span class="spm-star" style="display:inline-flex;align-items:center;">${icon('star-filled', 14)}</span>
+                      <span>${Number(s.evaluation_score).toFixed(1)}</span>
+                      <span class="spm-score-max">/ 5.0</span>
+                    ` : `
+                      <span style="font-size:1.05rem;">Qualitative Submitted</span>
+                    `}
                   </div>
                   <span class="spm-eval-rating-label">
-                    ${Number(s.evaluation_score || 5) >= 4.5 ? 'Outstanding Performance' : Number(s.evaluation_score || 5) >= 3.5 ? 'Very Satisfactory' : 'Satisfactory'}
+                    ${s.evaluation_score != null
+                      ? (Number(s.evaluation_score) >= 4.5 ? 'Outstanding Performance' : Number(s.evaluation_score) >= 3.5 ? 'Very Satisfactory' : 'Satisfactory')
+                      : 'Qualitative / MCQ Assessment'}
                   </span>
                 </div>
                 <div class="spm-eval-meta">
+                  <div class="spm-eval-meta-row">
+                    ${icon('clipboard-check', 13)}
+                    <span>Based on <strong>${s.submitted_eval_count || 1} monthly appraisal${(s.submitted_eval_count || 1) === 1 ? '' : 's'}</strong>${s.latest_eval_label ? ` (Latest: ${escapeHtml(s.latest_eval_label)})` : ''}</span>
+                  </div>
                   <div class="spm-eval-meta-row" title="Evaluated by ${escapeHtml(s.evaluator_name || 'Host Company Supervisor')}">
                     ${icon('user-check', 13)}
                     <span>Evaluated by: <strong>${escapeHtml(s.evaluator_name || 'Host Supervisor')}</strong> ${s.evaluator_position ? `(${escapeHtml(s.evaluator_position)})` : ''}</span>
@@ -819,16 +834,16 @@ function showModal(s, container, onRefresh) {
                 <div class="spm-eval-pending-box">
                   <div class="spm-eval-pending-icon">${icon('clock', 20)}</div>
                   <div style="min-width:0;flex:1;">
-                    <strong style="display:block;font-size:0.8rem;margin-bottom:2px;">Evaluation Pending from Host Company</strong>
-                    <p style="margin:0;font-size:0.73rem;line-height:1.35;opacity:0.9;">Evaluation request sent to ${escapeHtml(s.ojt_company || 'Host Company')}. Required before graduation promotion.</p>
+                    <strong style="display:block;font-size:0.8rem;margin-bottom:2px;">Monthly Evaluation Pending from Host Company</strong>
+                    <p style="margin:0;font-size:0.73rem;line-height:1.35;opacity:0.9;">Monthly evaluation request sent to ${escapeHtml(s.ojt_company || 'Host Company')}. Required before graduation promotion.</p>
                   </div>
                 </div>
               ` : `
                 <div class="spm-eval-none-box">
                   <div class="spm-eval-none-icon">${icon('alert-circle', 20)}</div>
                   <div style="min-width:0;flex:1;">
-                    <strong style="display:block;font-size:0.8rem;margin-bottom:2px;">No Evaluation on Record</strong>
-                    <p style="margin:0;font-size:0.73rem;line-height:1.35;opacity:0.85;">Host company must submit performance rating before graduation promotion.</p>
+                    <strong style="display:block;font-size:0.8rem;margin-bottom:2px;">No Monthly Evaluation on Record</strong>
+                    <p style="margin:0;font-size:0.73rem;line-height:1.35;opacity:0.85;">Host company must submit at least 1 monthly evaluation before graduation promotion.</p>
                   </div>
                 </div>
               `}
@@ -844,7 +859,7 @@ function showModal(s, container, onRefresh) {
             </div>
             <div class="spm-readiness-banner__content">
               <h4 class="spm-readiness-banner__title">Dual-Gate Qualified for Graduation Promotion</h4>
-              <p class="spm-readiness-banner__desc">Both required 600 OJT hours and official company performance evaluation are verified. This student is eligible to be promoted to Graduate/Alumni status.</p>
+              <p class="spm-readiness-banner__desc">Both required 600 OJT hours and host company monthly evaluation(s) are verified. This student is eligible to be promoted to Graduate/Alumni status.</p>
             </div>
             <button type="button" class="btn btn--primary btn--sm" id="modal-banner-promote-btn" style="flex-shrink:0;gap:6px;background:#005930;border-color:#005930;">
               ${icon('graduation-cap', 15)} Promote to Graduate
@@ -857,7 +872,7 @@ function showModal(s, container, onRefresh) {
             </div>
             <div class="spm-readiness-banner__content">
               <h4 class="spm-readiness-banner__title" style="color:var(--text-primary);">Promotion Readiness: Ineligible</h4>
-              <p class="spm-readiness-banner__desc">${escapeHtml(s.ineligible_reason || 'Dual-gate requirements not fully met. Both 600 hours and host company evaluation are required.')}</p>
+              <p class="spm-readiness-banner__desc">${escapeHtml(s.ineligible_reason || 'Dual-gate requirements not fully met. Both 600 hours and submitted monthly evaluation(s) are required.')}</p>
             </div>
           </div>
         `}
@@ -1066,8 +1081,9 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
 
   // 1. Generate Desktop & Tablet Table Rows
   tbody.innerHTML = list.map(s => {
+    const totalCurriculumHrs = Number(s.total_curriculum_hours ?? s.ojt_hours ?? 0);
     const pct = s.ojt_required > 0
-      ? Math.min(100, Math.round((s.ojt_hours / s.ojt_required) * 100))
+      ? Math.min(100, Math.round((totalCurriculumHrs / s.ojt_required) * 100))
       : 0;
     const barColor = pct >= 100 ? '#3B82F6' : pct >= 40 ? '#10B981' : '#F59E0B';
     const isEligible = Boolean(s.is_eligible_for_promotion);
@@ -1093,7 +1109,7 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
         <!-- Checkbox -->
         <td class="st-checkbox-cell">
           ${isEligible
-            ? `<input type="checkbox" class="student-select-cb st-checkbox" data-id="${s.id}" ${isChecked ? 'checked' : ''} title="Eligible: Completed ${s.ojt_hours}h / ${s.ojt_required || 600}h OJT + Company Evaluated (${Number(s.evaluation_score || 5).toFixed(1)}/5.0)" />`
+            ? `<input type="checkbox" class="student-select-cb st-checkbox" data-id="${s.id}" ${isChecked ? 'checked' : ''} title="Eligible: Completed ${Number(s.total_curriculum_hours ?? s.ojt_hours ?? 0)}h / ${s.ojt_required || 600}h OJT + ${s.submitted_eval_count || 1} Monthly Eval${(s.submitted_eval_count || 1) === 1 ? '' : 's'}${s.evaluation_score != null ? ` (${Number(s.evaluation_score).toFixed(1)}/5.0 avg)` : ' (Qualitative)'}" />`
             : `<input type="checkbox" disabled class="st-checkbox" title="Ineligible: ${escapeHtml(s.ineligible_reason || 'Requirements not met')}" style="cursor:not-allowed;opacity:0.25;" />`}
         </td>
 
@@ -1127,7 +1143,7 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
                </div>
                <div>
                  ${s.evaluation_status === 'submitted'
-                   ? `<span class="st-eval-badge st-eval-badge--submitted" title="Evaluated by ${escapeHtml(s.evaluator_name || 'Host Company')} on ${escapeHtml(s.evaluation_date || 'N/A')}"><span class="star" style="display:inline-flex;align-items:center;">${icon('star-filled', 11)}</span> ${Number(s.evaluation_score || 5).toFixed(1)} Eval</span>`
+                   ? `<span class="st-eval-badge st-eval-badge--submitted" title="${s.submitted_eval_count || 1} monthly eval${(s.submitted_eval_count || 1) === 1 ? '' : 's'}${s.evaluation_score != null ? ` • Avg ${Number(s.evaluation_score).toFixed(1)}/5.0` : ' • Qualitative'} • Evaluated by ${escapeHtml(s.evaluator_name || 'Host Company')} on ${escapeHtml(s.evaluation_date || 'N/A')}">${s.evaluation_score != null ? `<span class="star" style="display:inline-flex;align-items:center;">${icon('star-filled', 11)}</span> ${Number(s.evaluation_score).toFixed(1)} Eval` : `${icon('check-circle', 11)} Qualitative`}</span>`
                    : s.evaluation_status === 'pending'
                      ? `<span class="st-eval-badge st-eval-badge--pending">${icon('clock', 11)} Eval Pending</span>`
                      : `<span style="font-size:0.75rem;color:var(--text-tertiary);font-style:italic;">No Eval yet</span>`}
@@ -1140,7 +1156,7 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
           ${s.ojt_required > 0 ? `
           <div class="st-progress-wrap">
             <div class="st-progress-header">
-              <span class="st-progress-hours">${s.ojt_hours} / ${s.ojt_required} hrs</span>
+              <span class="st-progress-hours">${s.ojt_hours} / ${s.ojt_required} hrs${s.accredited_hours > 0 ? ` <small style="color:#047857;font-weight:700;">(+${s.accredited_hours}h acc.)</small>` : ''}</span>
               <span class="st-progress-pct">${pct}%</span>
             </div>
             <div class="st-progress-track">
@@ -1210,8 +1226,9 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
   // 2. Generate Mobile Responsive Card View (< 768px)
   if (mobileContainer) {
     mobileContainer.innerHTML = list.map(s => {
+      const totalCurriculumHrs = Number(s.total_curriculum_hours ?? s.ojt_hours ?? 0);
       const pct = s.ojt_required > 0
-        ? Math.min(100, Math.round((s.ojt_hours / s.ojt_required) * 100))
+        ? Math.min(100, Math.round((totalCurriculumHrs / s.ojt_required) * 100))
         : 0;
       const barColor = pct >= 100 ? '#3B82F6' : pct >= 40 ? '#10B981' : '#F59E0B';
       const isEligible = Boolean(s.is_eligible_for_promotion);
@@ -1250,7 +1267,7 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
                   ? `<span class="st-status-pill st-status-pill--rejected" style="background:#FEF2F2;border-color:#FECDD3;color:#DC2626;"><span class="st-status-dot" style="background:#DC2626;"></span> Rejected</span>`
                   : (s.status === 'Completed 600hrs' || s.is_eligible_for_promotion)
                   ? `<span class="st-status-pill st-status-pill--completed"><span class="st-status-dot"></span> Completed 600hrs</span>`
-                  : (s.status === 'Pending Evaluation' || (s.ojt_hours >= (s.ojt_required || 600) && s.evaluation_status !== 'submitted'))
+                  : (s.status === 'Pending Evaluation' || (totalCurriculumHrs >= (s.ojt_required || 600) && s.evaluation_status !== 'submitted'))
                     ? `<span class="st-status-pill st-status-pill--eval"><span class="st-status-dot"></span> Pending Evaluation</span>`
                     : s.status === 'Active OJT'
                       ? `<span class="st-status-pill st-status-pill--active"><span class="st-status-dot"></span> Active OJT</span>`
@@ -1284,7 +1301,7 @@ function renderTable(tbody, list, container, selectedStudents, updateSelectionUI
           ${s.ojt_required > 0 ? `
           <div class="st-progress-wrap" style="padding:0 2px;">
             <div class="st-progress-header">
-              <span class="st-progress-hours">OJT Progress: ${s.ojt_hours} / ${s.ojt_required} hrs</span>
+              <span class="st-progress-hours">OJT Progress: ${s.ojt_hours} / ${s.ojt_required} hrs${s.accredited_hours > 0 ? ` (+${s.accredited_hours}h acc.)` : ''}</span>
               <span class="st-progress-pct">${pct}%</span>
             </div>
             <div class="st-progress-track">

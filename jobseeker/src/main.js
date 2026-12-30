@@ -272,12 +272,36 @@ function renderPage(routePath, renderer) {
   };
 }
 
-// Gate: blocks gated pages if profile is not fully set up
+// Helper: count pending company job invitations for this user
+async function refreshPendingInvitesCount() {
+  try {
+    const apps = await apiGet('/jobseeker/applications');
+    const list = Array.isArray(apps) ? apps : (Array.isArray(apps?.data) ? apps.data : []);
+    const count = list.filter(a => a?.status === 'invited').length;
+    setState('pendingJobInvitesCount', count);
+    return count;
+  } catch {
+    return getState('pendingJobInvitesCount') || 0;
+  }
+}
+
+// Gate: blocks gated pages if profile is not fully set up.
+// Exception: always let users open /applications when they have pending company invitations to answer.
 function profileGate(routePath, renderer) {
   const pageHandler = renderPage(routePath, renderer);
   return async (params = {}) => {
     const c = getState('profileCompleteness');
     if (c && !c.is_complete) {
+      if (routePath === '/applications') {
+        let pendingCount = getState('pendingJobInvitesCount') || 0;
+        if (pendingCount === 0) {
+          pendingCount = await refreshPendingInvitesCount();
+        }
+        if (pendingCount > 0) {
+          await pageHandler(params);
+          return;
+        }
+      }
       showToast('Complete your profile first — About Me, Education, Experience, and Skills are required.', 'warning', 5000);
       navigate('/portfolio');
       return;
@@ -332,7 +356,12 @@ initAuth().then(async (authenticated) => {
 
   // Load profile completeness before registering routes
   const comp = await apiGet('/jobseeker/profile-completeness');
-  if (comp) setState('profileCompleteness', comp);
+  if (comp) {
+    setState('profileCompleteness', comp);
+    if (!comp.is_complete) {
+      await refreshPendingInvitesCount();
+    }
+  }
 
   registerRoute('/',             renderPage('/', renderHome));
   registerRoute('/portfolio',    renderPage('/portfolio', renderPortfolio));

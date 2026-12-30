@@ -1182,6 +1182,7 @@ export async function renderJobs(container) {
     allJobs = res.data.map(normalizeJob);
   }
   const addAppId = a => {
+    if (['invite_declined', 'invite_expired'].includes(a.status)) return;
     const lid = a.job_listing_id ?? a.job_listing?.id;
     if (lid != null) {
       appliedIds.add(lid);

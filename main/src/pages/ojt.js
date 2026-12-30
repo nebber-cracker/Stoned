@@ -671,24 +671,26 @@ async function renderBrowsingState(container, empStatus = null) {
             <span class="ojt-card__posted">${icon('clock', 11)} ${s.postedDate || 'Recently posted'}</span>
 
             <div class="ojt-card__actions">
-              ${s.is_interested
-                ? `<span class="applied-badge" data-id="${s.id}" style="display:inline-flex;align-items:center;gap:5px;background:var(--color-success-bg);color:var(--color-success);font-size:0.74rem;font-weight:700;padding:6px 14px;border-radius:99px;cursor:pointer;" title="Click to withdraw application">${icon('checkCircle', 12)} Applied</span>`
-                : (isActiveOjt || isHired)
-                  ? `<button class="btn btn--sm" disabled style="background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);font-size:0.73rem;border-radius:6px;cursor:not-allowed;" title="${isActiveOjt ? 'You are currently on active OJT' : 'You are currently employed'}">${icon('alertTriangle', 12)} Blocked</button>`
-                  : isFull
-                    ? `
-                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:32px;border-radius:8px;">Details</button>
-                      <button class="btn btn--sm" disabled style="font-size:0.76rem;padding:0 12px;height:32px;border-radius:8px;background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);cursor:not-allowed;" title="All slots for this OJT opportunity have been filled">${icon('users', 11)} Full (0 Slots)</button>
-                    `
-                    : !isReqVerified
-                    ? `
-                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
-                      <button class="btn btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;" title="OJT requirements must be verified first">${icon('lock', 11)} Apply</button>
-                    `
-                    : `
-                      <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
-                      <button class="btn btn--primary btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;font-weight:700;" ${s.status === 'closed' ? 'disabled' : ''}>${icon('send', 12)} Apply</button>
-                    `
+              ${s.interest_status === 'company_invited'
+                ? `<a href="#/applications" onclick="event.stopPropagation()" class="btn btn--sm" style="display:inline-flex;align-items:center;gap:5px;background:rgba(124,58,237,0.12);color:#6d28d9;border:1px solid rgba(124,58,237,0.35);font-size:0.74rem;font-weight:700;padding:0 12px;height:34px;border-radius:99px;text-decoration:none;">${icon('send', 12)} View Invite</a>`
+                : s.is_interested
+                  ? `<span class="applied-badge" data-id="${s.id}" style="display:inline-flex;align-items:center;gap:5px;background:var(--color-success-bg);color:var(--color-success);font-size:0.74rem;font-weight:700;padding:6px 14px;border-radius:99px;cursor:pointer;" title="Click to withdraw application">${icon('checkCircle', 12)} Applied</span>`
+                  : (isActiveOjt || isHired)
+                    ? `<button class="btn btn--sm" disabled style="background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);font-size:0.73rem;border-radius:6px;cursor:not-allowed;" title="${isActiveOjt ? 'You are currently on active OJT' : 'You are currently employed'}">${icon('alertTriangle', 12)} Blocked</button>`
+                    : isFull
+                      ? `
+                        <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:32px;border-radius:8px;">Details</button>
+                        <button class="btn btn--sm" disabled style="font-size:0.76rem;padding:0 12px;height:32px;border-radius:8px;background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);cursor:not-allowed;" title="All slots for this OJT opportunity have been filled">${icon('users', 11)} Full (0 Slots)</button>
+                      `
+                      : !isReqVerified
+                      ? `
+                        <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
+                        <button class="btn btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700;" title="OJT requirements must be verified first">${icon('lock', 11)} ${['invite_declined', 'invite_expired'].includes(s.interest_status) ? 'Re-apply' : 'Apply'}</button>
+                      `
+                      : `
+                        <button class="btn btn--outline btn--sm" data-view="${s.id}" style="font-size:0.76rem;padding:0 12px;height:34px;border-radius:8px;">Details</button>
+                        <button class="btn btn--primary btn--sm btn--apply-direct" data-id="${s.id}" style="font-size:0.76rem;padding:0 14px;height:34px;border-radius:8px;font-weight:700;" ${s.status === 'closed' ? 'disabled' : ''}>${icon('send', 12)} ${['invite_declined', 'invite_expired'].includes(s.interest_status) ? 'Re-apply' : 'Apply'}</button>
+                      `
               }
               ${s.is_interested && interestIdByPostingId[s.id]
                 ? `<button
@@ -1039,13 +1041,15 @@ async function renderBrowsingState(container, empStatus = null) {
               ? `<button class="btn btn--sm" style="background:var(--bg-tertiary);color:var(--text-tertiary);cursor:not-allowed;height:34px;" disabled>${icon('x', 14)} Slot Closed</button>`
               : (isActiveOjt || isHired)
                 ? `<button class="btn btn--sm" style="background:var(--bg-tertiary);color:var(--text-tertiary);cursor:not-allowed;height:34px;" disabled title="${isActiveOjt ? 'You are currently on active OJT training' : 'You are currently employed'}">${icon('alertTriangle', 14)} ${isActiveOjt ? 'Active OJT — Blocked' : 'Employed — Blocked'}</button>`
-                : slot.is_interested
-                  ? `<button class="btn btn--sm" style="background:var(--color-success-bg);color:var(--color-success);border:1px solid var(--color-success);cursor:default;height:34px;">${icon('checkCircle', 14)} Application Submitted</button>`
-                  : isSlotFull
-                    ? `<button class="btn btn--sm" style="background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);cursor:not-allowed;height:34px;" disabled title="All slots for this OJT opportunity have been filled">${icon('users', 14)} No Slots Available</button>`
-                    : !isReqVerified
-                    ? `<button class="btn btn--sm" id="slot-apply-req-blocked" style="background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b;font-weight:700;height:34px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Requirements must be verified before applying">${icon('lock', 14)} Requirements Required</button>`
-                    : `<button class="btn btn--primary btn--sm" id="slot-apply-btn" style="padding:0 20px;height:34px;">${icon('send', 14)} Apply for this Slot</button>`
+                : slot.interest_status === 'company_invited'
+                  ? `<a href="#/applications" id="slot-view-invite-link" class="btn btn--sm" style="background:rgba(124,58,237,0.12);color:#6d28d9;border:1px solid rgba(124,58,237,0.35);height:34px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;">${icon('send', 14)} View Invitation</a>`
+                  : slot.is_interested
+                    ? `<button class="btn btn--sm" style="background:var(--color-success-bg);color:var(--color-success);border:1px solid var(--color-success);cursor:default;height:34px;">${icon('checkCircle', 14)} Application Submitted</button>`
+                    : isSlotFull
+                      ? `<button class="btn btn--sm" style="background:var(--bg-tertiary);color:var(--text-tertiary);border:1px solid var(--border-default);cursor:not-allowed;height:34px;" disabled title="All slots for this OJT opportunity have been filled">${icon('users', 14)} No Slots Available</button>`
+                      : !isReqVerified
+                      ? `<button class="btn btn--sm" id="slot-apply-req-blocked" style="background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b;font-weight:700;height:34px;padding:0 16px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Requirements must be verified before applying">${icon('lock', 14)} Requirements Required</button>`
+                      : `<button class="btn btn--primary btn--sm" id="slot-apply-btn" style="padding:0 20px;height:34px;">${icon('send', 14)} ${['invite_declined', 'invite_expired'].includes(slot.interest_status) ? 'Re-apply for this Slot' : 'Apply for this Slot'}</button>`
             }
           </div>
         </div>

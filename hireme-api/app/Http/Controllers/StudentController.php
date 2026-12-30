@@ -3061,12 +3061,21 @@ class StudentController extends Controller
             ], 403);
         }
 
-        $exists = \App\Models\JobApplication::where('applicant_user_id', $user->id)
+        $existing = \App\Models\JobApplication::where('applicant_user_id', $user->id)
             ->where('job_listing_id', $jobId)
-            ->exists();
+            ->first();
 
-        if ($exists) {
-            return response()->json(['success' => false, 'message' => 'Already applied.'], 409);
+        if ($existing) {
+            if ($existing->status === 'invited') {
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'INVITATION_PENDING',
+                    'message' => 'This company has already invited you to this job. Open My Applications to accept or decline the invitation.',
+                ], 409);
+            }
+            if (!in_array($existing->status, ['invite_declined', 'invite_expired'], true)) {
+                return response()->json(['success' => false, 'message' => 'Already applied.'], 409);
+            }
         }
 
         $job = \App\Models\JobListing::where('status', 'open')->findOrFail($jobId);
@@ -3095,16 +3104,31 @@ class StudentController extends Controller
             $customResumeUrl = '/storage/' . $path;
         }
 
-        $application = \App\Models\JobApplication::create([
-            'job_listing_id'      => $jobId,
-            'applicant_user_id'   => $user->id,
-            'status'              => 'applied',
-            'match_score'         => $score,
-            'cover_letter'        => $validated['cover_letter'] ?? '',
-            'custom_resume_url'   => $customResumeUrl,
-            'earliest_start_date' => $validated['earliest_start_date'] ?? null,
-            'expected_salary'     => $validated['expected_salary'] ?? null,
-        ]);
+        if ($existing) {
+            $existing->update([
+                'status'              => 'applied',
+                'initiated_by'        => 'applicant',
+                'invite_responded_at' => null,
+                'match_score'         => $score,
+                'cover_letter'        => $validated['cover_letter'] ?? '',
+                'custom_resume_url'   => $customResumeUrl,
+                'earliest_start_date' => $validated['earliest_start_date'] ?? null,
+                'expected_salary'     => $validated['expected_salary'] ?? null,
+            ]);
+            $application = $existing;
+        } else {
+            $application = \App\Models\JobApplication::create([
+                'job_listing_id'      => $jobId,
+                'applicant_user_id'   => $user->id,
+                'status'              => 'applied',
+                'initiated_by'        => 'applicant',
+                'match_score'         => $score,
+                'cover_letter'        => $validated['cover_letter'] ?? '',
+                'custom_resume_url'   => $customResumeUrl,
+                'earliest_start_date' => $validated['earliest_start_date'] ?? null,
+                'expected_salary'     => $validated['expected_salary'] ?? null,
+            ]);
+        }
 
         return response()->json(['success' => true, 'id' => $application->id], 201);
     }

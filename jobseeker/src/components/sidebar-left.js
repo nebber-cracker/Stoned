@@ -80,22 +80,40 @@ export function createLeftSidebar() {
   `;
 
   /* Apply lock indicators from current state, then watch for updates */
-  function applyLockState(comp) {
+  function applyLockState() {
+    const comp = getState('profileCompleteness');
+    const pendingInvites = getState('pendingJobInvitesCount') || 0;
     const lockApps  = sidebar.querySelector('#lock-applications');
     const lockInt   = sidebar.querySelector('#lock-interview');
     const navApps   = sidebar.querySelector('#nav-applications');
     const navInt    = sidebar.querySelector('#nav-interview');
     if (!lockApps || !lockInt) return;
 
-    const locked = comp && !comp.is_complete;
-    lockApps.style.display = locked ? 'flex' : 'none';
-    lockInt.style.display  = locked ? 'flex' : 'none';
-    navApps.classList.toggle('sidebar-nav__item--locked', locked);
-    navInt.classList.toggle('sidebar-nav__item--locked',  locked);
+    const incomplete = Boolean(comp && !comp.is_complete);
+    const lockAppsNow = incomplete && pendingInvites <= 0;
+    lockApps.style.display = lockAppsNow ? 'flex' : 'none';
+    lockInt.style.display  = incomplete ? 'flex' : 'none';
+    navApps.classList.toggle('sidebar-nav__item--locked', lockAppsNow);
+    navInt.classList.toggle('sidebar-nav__item--locked',  incomplete);
+
+    let inviteBadge = sidebar.querySelector('#nav-apps-invite-badge');
+    if (incomplete && pendingInvites > 0) {
+      if (!inviteBadge) {
+        inviteBadge = document.createElement('span');
+        inviteBadge.id = 'nav-apps-invite-badge';
+        inviteBadge.style.cssText = 'margin-left:auto;background:#7c3aed;color:#fff;font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:99px;line-height:1.5;';
+        navApps.appendChild(inviteBadge);
+      }
+      inviteBadge.textContent = String(pendingInvites);
+      inviteBadge.title = `${pendingInvites} pending job invitation${pendingInvites === 1 ? '' : 's'}`;
+    } else if (inviteBadge) {
+      inviteBadge.remove();
+    }
   }
 
-  applyLockState(getState('profileCompleteness'));
-  subscribe('profileCompleteness', (val) => applyLockState(val));
+  applyLockState();
+  subscribe('profileCompleteness', () => applyLockState());
+  subscribe('pendingJobInvitesCount', () => applyLockState());
 
   return sidebar;
 }

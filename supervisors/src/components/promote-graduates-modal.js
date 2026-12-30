@@ -61,7 +61,7 @@ export function openPromoteGraduatesModal({ students = [], onPromoted } = {}) {
           <div style="display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:4px;">
             ${icon('award', 15)} Dual-Gate Requirements
           </div>
-          Students must have completed <strong>600 OJT hours</strong> (including any accredited hours) and have at least <strong>1 submitted host company evaluation</strong> with zero pending evaluations. Promoting moves them to <strong>Graduate / Alumni</strong> and notifies Admin for visibility.
+          Students must have completed <strong>600 OJT hours</strong> (including any accredited hours) and have at least <strong>1 submitted monthly evaluation</strong> with zero pending monthly evaluations. Promoting moves them to <strong>Graduate / Alumni</strong> and notifies Admin for visibility.
         </div>
 
         ${eligible.length ? `
@@ -90,14 +90,18 @@ export function openPromoteGraduatesModal({ students = [], onPromoted } = {}) {
                     <div style="font-weight:700;font-size:0.88rem;color:var(--text-primary,#0f172a);">${escapeHtml(st.name)}</div>
                     <div style="font-size:0.75rem;color:var(--text-secondary,#64748b);">
                       ${escapeHtml(st.course || '—')}${st.section && st.section !== '—' ? ' · Sec ' + escapeHtml(st.section) : ''} · ID: ${escapeHtml(st.studentId || '—')}
+                      ${st.submitted_eval_count != null ? ` · ${st.submitted_eval_count} monthly eval${st.submitted_eval_count === 1 ? '' : 's'}${st.latest_eval_label ? ` (Last: ${escapeHtml(st.latest_eval_label)})` : ''}` : ''}
                     </div>
+                    ${st.submitted_eval_count === 1 ? `<div style="font-size:0.71rem;color:#b45309;margin-top:2px;">Only 1 monthly evaluation on record — verify no final month is missing before promoting.</div>` : ''}
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                     <span style="font-size:0.72rem;font-weight:700;color:#0369a1;background:rgba(2,132,199,0.1);padding:3px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;">
                       ${icon('checkCircle', 11)} ${Number(st.totalCurriculumHours ?? st.completedHours ?? 0)}h / ${st.requiredHours || 600}h
                     </span>
                     <span style="font-size:0.72rem;font-weight:700;color:#047857;background:rgba(16,185,129,0.12);padding:3px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;">
-                      <span style="color:#f59e0b;display:inline-flex;">${icon('starFilled', 11)}</span> ${st.evaluation_score != null ? Number(st.evaluation_score).toFixed(1) : '—'} Eval
+                      ${st.evaluation_score != null
+                        ? `<span style="color:#f59e0b;display:inline-flex;">${icon('starFilled', 11)}</span> ${Number(st.evaluation_score).toFixed(1)} Eval`
+                        : `${icon('checkCircle', 11)} Qualitative`}
                     </span>
                   </div>
                 </div>
@@ -106,7 +110,7 @@ export function openPromoteGraduatesModal({ students = [], onPromoted } = {}) {
           </div>
         ` : `
           <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px;color:#991b1b;font-size:0.84rem;font-weight:600;">
-            None of the selected students currently meet both graduation requirements (600 OJT hours + submitted host company evaluation with no pending evaluations).
+            None of the selected students currently meet both graduation requirements (600 OJT hours + submitted monthly evaluation with no pending monthly evaluations).
           </div>
         `}
 

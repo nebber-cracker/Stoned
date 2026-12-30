@@ -97,7 +97,7 @@ class CompanyPublicController extends Controller
 
         $postings = OjtPosting::where('company_user_id', $id)
             ->where('status', 'open')
-            ->with(['interests' => fn($q) => $q->whereIn('status', ['company_accepted', 'accepted', 'ojt_confirmed', 'ojt_started'])])
+            ->with(['interests' => fn($q) => $q->whereIn('status', OjtPosting::OCCUPYING_STATUSES)])
             ->orderByDesc('created_at')
             ->get()
             ->map(function ($p) {

@@ -16,6 +16,7 @@ const state = {
     onboardingCompleted: false,
   },
   profileCompleteness: null,   // null = loading, object from API once loaded
+  pendingJobInvitesCount: 0,
   theme: localStorage.getItem('hireme-theme') || 'light',
   currentPage: '/',
   loading: {},

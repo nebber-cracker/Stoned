@@ -784,7 +784,7 @@ export default function archivePage(container) {
   function renderIntelBar(kpis) {
     const total = kpis.total_graduates ?? allGraduates.length;
     const hours = (kpis.total_hours ?? 0).toLocaleString();
-    const avgScore = kpis.avg_score ? Number(kpis.avg_score).toFixed(2) : '5.00';
+    const avgScore = kpis.avg_score != null ? Number(kpis.avg_score).toFixed(2) : null;
     const rate = kpis.employment_rate ?? 0;
     const empCount = kpis.employed_count ?? 0;
     const seekingCount = Math.max(0, total - empCount);
@@ -816,7 +816,7 @@ export default function archivePage(container) {
         </div>
         <div>
           <div class="vault-intel-card__number" style="color:#B45309;display:flex;align-items:center;gap:6px;">
-            ${icon('starFilled', 22)} ${avgScore} <span style="font-size:1rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>
+            ${avgScore !== null ? `${icon('starFilled', 22)} ${avgScore} <span style="font-size:1rem;font-weight:600;color:var(--text-secondary);">/ 5.0</span>` : `<span style="font-size:1.15rem;color:var(--text-secondary);">No numeric ratings</span>`}
           </div>
           <div class="vault-intel-card__sub">
             <span>Average host company performance score</span>
@@ -1091,9 +1091,11 @@ export default function archivePage(container) {
 
                 <!-- Host Evaluation & Tracer Strip -->
                 <div class="dossier-eval-strip">
-                  <div class="dossier-rating-tag" title="Evaluation Score: ${g.evaluation_descriptor}">
-                    ${icon('starFilled', 12)} <span>${g.evaluation_score ? Number(g.evaluation_score).toFixed(2) : '5.00'}</span>
-                    <span style="font-size:0.7rem;font-weight:600;opacity:0.85;">(${escapeHtml(g.evaluation_descriptor)})</span>
+                  <div class="dossier-rating-tag" title="Evaluation Score: ${escapeHtml(g.evaluation_descriptor || 'Not Graded')}">
+                    ${g.evaluation_score != null
+                      ? `${icon('starFilled', 12)} <span>${Number(g.evaluation_score).toFixed(2)}</span>`
+                      : `<span>${escapeHtml(g.evaluations_count > 0 ? 'Qualitative' : '—')}</span>`}
+                    <span style="font-size:0.7rem;font-weight:600;opacity:0.85;">(${escapeHtml(g.evaluation_descriptor || 'Not Graded')})</span>
                   </div>
                   <div class="dossier-tracer-pill" style="background:${empBg};color:${empColor};" title="${escapeHtml(empText)}">
                     ${icon(empIcon, 12)} <span>${escapeHtml(empText)}</span>
@@ -1201,7 +1203,9 @@ export default function archivePage(container) {
                     </td>
                     <td>
                       <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:#FFFBEB;color:#B45309;font-weight:700;font-size:0.8rem;border:1px solid #FDE68A;">
-                        ${icon('starFilled', 12)} ${g.evaluation_score ? Number(g.evaluation_score).toFixed(2) : '5.00'}
+                        ${g.evaluation_score != null
+                          ? `${icon('starFilled', 12)} ${Number(g.evaluation_score).toFixed(2)}`
+                          : (g.evaluations_count > 0 ? 'Qualitative' : '—')}
                       </div>
                       <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">
                         ${escapeHtml(g.evaluation_descriptor)}
@@ -1400,7 +1404,9 @@ export default function archivePage(container) {
                 </div>
               </div>
               <div style="display:inline-flex;align-items:center;gap:5px;background:#FFFBEB;color:#B45309;border:1px solid #FDE68A;border-radius:99px;padding:4px 12px;font-weight:800;font-size:0.88rem;">
-                ${icon('starFilled', 14)} <span>${Number(ev.overall_score).toFixed(2)} / 5.0</span>
+                ${ev.overall_score != null
+                  ? `${icon('starFilled', 14)} <span>${Number(ev.overall_score).toFixed(2)} / 5.0</span>`
+                  : `<span>Qualitative / Feedback Submitted</span>`}
               </div>
             </div>
 
@@ -1563,7 +1569,7 @@ export default function archivePage(container) {
       `"${(g.supervisor_name || '').replace(/"/g, '""')}"`,
       g.completed_hours || 0,
       g.required_hours || 600,
-      g.evaluation_score || '5.0',
+      g.evaluation_score != null ? g.evaluation_score : '—',
       `"${g.evaluation_descriptor || 'Not Graded'}"`,
       `"${g.employment_status || 'Seeking'}"`,
       `"${(g.current_job_company || '').replace(/"/g, '""')}"`,

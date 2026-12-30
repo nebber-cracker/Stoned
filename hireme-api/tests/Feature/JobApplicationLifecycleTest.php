@@ -191,6 +191,11 @@ class JobApplicationLifecycleTest extends TestCase
             $table->foreignId('job_listing_id')->constrained('job_listings')->cascadeOnDelete();
             $table->foreignId('applicant_user_id')->constrained('users')->cascadeOnDelete();
             $table->string('status')->default('applied');
+            $table->string('initiated_by', 20)->default('applicant');
+            $table->foreignId('invited_by_user_id')->nullable();
+            $table->timestamp('invited_at')->nullable();
+            $table->text('invite_message')->nullable();
+            $table->timestamp('invite_responded_at')->nullable();
             $table->integer('match_score')->nullable();
             $table->text('cover_letter')->nullable();
             $table->string('custom_resume_url')->nullable();

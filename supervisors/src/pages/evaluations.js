@@ -1003,7 +1003,7 @@ export default function evaluationsPage(container) {
           </div>
           <h1 class="eval-title">Evaluations & Assessment Studio</h1>
           <p class="eval-subtitle">
-            Oversee host company performance reviews, dispatch standardized evaluation rubrics, and certify final trainee competency ratings.
+            Oversee host company monthly performance reviews, dispatch standardized evaluation rubrics, and track cumulative trainee competency ratings.
           </p>
         </div>
         <div class="eval-hero-actions">
@@ -1053,7 +1053,7 @@ export default function evaluationsPage(container) {
           <div class="eval-pipeline-card__indicator"></div>
         </div>
 
-        <!-- Step 2: Ready for Dispatch -->
+        <!-- Step 2: Needs Monthly Evaluation -->
         <div class="eval-pipeline-card" data-filter="ready">
           <div class="eval-pipeline-card__header">
             <div class="eval-pipeline-card__icon-box" style="background:rgba(0,89,48,0.08);color:var(--color-primary);">
@@ -1062,8 +1062,8 @@ export default function evaluationsPage(container) {
             <span class="eval-pipeline-card__step-num" style="color:var(--color-primary);">Action Needed</span>
           </div>
           <div class="eval-pipeline-card__value" id="kpi-ready" style="color:var(--color-primary);">—</div>
-          <div class="eval-pipeline-card__title">Ready for Dispatch</div>
-          <div class="eval-pipeline-card__desc">100% hours rendered • Pending dispatch</div>
+          <div class="eval-pipeline-card__title">Needs Evaluation</div>
+          <div class="eval-pipeline-card__desc">Active placement • No monthly appraisal sent yet</div>
           <div class="eval-pipeline-card__indicator"></div>
         </div>
 
@@ -1081,17 +1081,17 @@ export default function evaluationsPage(container) {
           <div class="eval-pipeline-card__indicator"></div>
         </div>
 
-        <!-- Step 4: Finalized & Scored -->
+        <!-- Step 4: Evaluated -->
         <div class="eval-pipeline-card" data-filter="submitted">
           <div class="eval-pipeline-card__header">
             <div class="eval-pipeline-card__icon-box" style="background:rgba(16,185,129,0.1);color:#065F46;">
               ${icon('checkCircle', 16)}
             </div>
-            <span class="eval-pipeline-card__step-num" style="color:#065F46;">Certified</span>
+            <span class="eval-pipeline-card__step-num" style="color:#065F46;">Evaluated</span>
           </div>
           <div class="eval-pipeline-card__value" id="kpi-done" style="color:#065F46;">—</div>
-          <div class="eval-pipeline-card__title">Finalized & Certified</div>
-          <div class="eval-pipeline-card__desc">Official ratings received & archived</div>
+          <div class="eval-pipeline-card__title">Monthly Appraisals Submitted</div>
+          <div class="eval-pipeline-card__desc">At least 1 submitted • No pending requests</div>
           <div class="eval-pipeline-card__indicator"></div>
         </div>
       </div>
@@ -1111,9 +1111,9 @@ export default function evaluationsPage(container) {
             <!-- Stage Filter Dropdown -->
             <select class="eval-select-compact" id="eval-stage-dropdown" title="Filter by appraisal stage">
               <option value="all">All Stages</option>
-              <option value="ready">Ready for Dispatch (100% Hours)</option>
+              <option value="ready">Needs Monthly Evaluation (None Sent)</option>
               <option value="pending">Awaiting Host Company</option>
-              <option value="submitted">Finalized & Evaluated</option>
+              <option value="submitted">Evaluated (No Pending)</option>
               <option value="in_progress">Rendering Hours (In Training)</option>
             </select>
 
@@ -1338,7 +1338,7 @@ export default function evaluationsPage(container) {
     }
     const eligible = traineesList.filter(t => isTraineeReadyToDispatch(t));
     if (eligible.length === 0) {
-      showToast('Select trainees with completed hours using the checkboxes to dispatch evaluations.', 'warning');
+      showToast('Select active trainees using the checkboxes to dispatch monthly evaluations.', 'warning');
       return;
     }
     eligible.forEach(t => selectedStudentIds.add(String(t.id)));
@@ -1551,7 +1551,7 @@ export default function evaluationsPage(container) {
     const doneEl = container.querySelector('#kpi-done');
 
     const totalCount = kpis.totalTrainees ?? traineesList.filter(t => t.hasPlacement !== false && t.company !== '—').length;
-    const readyCount = kpis.readyToSend ?? traineesList.filter(t => isTraineeReadyToDispatch(t)).length;
+    const readyCount = kpis.needsEvaluation ?? kpis.readyToSend ?? traineesList.filter(t => isTraineeReadyToDispatch(t)).length;
     const pendingCount = kpis.evaluationPending ?? traineesList.filter(t => t.evaluationStatus === 'pending').length;
     const doneCount = kpis.evaluationDone ?? traineesList.filter(t => t.evaluationStatus === 'submitted').length;
 
@@ -1570,8 +1570,8 @@ export default function evaluationsPage(container) {
   }
 
   function isTraineeReadyToDispatch(t) {
-    if (typeof t.is_ready_for_final_eval === 'boolean') return t.is_ready_for_final_eval;
-    return t.hasPlacement !== false && t.company !== '—' && !!t.isHoursCompleted && !t.has_pending_evaluations && !!t.company_user_id;
+    if (typeof t.is_ready_for_eval === 'boolean') return t.is_ready_for_eval;
+    return t.hasPlacement !== false && t.company !== '—' && !t.has_pending_evaluations && (t.evaluations_count || 0) === 0 && !!t.company_user_id;
   }
 
   function getFilteredTrainees() {
@@ -1591,7 +1591,7 @@ export default function evaluationsPage(container) {
 
       // Stage filter
       if (activeFilter === 'ready') {
-        return !!t.isHoursCompleted && (t.final_evaluation_status ? t.final_evaluation_status === 'not_sent' : t.evaluationStatus === 'not_sent');
+        return (t.evaluations_count || 0) === 0 && !t.has_pending_evaluations;
       } else if (activeFilter === 'pending') {
         return t.evaluationStatus === 'pending';
       } else if (activeFilter === 'submitted') {
@@ -1691,7 +1691,7 @@ export default function evaluationsPage(container) {
           <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
             ${evals.map(ev => {
               const isFinal = ev.term === 'endterm';
-              const labelPrefix = isFinal ? 'Final' : ev.month_label;
+              const labelPrefix = ev.month_label || (isFinal ? 'Final (Legacy)' : 'Monthly');
               if (ev.status === 'submitted') {
                 if (ev.overall_score === null || ev.overall_score === undefined) {
                   return `<span class="eval-status-badge eval-status-badge--submitted" style="font-size:0.72rem;padding:2px 6px;" title="${ev.month_label}: Finalized (Qualitative / MCQ)">
@@ -2051,7 +2051,7 @@ export default function evaluationsPage(container) {
           return `
             <div style="background:#FAFBFD;border:1px solid #E2E8F0;border-radius:8px;padding:12px;margin-bottom:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                <strong style="font-size:0.82rem;color:var(--text-primary);">${ev.month_label}${ev.term === 'endterm' ? '' : ' Appraisal'}</strong>
+                <strong style="font-size:0.82rem;color:var(--text-primary);">${ev.month_label || (ev.term === 'endterm' ? 'Final Appraisal (Legacy)' : 'Monthly Appraisal')}${ev.term === 'endterm' ? ' (Legacy)' : ' Appraisal'}</strong>
                 <span class="badge badge--success" style="font-size:0.68rem;display:inline-flex;align-items:center;gap:3px;">
                   ${scBadge}
                 </span>
@@ -2469,7 +2469,7 @@ export default function evaluationsPage(container) {
   // MODALS & DIALOGS
   // =========================================================================
 
-  // Single Evaluation Dispatch Modal (Final Post-OJT or Monthly Appraisal)
+  // Single Monthly Evaluation Dispatch Modal
   function openSendConfirmModal(studentId, name, company, preselectedMonth = null) {
     if (!templatesList.length) {
       showToast('No evaluation forms available. Please create one first.', 'warning');
@@ -2478,13 +2478,9 @@ export default function evaluationsPage(container) {
 
     const trainee = traineesList.find(item => String(item.id) === String(studentId));
     const isHoursDone = !!trainee?.isHoursCompleted;
-    const defaultEvalType = (isHoursDone || activeFilter === 'ready' || currentTemplate?.term === 'endterm') ? 'endterm' : 'monthly';
-    const endtermTpl = templatesList.find(t => t.term === 'endterm') || templatesList.find(t => t.id === currentTemplateId) || templatesList[0];
-    const defaultTplId = defaultEvalType === 'endterm'
-      ? (endtermTpl?.id || templatesList[0].id)
-      : (currentTemplateId || templatesList[0].id);
+    const defaultTplId = currentTemplateId || templatesList[0].id;
 
-    // Generate Month Options (Option B: Calendar Month)
+    // Generate Month Options (Calendar Month)
     const monthOptions = [];
     const now = new Date();
     for (let offset = -2; offset <= 3; offset++) {
@@ -2505,8 +2501,8 @@ export default function evaluationsPage(container) {
               ${icon('send', 18)}
             </div>
             <div>
-              <h3 class="modal__title" id="send-eval-modal-title" style="margin:0;font-size:1.05rem;font-weight:700;">${defaultEvalType === 'endterm' ? 'Dispatch Final OJT Evaluation' : 'Dispatch Monthly Appraisal'}</h3>
-              <p class="text-xs text-secondary" style="margin:2px 0 0;">Host Company Performance Evaluation</p>
+              <h3 class="modal__title" id="send-eval-modal-title" style="margin:0;font-size:1.05rem;font-weight:700;">Dispatch Monthly Appraisal</h3>
+              <p class="text-xs text-secondary" style="margin:2px 0 0;">Host Company Monthly Performance Evaluation</p>
             </div>
           </div>
           <button class="modal__close" data-dismiss="modal" title="Close">${icon('x', 18)}</button>
@@ -2526,33 +2522,8 @@ export default function evaluationsPage(container) {
             </span>
           </div>
 
-          <!-- Evaluation Type Selector -->
-          <div class="form-group" style="margin-bottom:14px;">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
-              Evaluation Purpose:
-            </label>
-            <select class="form-select" id="send-eval-type-select" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-weight:600;font-size:0.86rem;">
-              <option value="endterm" ${defaultEvalType === 'endterm' ? 'selected' : ''}>Final / Post-OJT Evaluation (Completed OJT Hours)</option>
-              <option value="monthly" ${defaultEvalType === 'monthly' ? 'selected' : ''}>Monthly / Periodic Appraisal</option>
-            </select>
-          </div>
-
-          <!-- Early Dispatch Warning (shown when Final Evaluation selected & hours < 100%) -->
-          <div id="send-eval-early-warning" style="display:${defaultEvalType === 'endterm' && !isHoursDone ? 'block' : 'none'};background:#FFFBEB;border:1px solid #FCD34D;border-left:4px solid #D97706;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
-            <div style="font-size:0.8rem;font-weight:700;color:#92400E;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-              ${icon('alertTriangle', 15)} Early Final Evaluation Warning
-            </div>
-            <p style="font-size:0.76rem;color:#78350F;margin:0 0 8px;line-height:1.45;">
-              ${escapeHtml(name)} has rendered <strong>${trainee?.completedHours ?? 0} of ${trainee?.requiredHours ?? 600}</strong> required OJT hours (${trainee?.progressPercent ?? 0}%). Normally, Final Evaluations are sent after 100% completion.
-            </p>
-            <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;font-weight:700;color:#92400E;cursor:pointer;">
-              <input type="checkbox" id="send-eval-allow-early" style="width:15px;height:15px;accent-color:#D97706;" />
-              <span>Confirm early dispatch before OJT hours are finished</span>
-            </label>
-          </div>
-
-          <!-- Evaluation Month Selector (for Monthly mode) -->
-          <div class="form-group" id="send-eval-month-group" style="margin-bottom:14px;display:${defaultEvalType === 'monthly' ? 'block' : 'none'};">
+          <!-- Evaluation Month Selector -->
+          <div class="form-group" id="send-eval-month-group" style="margin-bottom:14px;">
             <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
               Appraisal Month / Period:
             </label>
@@ -2567,14 +2538,6 @@ export default function evaluationsPage(container) {
             <div id="send-eval-custom-month-wrap" style="display:none;margin-top:8px;">
               <input type="text" class="form-input" id="send-eval-custom-month" placeholder="e.g. October 2026 - Sprint 2 or Mid-Month" style="width:100%;padding:8px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;" />
             </div>
-          </div>
-
-          <!-- Final Label input (for Final mode) -->
-          <div class="form-group" id="send-eval-final-label-group" style="margin-bottom:14px;display:${defaultEvalType === 'endterm' ? 'block' : 'none'};">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
-              Evaluation Label:
-            </label>
-            <input type="text" class="form-input" id="send-eval-final-label" value="Final OJT Evaluation" style="width:100%;padding:8px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;font-weight:600;" />
           </div>
 
           <!-- Coordinator Instructions / Remarks for Employer (Optional) -->
@@ -2644,22 +2607,8 @@ export default function evaluationsPage(container) {
 
     const { bd, close } = showModal(html, { backdropId: 'send-eval-modal-backdrop' });
 
-    const typeSelect = bd.querySelector('#send-eval-type-select');
-    const monthGroup = bd.querySelector('#send-eval-month-group');
-    const finalLabelGroup = bd.querySelector('#send-eval-final-label-group');
-    const earlyWarningEl = bd.querySelector('#send-eval-early-warning');
-    const allowEarlyCheck = bd.querySelector('#send-eval-allow-early');
-    const modalTitleEl = bd.querySelector('#send-eval-modal-title');
     const monthSelect = bd.querySelector('#send-eval-month-select');
     const customMonthWrap = bd.querySelector('#send-eval-custom-month-wrap');
-
-    typeSelect.addEventListener('change', () => {
-      const isFinal = typeSelect.value === 'endterm';
-      if (monthGroup) monthGroup.style.display = isFinal ? 'none' : 'block';
-      if (finalLabelGroup) finalLabelGroup.style.display = isFinal ? 'block' : 'none';
-      if (earlyWarningEl) earlyWarningEl.style.display = (isFinal && !isHoursDone) ? 'block' : 'none';
-      if (modalTitleEl) modalTitleEl.textContent = isFinal ? 'Dispatch Final OJT Evaluation' : 'Dispatch Monthly Appraisal';
-    });
 
     monthSelect.addEventListener('change', () => {
       customMonthWrap.style.display = monthSelect.value === '__custom__' ? 'block' : 'none';
@@ -2692,25 +2641,12 @@ export default function evaluationsPage(container) {
 
     bd.querySelector('#confirm-send-btn').addEventListener('click', async () => {
       const chosenTemplateId = parseInt(sendTplSelect.value);
-      const evaluationType = typeSelect.value;
-      const allowEarly = allowEarlyCheck ? !!allowEarlyCheck.checked : false;
-
-      if (evaluationType === 'endterm' && !isHoursDone && !allowEarly) {
-        showToast('Please check the early dispatch confirmation box to send a Final Evaluation before 100% OJT hours.', 'warning');
-        return;
-      }
-
-      let monthLabel = '';
-      if (evaluationType === 'endterm') {
-        monthLabel = bd.querySelector('#send-eval-final-label')?.value.trim() || 'Final OJT Evaluation';
-      } else {
-        monthLabel = monthSelect.value;
-        if (monthLabel === '__custom__') {
-          monthLabel = bd.querySelector('#send-eval-custom-month').value.trim();
-          if (!monthLabel) {
-            showToast('Please enter a custom month label.', 'warning');
-            return;
-          }
+      let monthLabel = monthSelect.value;
+      if (monthLabel === '__custom__') {
+        monthLabel = bd.querySelector('#send-eval-custom-month').value.trim();
+        if (!monthLabel) {
+          showToast('Please enter a custom month label.', 'warning');
+          return;
         }
       }
       const notes = bd.querySelector('#send-eval-notes')?.value.trim() || null;
@@ -2723,9 +2659,8 @@ export default function evaluationsPage(container) {
       try {
         const payload = {
           template_id: chosenTemplateId,
-          evaluation_type: evaluationType,
-          term: evaluationType,
-          allow_early: allowEarly,
+          evaluation_type: 'monthly',
+          term: 'monthly',
           month_label: monthLabel,
           coordinator_notes: notes,
         };
@@ -2752,89 +2687,7 @@ export default function evaluationsPage(container) {
     });
   }
 
-  // Official Evaluation Waiver Modal (Coordinator Power)
-  function openWaiveModal(studentId, name, term = 'midterm') {
-    const termTitle = term === 'midterm' ? 'Midterm Evaluation' : 'Endterm Evaluation';
-
-    const html = `
-      <div class="modal" style="width:95vw;max-width:520px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#ffffff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-        <div class="modal__header" style="border-bottom:1px solid var(--border-default);background:#FAF5FF;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:36px;height:36px;border-radius:8px;background:rgba(107,33,168,0.1);color:#6B21A8;display:flex;align-items:center;justify-content:center;">
-              ${icon('shield', 18)}
-            </div>
-            <div>
-              <h3 class="modal__title" style="margin:0;font-size:1.05rem;font-weight:700;color:#6B21A8;">Waive ${termTitle}</h3>
-              <p class="text-xs text-secondary" style="margin:2px 0 0;">Institutional Coordinator Exemption</p>
-            </div>
-          </div>
-          <button class="modal__close" data-dismiss="modal" title="Close">${icon('x', 18)}</button>
-        </div>
-        <div class="modal__body" style="padding:22px 24px;flex:1;min-height:0;overflow-y:auto;">
-          <div style="background:#FAFBFD;border:1px solid var(--border-default);border-radius:8px;padding:12px 14px;margin-bottom:16px;">
-            <div style="font-weight:700;color:var(--text-primary);font-size:0.9rem;">${name}</div>
-            <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">
-              Exempting student from ${termTitle}. The subsequent Endterm appraisal will automatically carry 100% of their final OJT rating.
-            </div>
-          </div>
-
-          <div class="form-group" style="margin-bottom:12px;">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
-              Reason for Waiver (Required for Academic Audit) <span style="color:var(--color-error);">*</span>
-            </label>
-            <textarea class="form-textarea" id="waive-reason-input" rows="4" placeholder="e.g. Early pull-out under 50% hours rendered; OJT Coordinator approved full evaluation to be administered by Host Company B." style="width:100%;padding:10px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;resize:vertical;"></textarea>
-          </div>
-          <p class="text-xs text-tertiary" style="margin:0;line-height:1.4;">
-            This decision will be officially logged in the student's academic OJT audit trail and both the student and admin will be notified.
-          </p>
-        </div>
-        <div class="modal__footer" style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border-default);background:var(--bg-surface);flex-shrink:0;">
-          <button class="btn btn--outline" data-dismiss="modal">Cancel</button>
-          <button class="btn btn--primary" id="confirm-waive-btn" style="background:#6B21A8;border-color:#6B21A8;gap:6px;">
-            ${icon('checkCircle', 14)} Confirm Waiver
-          </button>
-        </div>
-      </div>
-    `;
-
-    const { bd, close } = showModal(html, { backdropId: 'waive-eval-modal-backdrop' });
-
-    bd.querySelector('#confirm-waive-btn').addEventListener('click', async () => {
-      const reason = bd.querySelector('#waive-reason-input').value.trim();
-      if (!reason) {
-        showToast('Please enter an official waiver reason for academic auditing.', 'warning');
-        return;
-      }
-
-      const btn = bd.querySelector('#confirm-waive-btn');
-      btn.disabled = true;
-      btn.innerHTML = `${icon('loader', 14)} Submitting...`;
-
-      try {
-        const res = await apiPost(`/supervisor/evaluations/waive/${studentId}`, {
-          term,
-          waiver_reason: reason,
-        });
-
-        if (res?.success) {
-          close();
-          showToast(res.message || 'Evaluation waived successfully.', 'success');
-          apiCache.invalidate(['/supervisor/evaluations*']);
-          loadTraineesData();
-        } else {
-          showToast(res?.message || 'Failed to waive evaluation.', 'error');
-          btn.disabled = false;
-          btn.innerHTML = `${icon('checkCircle', 14)} Confirm Waiver`;
-        }
-      } catch (e) {
-        showToast(e.message || 'Error occurred.', 'error');
-        btn.disabled = false;
-        btn.innerHTML = `${icon('checkCircle', 14)} Confirm Waiver`;
-      }
-    });
-  }
-
-  // Batch Evaluation Dispatch Modal (Final Post-OJT or Monthly)
+  // Batch Monthly Evaluation Dispatch Modal
   function openBatchSendModal(selectedIds) {
     if (!selectedIds.length) {
       showToast('No trainees selected.', 'warning');
@@ -2846,13 +2699,7 @@ export default function evaluationsPage(container) {
     }
 
     const selectedTrainees = traineesList.filter(t => selectedIds.includes(String(t.id)));
-    const incompleteBatch = selectedTrainees.filter(t => !t.isHoursCompleted);
-    const allHoursDone = incompleteBatch.length === 0;
-    const defaultEvalType = (allHoursDone || activeFilter === 'ready' || currentTemplate?.term === 'endterm') ? 'endterm' : 'monthly';
-    const endtermTpl = templatesList.find(t => t.term === 'endterm') || templatesList.find(t => t.id === currentTemplateId) || templatesList[0];
-    const defaultTplId = defaultEvalType === 'endterm'
-      ? (endtermTpl?.id || templatesList[0].id)
-      : (currentTemplateId || templatesList[0].id);
+    const defaultTplId = currentTemplateId || templatesList[0].id;
 
     // Generate Month Options
     const monthOptions = [];
@@ -2875,7 +2722,7 @@ export default function evaluationsPage(container) {
               ${icon('send', 18)}
             </div>
             <div>
-              <h3 class="modal__title" id="batch-eval-modal-title" style="margin:0;font-size:1.05rem;font-weight:700;">${defaultEvalType === 'endterm' ? 'Batch Dispatch Final OJT Evaluations' : 'Batch Dispatch Monthly Appraisals'}</h3>
+              <h3 class="modal__title" id="batch-eval-modal-title" style="margin:0;font-size:1.05rem;font-weight:700;">Batch Dispatch Monthly Appraisals</h3>
               <p class="text-xs text-secondary" style="margin:2px 0 0;">Dispatching to ${selectedIds.length} host companies</p>
             </div>
           </div>
@@ -2894,32 +2741,7 @@ export default function evaluationsPage(container) {
             `).join('')}
           </div>
 
-          <div class="form-group" style="margin-bottom:14px;">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
-              Evaluation Purpose for Batch:
-            </label>
-            <select class="form-select" id="batch-eval-type-select" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-weight:600;font-size:0.86rem;">
-              <option value="endterm" ${defaultEvalType === 'endterm' ? 'selected' : ''}>Final / Post-OJT Evaluation (Completed OJT Hours)</option>
-              <option value="monthly" ${defaultEvalType === 'monthly' ? 'selected' : ''}>Monthly / Periodic Appraisal</option>
-            </select>
-          </div>
-
-          ${incompleteBatch.length > 0 ? `
-            <div id="batch-eval-early-warning" style="display:${defaultEvalType === 'endterm' ? 'block' : 'none'};background:#FFFBEB;border:1px solid #FCD34D;border-left:4px solid #D97706;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
-              <div style="font-size:0.8rem;font-weight:700;color:#92400E;margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-                ${icon('alertTriangle', 15)} Early Final Evaluation Warning (${incompleteBatch.length} Incomplete)
-              </div>
-              <p style="font-size:0.76rem;color:#78350F;margin:0 0 8px;line-height:1.45;">
-                ${incompleteBatch.length} selected trainee(s) have not yet reached 100% OJT hours (${incompleteBatch.slice(0, 3).map(t => `${escapeHtml(t.name)} ${t.progressPercent || 0}%`).join(', ')}${incompleteBatch.length > 3 ? ` +${incompleteBatch.length - 3} more` : ''}).
-              </p>
-              <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;font-weight:700;color:#92400E;cursor:pointer;">
-                <input type="checkbox" id="batch-eval-allow-early" style="width:15px;height:15px;accent-color:#D97706;" />
-                <span>Confirm early dispatch to trainees under 100% hours</span>
-              </label>
-            </div>
-          ` : ''}
-
-          <div class="form-group" id="batch-eval-month-group" style="margin-bottom:14px;display:${defaultEvalType === 'monthly' ? 'block' : 'none'};">
+          <div class="form-group" id="batch-eval-month-group" style="margin-bottom:14px;">
             <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
               Appraisal Month / Period for Batch:
             </label>
@@ -2934,13 +2756,6 @@ export default function evaluationsPage(container) {
             <div id="batch-eval-custom-month-wrap" style="display:none;margin-top:8px;">
               <input type="text" class="form-input" id="batch-eval-custom-month" placeholder="e.g. October 2026 - Sprint 2 or Mid-Month" style="width:100%;padding:8px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;" />
             </div>
-          </div>
-
-          <div class="form-group" id="batch-eval-final-label-group" style="margin-bottom:14px;display:${defaultEvalType === 'endterm' ? 'block' : 'none'};">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">
-              Evaluation Label for Batch:
-            </label>
-            <input type="text" class="form-input" id="batch-eval-final-label" value="Final OJT Evaluation" style="width:100%;padding:8px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;font-weight:600;" />
           </div>
 
           <div class="form-group" style="margin-bottom:14px;">
@@ -2989,22 +2804,8 @@ export default function evaluationsPage(container) {
 
     const { bd, close } = showModal(html, { backdropId: 'batch-eval-modal-backdrop' });
 
-    const batchTypeSelect = bd.querySelector('#batch-eval-type-select');
-    const batchMonthGroup = bd.querySelector('#batch-eval-month-group');
-    const batchFinalGroup = bd.querySelector('#batch-eval-final-label-group');
-    const batchEarlyWarning = bd.querySelector('#batch-eval-early-warning');
-    const batchAllowEarly = bd.querySelector('#batch-eval-allow-early');
-    const batchTitleEl = bd.querySelector('#batch-eval-modal-title');
     const monthSelect = bd.querySelector('#batch-eval-month-select');
     const customMonthWrap = bd.querySelector('#batch-eval-custom-month-wrap');
-
-    batchTypeSelect.addEventListener('change', () => {
-      const isFinal = batchTypeSelect.value === 'endterm';
-      if (batchMonthGroup) batchMonthGroup.style.display = isFinal ? 'none' : 'block';
-      if (batchFinalGroup) batchFinalGroup.style.display = isFinal ? 'block' : 'none';
-      if (batchEarlyWarning) batchEarlyWarning.style.display = isFinal ? 'block' : 'none';
-      if (batchTitleEl) batchTitleEl.textContent = isFinal ? 'Batch Dispatch Final OJT Evaluations' : 'Batch Dispatch Monthly Appraisals';
-    });
 
     monthSelect.addEventListener('change', () => {
       customMonthWrap.style.display = monthSelect.value === '__custom__' ? 'block' : 'none';
@@ -3037,25 +2838,12 @@ export default function evaluationsPage(container) {
 
     bd.querySelector('#confirm-batch-btn').addEventListener('click', async () => {
       const chosenTemplateId = parseInt(batchTplSelect.value);
-      const evaluationType = batchTypeSelect.value;
-      const allowEarly = batchAllowEarly ? !!batchAllowEarly.checked : false;
-
-      if (evaluationType === 'endterm' && incompleteBatch.length > 0 && !allowEarly) {
-        showToast('Please check the early dispatch confirmation box to include trainees under 100% OJT hours.', 'warning');
-        return;
-      }
-
-      let monthLabel = '';
-      if (evaluationType === 'endterm') {
-        monthLabel = bd.querySelector('#batch-eval-final-label')?.value.trim() || 'Final OJT Evaluation';
-      } else {
-        monthLabel = monthSelect.value;
-        if (monthLabel === '__custom__') {
-          monthLabel = bd.querySelector('#batch-eval-custom-month').value.trim();
-          if (!monthLabel) {
-            showToast('Please enter a custom month label.', 'warning');
-            return;
-          }
+      let monthLabel = monthSelect.value;
+      if (monthLabel === '__custom__') {
+        monthLabel = bd.querySelector('#batch-eval-custom-month').value.trim();
+        if (!monthLabel) {
+          showToast('Please enter a custom month label.', 'warning');
+          return;
         }
       }
       const notes = bd.querySelector('#batch-eval-notes')?.value.trim() || null;
@@ -3067,9 +2855,8 @@ export default function evaluationsPage(container) {
         const res = await apiPost('/supervisor/evaluations/send-batch', {
           student_ids: selectedIds,
           template_id: chosenTemplateId,
-          evaluation_type: evaluationType,
-          term: evaluationType,
-          allow_early: allowEarly,
+          evaluation_type: 'monthly',
+          term: 'monthly',
           month_label: monthLabel,
           coordinator_notes: notes,
         });
@@ -3113,13 +2900,11 @@ export default function evaluationsPage(container) {
           </div>
 
           <div class="form-group" style="margin-bottom:16px;">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">Term Rubric Type</label>
-            <select class="form-select" id="new-tpl-term" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;font-weight:600;">
-              <option value="both" selected>Both Midterm & Endterm (Universal Rubric)</option>
-              <option value="midterm">Midterm Evaluation Only</option>
-              <option value="endterm">Final / Endterm Evaluation Only</option>
-            </select>
-            <span class="text-xs text-secondary" style="margin-top:4px;display:block;">Specify which appraisal term this rubric applies to.</span>
+            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">Evaluation Scope</label>
+            <div style="padding:9px 12px;border:1px solid rgba(0,89,48,0.25);background:rgba(0,89,48,0.05);border-radius:8px;font-size:0.84rem;font-weight:600;color:var(--color-primary);">
+              Monthly Performance Appraisal
+            </div>
+            <span class="text-xs text-secondary" style="margin-top:4px;display:block;">All new evaluation rubrics apply to monthly trainee appraisals.</span>
           </div>
 
           <div class="form-group" style="margin-bottom:16px;">
@@ -3149,7 +2934,7 @@ export default function evaluationsPage(container) {
 
     bd.querySelector('#save-new-tpl-btn').addEventListener('click', async () => {
       const title = bd.querySelector('#new-tpl-title').value.trim();
-      const term = bd.querySelector('#new-tpl-term').value;
+      const term = 'monthly';
       const description = bd.querySelector('#new-tpl-desc').value.trim();
       const clone_template_id = bd.querySelector('#new-tpl-clone-select').value || null;
 
@@ -3205,12 +2990,11 @@ export default function evaluationsPage(container) {
           </div>
 
           <div class="form-group" style="margin-bottom:16px;">
-            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">Term Rubric Type</label>
-            <select class="form-select" id="edit-tpl-term" style="width:100%;padding:9px 12px;border:1px solid var(--border-default);border-radius:8px;font-size:0.85rem;font-weight:600;">
-              <option value="both" ${currentTemplate.term === 'both' ? 'selected' : ''}>Both Midterm & Endterm (Universal Rubric)</option>
-              <option value="midterm" ${currentTemplate.term === 'midterm' ? 'selected' : ''}>Midterm Evaluation Only</option>
-              <option value="endterm" ${currentTemplate.term === 'endterm' ? 'selected' : ''}>Final / Endterm Evaluation Only</option>
-            </select>
+            <label class="form-label" style="font-weight:700;font-size:0.85rem;margin-bottom:6px;display:block;">Evaluation Scope</label>
+            <div style="padding:9px 12px;border:1px solid rgba(0,89,48,0.25);background:rgba(0,89,48,0.05);border-radius:8px;font-size:0.84rem;font-weight:600;color:var(--color-primary);">
+              Monthly Performance Appraisal${currentTemplate.term && currentTemplate.term !== 'monthly' ? ` <span class="badge badge--neutral" style="margin-left:6px;font-size:0.68rem;">Legacy tag: ${escapeHtml(currentTemplate.term)}</span>` : ''}
+            </div>
+            <span class="text-xs text-secondary" style="margin-top:4px;display:block;">Saving updates this rubric to the monthly appraisal scope.</span>
           </div>
 
           <div class="form-group" style="margin-bottom:14px;">
@@ -3231,7 +3015,7 @@ export default function evaluationsPage(container) {
 
     bd.querySelector('#save-edit-tpl-btn').addEventListener('click', async () => {
       const title = bd.querySelector('#edit-tpl-title').value.trim();
-      const term = bd.querySelector('#edit-tpl-term').value;
+      const term = 'monthly';
       const description = bd.querySelector('#edit-tpl-desc').value.trim();
 
       if (!title) {
@@ -3997,7 +3781,7 @@ export default function evaluationsPage(container) {
       const rawScore = ev.overall_score ?? ev.score;
       const parsedScore = (rawScore !== null && rawScore !== undefined && rawScore !== '') ? Number(rawScore) : NaN;
       const score = Number.isFinite(parsedScore) ? parsedScore.toFixed(2) : '—';
-      const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : ev.term === 'endterm' ? 'Final Appraisal' : 'Monthly Performance Appraisal');
+      const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : ev.term === 'endterm' ? 'Final Appraisal (Legacy)' : 'Monthly Performance Appraisal');
       const modalTitle = `${appraisalLabel} Report`;
       const scoreHeading = `${appraisalLabel} Score`;
 

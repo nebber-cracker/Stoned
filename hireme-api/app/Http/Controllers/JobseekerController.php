@@ -749,12 +749,21 @@ class JobseekerController extends Controller
             ], 403);
         }
 
-        $exists = JobApplication::where('applicant_user_id', $user->id)
+        $existing = JobApplication::where('applicant_user_id', $user->id)
                     ->where('job_listing_id', $jobId)
-                    ->exists();
+                    ->first();
 
-        if ($exists) {
-            return response()->json(['message' => 'Already applied.'], 409);
+        if ($existing) {
+            if ($existing->status === 'invited') {
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'INVITATION_PENDING',
+                    'message' => 'This company has already invited you to this job. Open My Applications to accept or decline the invitation.',
+                ], 409);
+            }
+            if (!in_array($existing->status, ['invite_declined', 'invite_expired'], true)) {
+                return response()->json(['message' => 'Already applied.'], 409);
+            }
         }
 
         $validated = $request->validate([
@@ -770,15 +779,29 @@ class JobseekerController extends Controller
             $customResumeUrl = '/storage/' . $path;
         }
 
-        $app = JobApplication::create([
-            'job_listing_id'      => $jobId,
-            'applicant_user_id'   => $user->id,
-            'cover_letter'        => $validated['cover_letter'] ?? null,
-            'custom_resume_url'   => $customResumeUrl,
-            'earliest_start_date' => $validated['earliest_start_date'] ?? null,
-            'expected_salary'     => $validated['expected_salary'] ?? null,
-            'status'              => 'applied',
-        ]);
+        if ($existing) {
+            $existing->update([
+                'cover_letter'        => $validated['cover_letter'] ?? null,
+                'custom_resume_url'   => $customResumeUrl,
+                'earliest_start_date' => $validated['earliest_start_date'] ?? null,
+                'expected_salary'     => $validated['expected_salary'] ?? null,
+                'status'              => 'applied',
+                'initiated_by'        => 'applicant',
+                'invite_responded_at' => null,
+            ]);
+            $app = $existing;
+        } else {
+            $app = JobApplication::create([
+                'job_listing_id'      => $jobId,
+                'applicant_user_id'   => $user->id,
+                'cover_letter'        => $validated['cover_letter'] ?? null,
+                'custom_resume_url'   => $customResumeUrl,
+                'earliest_start_date' => $validated['earliest_start_date'] ?? null,
+                'expected_salary'     => $validated['expected_salary'] ?? null,
+                'status'              => 'applied',
+                'initiated_by'        => 'applicant',
+            ]);
+        }
 
         // Notify the company that a new application was received
         $job = JobListing::find($jobId);

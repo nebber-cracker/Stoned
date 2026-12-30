@@ -10,6 +10,9 @@ import { createVisibilityPoller } from '@shared/visibility-poller.js';
 /* ── Type → display config ─────────────────────────────────────── */
 const typeConfig = {
   application_reviewed:     { ic: 'eye',          color: '#3B82F6', bg: 'rgba(59,130,246,.12)', route: '/applications' },
+  job_invitation_received:  { ic: 'send',         color: '#7C3AED', bg: 'rgba(124,58,237,.12)', route: '/applications' },
+  job_invite_expired:       { ic: 'clock',        color: '#64748B', bg: 'rgba(100,116,139,.12)',route: '/applications' },
+  job_invite_withdrawn:     { ic: 'alertCircle',  color: '#64748B', bg: 'rgba(100,116,139,.12)',route: '/applications' },
   interview_scheduled:      { ic: 'video',        color: '#D97706', bg: 'rgba(217,119,6,.12)',  route: '/interview'    },
   interview_rescheduled:    { ic: 'clock',        color: '#D97706', bg: 'rgba(217,119,6,.12)',  route: '/interview'    },
   interview_cancelled:      { ic: 'alertCircle',  color: '#EF4444', bg: 'rgba(239,68,68,.12)',  route: '/interview'    },

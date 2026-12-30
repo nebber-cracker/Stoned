@@ -643,6 +643,15 @@ function showJobDetail(container, job) {
   backdrop.querySelector('#modal-cancel').addEventListener('click', () => backdrop.remove());
   backdrop.querySelector('#modal-invite')?.addEventListener('click', () => {
     backdrop.remove();
+    const curCo = getState('company') || {};
+    const curMoa = (curCo.moaStatus || '').toLowerCase();
+    const curCanPost = curCo.canPostOpportunities !== undefined
+      ? Boolean(curCo.canPostOpportunities)
+      : (Boolean(curCo.profileCompleted) && ['active', 'expiring soon'].includes(curMoa));
+    if (!curCanPost) {
+      showPostingRestrictedModal('invite candidates to job vacancies');
+      return;
+    }
     openInviteCandidateModal({
       context: 'job',
       posting: job,

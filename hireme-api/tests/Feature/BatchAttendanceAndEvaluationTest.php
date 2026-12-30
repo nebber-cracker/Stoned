@@ -441,15 +441,15 @@ class BatchAttendanceAndEvaluationTest extends TestCase
         $this->assertEquals(19.0, (float) $this->ojtRecord->fresh()->completed_hours);
     }
 
-    public function test_coordinator_can_customize_evaluation_warn_early_and_submit_final_evaluation_with_normalized_scores(): void
+    public function test_coordinator_can_customize_monthly_evaluation_rejects_endterm_and_normalizes_scores(): void
     {
         Sanctum::actingAs($this->supervisorUser);
 
-        // 1. Create custom endterm evaluation template
+        // 1. Create custom monthly evaluation template
         $tplRes = $this->postJson('/api/supervisor/evaluations/templates', [
-            'title' => 'BSIT Final Post-OJT Rubric',
-            'description' => 'Final rubric for completed interns',
-            'term' => 'endterm',
+            'title' => 'BSIT Monthly Practicum Rubric',
+            'description' => 'Monthly rubric for active trainees',
+            'term' => 'monthly',
         ]);
         $tplRes->assertOk()->assertJsonPath('success', true);
         $templateId = $tplRes->json('data.id');
@@ -479,27 +479,38 @@ class BatchAttendanceAndEvaluationTest extends TestCase
             'is_required' => true,
         ])->assertOk()->json('data.id');
 
-        // 2. Sending final evaluation before 100% hours requires early confirmation
+        // 2. Legacy final/endterm and midterm dispatches are strictly rejected
         $this->postJson("/api/supervisor/evaluations/send/{$this->studentUser->id}", [
             'template_id' => $templateId,
             'evaluation_type' => 'endterm',
-        ])->assertStatus(422)
-          ->assertJsonPath('requires_early_confirmation', true);
+        ])->assertStatus(422);
 
-        // 3. Complete required OJT hours (600/600) and send Final Evaluation cleanly
+        $this->postJson("/api/supervisor/evaluations/send/{$this->studentUser->id}", [
+            'template_id' => $templateId,
+            'term' => 'midterm',
+        ])->assertStatus(422);
+
+        // 3. Complete required OJT hours (600/600) and send Monthly Evaluation cleanly
         $this->ojtRecord->update(['completed_hours' => 600, 'company_hours' => 500, 'supervisor_hours' => 100]);
 
         $sendRes = $this->postJson("/api/supervisor/evaluations/send/{$this->studentUser->id}", [
             'template_id' => $templateId,
-            'evaluation_type' => 'endterm',
-            'month_label' => 'Final OJT Evaluation',
-            'coordinator_notes' => 'Completed all 600 hours.',
+            'evaluation_type' => 'monthly',
+            'month_label' => 'December 2026',
+            'coordinator_notes' => 'Monthly appraisal after completing 600 hours.',
         ]);
         $sendRes->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.term', 'endterm');
+            ->assertJsonPath('data.term', 'monthly')
+            ->assertJsonPath('data.month_label', 'December 2026');
 
         $evalId = $sendRes->json('data.id');
+
+        // Duplicate pending monthly evaluation for the exact same month is blocked
+        $this->postJson("/api/supervisor/evaluations/send/{$this->studentUser->id}", [
+            'template_id' => $templateId,
+            'month_label' => 'December 2026',
+        ])->assertStatus(422);
 
         // 4. Company loads form and must satisfy required questions
         Sanctum::actingAs($this->companyUser);
@@ -531,15 +542,24 @@ class BatchAttendanceAndEvaluationTest extends TestCase
         $this->assertEquals(5.0, (float) StudentEvaluation::find($evalId)->overall_score);
         $this->assertEquals('completed', $this->ojtRecord->fresh()->status);
 
-        // 6. Student sees completed final evaluation flag
+        // 6. Coordinator trainees list no longer marks evaluated student as needing initial dispatch
+        Sanctum::actingAs($this->supervisorUser);
+        $traineesRes = $this->getJson('/api/supervisor/evaluations/trainees')->assertOk();
+        $row = collect($traineesRes->json('data'))->firstWhere('id', $this->studentUser->id);
+        $this->assertNotNull($row);
+        $this->assertFalse($row['is_ready_for_eval']);
+        $this->assertSame(1, $row['submitted_count']);
+
+        // 7. Student sees evaluation cleared flag (without needing a legacy endterm row)
         Sanctum::actingAs($this->studentUser);
         $this->getJson('/api/student/evaluation')
             ->assertOk()
-            ->assertJsonPath('data.has_final_evaluation', true)
+            ->assertJsonPath('data.is_evaluation_cleared', true)
+            ->assertJsonPath('data.has_final_evaluation', false)
             ->assertJsonPath('data.running_average_score', 5);
     }
 
-    public function test_individual_attendance_approval_and_qualitative_only_evaluation_and_batch_early_override(): void
+    public function test_individual_attendance_approval_and_qualitative_only_monthly_batch_dispatch(): void
     {
         $log = TimeLog::create([
             'user_id' => $this->studentUser->id,
@@ -565,11 +585,11 @@ class BatchAttendanceAndEvaluationTest extends TestCase
 
         $this->assertEquals(8.0, (float) $this->ojtRecord->fresh()->completed_hours);
 
-        // Qualitative / MCQ-only template + batch dispatch with allow_early override
+        // Qualitative / MCQ-only monthly template + batch dispatch
         Sanctum::actingAs($this->supervisorUser);
         $tplRes = $this->postJson('/api/supervisor/evaluations/templates', [
-            'title' => 'Qualitative Only Final Form',
-            'term' => 'endterm',
+            'title' => 'Qualitative Only Monthly Form',
+            'term' => 'monthly',
         ])->assertOk();
         $tplId = $tplRes->json('data.id');
 
@@ -581,30 +601,30 @@ class BatchAttendanceAndEvaluationTest extends TestCase
             'is_required' => true,
         ])->assertOk()->json('data.id');
 
-        // Without allow_early, batch endterm warns
+        // Batch endterm dispatch is strictly rejected
         $this->postJson('/api/supervisor/evaluations/send-batch', [
             'student_ids' => [$this->studentUser->id],
             'template_id' => $tplId,
             'evaluation_type' => 'endterm',
-        ])->assertStatus(422)
-          ->assertJsonPath('requires_early_confirmation', true);
+        ])->assertStatus(422);
 
-        // With allow_early = true, batch dispatches cleanly
+        // Monthly batch dispatches cleanly even before 100% hours (no early-dispatch gate)
         $batchRes = $this->postJson('/api/supervisor/evaluations/send-batch', [
             'student_ids' => [$this->studentUser->id],
             'template_id' => $tplId,
-            'evaluation_type' => 'endterm',
-            'allow_early' => true,
-            'month_label' => 'Final OJT Evaluation',
+            'evaluation_type' => 'monthly',
+            'month_label' => 'November 2026',
         ]);
         $batchRes->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('sentCount', 1);
 
-        $evalId = StudentEvaluation::latest('id')->firstOrFail()->id;
+        $eval = StudentEvaluation::latest('id')->firstOrFail();
+        $this->assertSame('monthly', $eval->term);
+        $this->assertSame('November 2026', $eval->month_label);
 
         Sanctum::actingAs($this->companyUser);
-        $this->postJson("/api/company/evaluations/{$evalId}/submit", [
+        $this->postJson("/api/company/evaluations/{$eval->id}/submit", [
             'evaluator_name' => 'HR Lead',
             'evaluator_position' => 'HR Manager',
             'general_feedback' => 'Great team player.',
@@ -613,6 +633,6 @@ class BatchAttendanceAndEvaluationTest extends TestCase
             ],
         ])->assertOk();
 
-        $this->assertNull(StudentEvaluation::find($evalId)->overall_score);
+        $this->assertNull($eval->fresh()->overall_score);
     }
 }

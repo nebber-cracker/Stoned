@@ -1234,17 +1234,34 @@ function renderApplicationsBody(body, students, slot, bd, allInterests, onUpdate
   body.querySelectorAll('.btn--decline-int').forEach(btn => {
     btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.id);
+      const studentName = btn.dataset.name || 'this student';
+      if (!confirm(`Decline ${studentName}'s endorsement/application? This will release the reserved OJT slot.`)) return;
       btn.disabled = true;
       btn.innerHTML = `${icon('clock', 12)} Saving…`;
-      try { await apiPost(`/supervisor/reject/${id}`, {}); } catch {}
-      showToast('Student application declined.', 'info');
+      try {
+        const res = await apiPost(`/supervisor/reject/${id}`, {});
+        if (res && res.success === false) {
+          showToast(res.message || 'Unable to decline application.', 'error');
+          btn.disabled = false;
+          btn.innerHTML = `${icon('x', 13)} Decline`;
+          return;
+        }
+      } catch (err) {
+        showToast(err?.message || 'Unable to decline application.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = `${icon('x', 13)} Decline`;
+        return;
+      }
+      showToast('Student application declined and slot released.', 'info');
       const refreshed = await apiGetFresh(`/supervisor/posting/${slot.id}/applications`).catch(() => null);
       const newStudents = (refreshed?.success && Array.isArray(refreshed.data))
         ? refreshed.data
         : students.map(s => s.id === id ? { ...s, status: 'rejected' } : s);
+      const updatedAll = allInterests.map(i => i.id === id ? { ...i, status: 'rejected' } : i);
+      if (typeof onUpdate === 'function') onUpdate(updatedAll);
       const countEl = bd.querySelector('#int-app-count');
       if (countEl) countEl.textContent = newStudents.length;
-      renderApplicationsBody(body, newStudents, slot, bd, allInterests, onUpdate, activeFilter);
+      renderApplicationsBody(body, newStudents, slot, bd, updatedAll, onUpdate, activeFilter);
     });
   });
 
@@ -1416,9 +1433,15 @@ function studentDetailCard(s, state, isSelected = false) {
   // Clear, well-proportioned action button
   let actionBtn = '';
   if (isUrgent) {
-    actionBtn = `<button class="ojts-action-btn ojts-action-btn--warn btn--upload-letter" data-id="${s.id}" data-name="${name}">${icon('upload', 13)} Upload Letter</button>`;
+    actionBtn = `
+      <button class="ojts-action-btn ojts-action-btn--warn btn--upload-letter" data-id="${s.id}" data-name="${name}">${icon('upload', 13)} Upload Letter</button>
+      <button class="ojts-candidate-card__msg-btn btn--decline-int" data-id="${s.id}" data-name="${escHtml(name)}" style="color:#dc2626;border-color:#fca5a5;background:#fef2f2;" title="Decline endorsement and free slot">${icon('x', 13)} Decline</button>
+    `;
   } else if (state === 'awaiting_final_accept') {
-    actionBtn = `<button class="ojts-action-btn ojts-action-btn--good btn--final-accept" data-id="${s.id}" data-name="${name}">${icon('checkCircle', 13)} Approve OJT</button>`;
+    actionBtn = `
+      <button class="ojts-action-btn ojts-action-btn--good btn--final-accept" data-id="${s.id}" data-name="${name}">${icon('checkCircle', 13)} Approve OJT</button>
+      <button class="ojts-candidate-card__msg-btn btn--decline-int" data-id="${s.id}" data-name="${escHtml(name)}" style="color:#dc2626;border-color:#fca5a5;background:#fef2f2;" title="Decline placement and free slot">${icon('x', 13)} Decline</button>
+    `;
   }
 
   const checkboxHtml = isUrgent ? `

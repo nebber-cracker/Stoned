@@ -435,7 +435,7 @@ export async function renderOJTTracker(container) {
 
   const [res, evalRes, pullOutRes] = await Promise.all([
     apiGet('/student/ojt-tracker', { forceRefresh: true }).catch(() => null),
-    apiGet('/student/evaluation').catch(() => null),
+    apiGet('/student/evaluation', { forceRefresh: true }).catch(() => null),
     apiGet('/student/ojt-pull-out', { forceRefresh: true }).catch(() => null),
   ]);
   const evaluation = evalRes?.data || null;
@@ -1645,14 +1645,17 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
 
   const monthlyEvals = evaluation?.monthly_evaluations || [];
   const hasPendingEval = Boolean(evaluation?.has_pending_evaluations || (evaluation?.pending_count && evaluation.pending_count > 0));
-  const hasSubmittedEval = Boolean((evaluation?.submitted_count && evaluation.submitted_count > 0) || evaluation?.running_average_score !== null || evaluation?.endterm?.status === 'submitted');
-  const hasFinalEval = Boolean(
-    evaluation?.has_final_evaluation
-    || evaluation?.endterm?.status === 'submitted'
-    || evaluation?.endterm?.is_waived
-    || monthlyEvals.some(e => e.term === 'endterm' && (e.status === 'submitted' || e.is_waived))
+  const hasSubmittedEval = Boolean(
+    evaluation && (
+      (evaluation.submitted_count && evaluation.submitted_count > 0)
+      || evaluation.running_average_score != null
+      || evaluation.endterm?.status === 'submitted'
+    )
   );
-  const isEvaluationCompleted = !hasPendingEval && (hasFinalEval || ojt.recordStatus === 'completed');
+  const isEvaluationCleared = evaluation
+    ? Boolean(evaluation.is_evaluation_cleared || (!hasPendingEval && (hasSubmittedEval || ojt.recordStatus === 'completed')))
+    : (ojt.recordStatus === 'completed');
+  const isEvaluationCompleted = !hasPendingEval && isEvaluationCleared;
   const isWaitingForEvaluation = isOjtHoursCompleted && !isEvaluationCompleted;
 
   const monthLabel = new Date(year, month, 1).toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -1794,7 +1797,7 @@ function renderTrackerPage(container, ojt, logs, year, month, onMonthChange, eva
             ${icon('clock', 26)} OJT Time Tracker
           </h1>
           <p class="text-secondary ojt-tracker-subtitle" style="margin-top:4px;">${isWaitingForEvaluation
-            ? 'You have completed 100% of your required OJT hours. Attendance logging is closed while waiting for your final evaluation.'
+            ? 'You have completed 100% of your required OJT hours. Attendance logging is closed while waiting for your host company\'s monthly evaluation.'
             : isOjtHoursCompleted
               ? 'You have completed your required OJT hours and performance evaluation.'
               : 'Log your daily attendance (Morning &amp; Afternoon sessions) and monitor your OJT hours progress.'}</p>

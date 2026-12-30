@@ -93,7 +93,7 @@ class CompanyController extends Controller
     public function ojtPostings(Request $request)
     {
         $postings = OjtPosting::where('company_user_id', $request->user()->id)
-            ->with(['interests' => fn($q) => $q->whereIn('status', ['company_accepted', 'accepted', 'ojt_confirmed', 'ojt_started'])])
+            ->with(['interests' => fn($q) => $q->whereIn('status', OjtPosting::OCCUPYING_STATUSES)])
             ->withCount([
                 'interests',
                 'interests as endorsed_count' => fn ($q) => $q->where('status', 'endorsed'),
@@ -513,19 +513,42 @@ class CompanyController extends Controller
      */
     public function requestEndorsement(Request $request, $postingId, $interestId)
     {
-        OjtPosting::where('company_user_id', $request->user()->id)->findOrFail($postingId);
+        $slotBlocked = false;
+        $interest = null;
 
-        $interest = StudentOjtInterest::where('ojt_posting_id', $postingId)
-            ->where('id', $interestId)
-            ->where('status', 'company_reviewed')
-            ->firstOrFail();
+        DB::transaction(function () use ($request, $postingId, $interestId, &$slotBlocked, &$interest) {
+            $posting = OjtPosting::where('company_user_id', $request->user()->id)
+                ->lockForUpdate()
+                ->findOrFail($postingId);
 
-        $interest->load('student.studentProfile', 'posting');
+            $interest = StudentOjtInterest::where('ojt_posting_id', $posting->id)
+                ->where('id', $interestId)
+                ->where('status', 'company_reviewed')
+                ->firstOrFail();
 
-        $interest->update([
-            'status'                   => 'endorsement_requested',
-            'endorsement_requested_at' => now(),
-        ]);
+            if ($posting->calculateSlotsRemaining() <= 0) {
+                $slotBlocked = true;
+                return;
+            }
+
+            $interest->load('student.studentProfile', 'posting');
+
+            $interest->update([
+                'status'                   => 'endorsement_requested',
+                'endorsement_requested_at' => now(),
+            ]);
+
+            $posting->syncSlotsRemaining();
+            PlacementEligibilityService::expirePendingOjtInvitesForFullPosting($posting);
+        });
+
+        if ($slotBlocked) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'NO_SLOTS_AVAILABLE',
+                'message' => 'This OJT listing has no available slots remaining.',
+            ], 422);
+        }
 
         // Notify supervisor/coordinator responsible for this student's course to upload the letter
         $supervisors = $this->getCoordinatorsForStudent($interest->student);
@@ -2706,10 +2729,13 @@ class CompanyController extends Controller
             $jobTitle = $interest->posting->title ?? 'OJT Position';
             $companyName = $interest->posting->company_name ?? 'The Company';
 
-            if (in_array($interest->status, ['company_invited', 'invite_declined', 'invite_expired'], true) && $newStatus !== 'rejected') {
+            if (in_array($interest->status, ['company_invited', 'invite_declined', 'invite_expired'], true)) {
+                $msg = $interest->status === 'company_invited'
+                    ? 'This student has not accepted your invitation yet. Use Withdraw Invite to cancel a pending invitation.'
+                    : 'This invitation is closed because it was declined or expired.';
                 return response()->json([
                     'success' => false,
-                    'message' => 'Wait for the student to accept your invitation before advancing this application.',
+                    'message' => $msg,
                 ], 422);
             }
 
@@ -2731,6 +2757,7 @@ class CompanyController extends Controller
                     'status' => 'rejected',
                     'company_note' => $data['notes'] ?? ($isLowMatch ? 'Declined during preliminary pre-screening due to unmatched prerequisite skills.' : $interest->company_note),
                 ]);
+                $interest->posting?->syncSlotsRemaining();
 
                 $notifTitle = ($isPreScreen || $isLowMatch) ? 'Preliminary Screening Update' : 'OJT Application Update';
                 $notifMsg = ($isPreScreen || $isLowMatch)
@@ -2807,7 +2834,17 @@ class CompanyController extends Controller
             ->with('jobListing')
             ->findOrFail($id);
 
-        if ($newStatus === 'offered' && in_array($app->status, ['applied', 'invited', 'invite_declined', 'invite_expired'], true)) {
+        if (in_array($app->status, ['invited', 'invite_declined', 'invite_expired'], true)) {
+            $msg = $app->status === 'invited'
+                ? 'This candidate has not accepted your invitation yet. Use Withdraw Invite to cancel a pending invitation.'
+                : 'This invitation is closed because it was declined or expired.';
+            return response()->json([
+                'success' => false,
+                'message' => $msg,
+            ], 422);
+        }
+
+        if ($newStatus === 'offered' && $app->status === 'applied') {
             return response()->json([
                 'success' => false,
                 'message' => 'You must review the candidate\'s profile and complete the interview stage before extending a job offer.',
@@ -3100,6 +3137,13 @@ class CompanyController extends Controller
         $app = JobApplication::whereHas('jobListing', fn ($q) => $q->where('company_user_id', $userId))
             ->findOrFail($id);
 
+        if (in_array($app->status, ['invited', 'invite_declined', 'invite_expired'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The candidate must accept your invitation before you can schedule an interview.',
+            ], 422);
+        }
+
         $interview = Interview::create([
             'type'             => $data['type'],
             'scheduled_date'   => $data['scheduled_date'],
@@ -3146,6 +3190,13 @@ class CompanyController extends Controller
         $app = JobApplication::whereHas('jobListing', fn ($q) => $q->where('company_user_id', $userId))
             ->with(['jobListing', 'applicant'])
             ->findOrFail($id);
+
+        if (in_array($app->status, ['invited', 'invite_declined', 'invite_expired'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot verify onboarding documents for an unaccepted, declined, or expired invitation.',
+            ], 422);
+        }
 
         $checklist = $app->onboarding_checklist ?? [];
         $docType   = $validated['document_type'];
@@ -3199,6 +3250,13 @@ class CompanyController extends Controller
         $app = JobApplication::whereHas('jobListing', fn ($q) => $q->where('company_user_id', $userId))
             ->with(['jobListing', 'applicant'])
             ->findOrFail($id);
+
+        if (in_array($app->status, ['invited', 'invite_declined', 'invite_expired'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot finalize hire for an unaccepted, declined, or expired invitation.',
+            ], 422);
+        }
 
         $checklist   = $app->onboarding_checklist ?? [];
         $requiredKeys = ['nbi_clearance', 'medical_fit_to_work', 'government_ids', 'academic_proof'];
@@ -3748,6 +3806,18 @@ class CompanyController extends Controller
     {
         if ($request->user()->role !== 'company') {
             return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
+        }
+
+        $companyProfile = $request->user()->companyProfile;
+        if (!$companyProfile || !$companyProfile->canPostOpportunities()) {
+            $reason = (!$companyProfile || !$companyProfile->profile_completed) ? 'profile_incomplete' : 'moa_required';
+            return response()->json([
+                'success' => false,
+                'reason'  => $reason,
+                'message' => (!$companyProfile || !$companyProfile->profile_completed)
+                    ? 'You must complete your company profile before browsing candidates.'
+                    : 'An active Memorandum of Agreement (MOA) with CHMSU CIER is required before browsing candidates.',
+            ], 403);
         }
 
         $graduates = User::where('role', 'graduate')
@@ -4921,6 +4991,18 @@ class CompanyController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
         }
 
+        $companyProfile = $request->user()->companyProfile;
+        if (!$companyProfile || !$companyProfile->canPostOpportunities()) {
+            $reason = (!$companyProfile || !$companyProfile->profile_completed) ? 'profile_incomplete' : 'moa_required';
+            return response()->json([
+                'success' => false,
+                'reason'  => $reason,
+                'message' => (!$companyProfile || !$companyProfile->profile_completed)
+                    ? 'You must complete your company profile before browsing candidates.'
+                    : 'An active Memorandum of Agreement (MOA) with CHMSU CIER is required before browsing candidates.',
+            ], 403);
+        }
+
         $context   = strtolower((string) $request->query('context', 'ojt')) === 'job' ? 'job' : 'ojt';
         $postingId = $request->query('posting_id');
         $search    = trim((string) $request->query('search', ''));
@@ -4937,6 +5019,10 @@ class CompanyController extends Controller
         $requiredSkills = [];
         $existingMap = collect();
 
+        $hasStudentApprovalCol = \Illuminate\Support\Facades\Schema::hasColumn('student_profiles', 'approval_status');
+        $hasGradTable = \Illuminate\Support\Facades\Schema::hasTable('graduate_profiles');
+        $hasGradApprovalCol = $hasGradTable && \Illuminate\Support\Facades\Schema::hasColumn('graduate_profiles', 'approval_status');
+
         if ($context === 'ojt') {
             if ($postingId) {
                 $posting = OjtPosting::where('company_user_id', $companyUserId)->findOrFail($postingId);
@@ -4948,10 +5034,20 @@ class CompanyController extends Controller
                     ->keyBy('student_user_id');
             }
             $query = User::where('role', 'student')
-                ->where(function ($q) {
+                ->when($hasGradTable, fn ($q) => $q->whereDoesntHave('graduateProfile'))
+                ->where(function ($q) use ($hasStudentApprovalCol) {
                     $q->whereDoesntHave('studentProfile')
-                      ->orWhereHas('studentProfile', function ($sp) {
-                          $sp->whereNull('status')->orWhereRaw('LOWER(status) != ?', ['alumni']);
+                      ->orWhereHas('studentProfile', function ($sp) use ($hasStudentApprovalCol) {
+                          $sp->where(function ($s1) {
+                              $s1->whereNull('status')->orWhereRaw('LOWER(status) != ?', ['alumni']);
+                          })->where(function ($s2) {
+                              $s2->whereNull('year_level')->orWhereRaw('LOWER(year_level) NOT LIKE ?', ['%graduat%']);
+                          });
+                          if ($hasStudentApprovalCol) {
+                              $sp->where(function ($s3) {
+                                  $s3->whereNull('approval_status')->orWhereNotIn('approval_status', ['pending', 'rejected']);
+                              });
+                          }
                       });
                 })
                 ->with(['studentProfile', 'skills']);
@@ -4966,6 +5062,27 @@ class CompanyController extends Controller
                     ->keyBy('applicant_user_id');
             }
             $query = User::whereIn('role', ['student', 'graduate', 'jobseeker'])
+                ->where(function ($q) use ($hasStudentApprovalCol, $hasGradApprovalCol) {
+                    $q->where('role', 'jobseeker')
+                      ->orWhere(function ($sq) use ($hasStudentApprovalCol) {
+                          $sq->where('role', 'student');
+                          if ($hasStudentApprovalCol) {
+                              $sq->where(function ($s2) {
+                                  $s2->whereDoesntHave('studentProfile')
+                                     ->orWhereHas('studentProfile', fn ($sp) => $sp->whereNull('approval_status')->orWhereNotIn('approval_status', ['pending', 'rejected']));
+                              });
+                          }
+                      })
+                      ->orWhere(function ($gq) use ($hasGradApprovalCol) {
+                          $gq->where('role', 'graduate');
+                          if ($hasGradApprovalCol) {
+                              $gq->where(function ($g2) {
+                                  $g2->whereDoesntHave('graduateProfile')
+                                     ->orWhereHas('graduateProfile', fn ($gp) => $gp->whereNull('approval_status')->orWhereNotIn('approval_status', ['pending', 'rejected']));
+                              });
+                          }
+                      });
+                })
                 ->with(['studentProfile', 'graduateProfile', 'jobseekerProfile', 'skills']);
         }
 
@@ -5037,7 +5154,11 @@ class CompanyController extends Controller
                     $ineligibleReason = $elig['blocker_message'];
                     $warnings = $elig['warnings'];
                 } else {
-                    if (PlacementEligibilityService::hasActiveOjt($u->id)) {
+                    if (PlacementEligibilityService::hasCompletedOjt($u->id)) {
+                        $canInvite = false;
+                        $canAcceptNow = false;
+                        $ineligibleReason = 'Already completed required OJT hours.';
+                    } elseif (PlacementEligibilityService::hasActiveOjt($u->id)) {
                         $canInvite = false;
                         $canAcceptNow = false;
                         $ineligibleReason = 'Already has an active or confirmed OJT placement.';
@@ -5289,14 +5410,28 @@ class CompanyController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
         }
 
-        OjtPosting::where('company_user_id', $request->user()->id)->findOrFail($postingId);
+        $posting = OjtPosting::where('company_user_id', $request->user()->id)->findOrFail($postingId);
 
         $interest = StudentOjtInterest::where('ojt_posting_id', $postingId)
             ->where('id', $interestId)
             ->where('status', 'company_invited')
             ->firstOrFail();
 
+        $studentUserId = (int) $interest->student_user_id;
+        $recordId = (int) $interest->id;
+        $companyName = $posting->company_name ?: ($request->user()->companyProfile?->company_name ?: 'A partner company');
+
         $interest->delete();
+
+        PlacementEligibilityService::clearInvitationNotifications($studentUserId, 'ojt_invitation_received', 'interest_id', $recordId);
+
+        AppNotification::send(
+            $studentUserId,
+            'ojt_invite_withdrawn',
+            'OJT Invitation Withdrawn',
+            "{$companyName} withdrew their invitation for \"{$posting->title}\".",
+            ['posting_id' => $posting->id]
+        );
 
         return response()->json([
             'success' => true,
@@ -5433,14 +5568,28 @@ class CompanyController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden. Company access only.'], 403);
         }
 
-        JobListing::where('company_user_id', $request->user()->id)->findOrFail($jobId);
+        $job = JobListing::where('company_user_id', $request->user()->id)->findOrFail($jobId);
 
         $app = JobApplication::where('job_listing_id', $jobId)
             ->where('id', $applicationId)
             ->where('status', 'invited')
             ->firstOrFail();
 
+        $candidateUserId = (int) $app->applicant_user_id;
+        $recordId = (int) $app->id;
+        $companyName = $request->user()->companyProfile?->company_name ?: $request->user()->name;
+
         $app->delete();
+
+        PlacementEligibilityService::clearInvitationNotifications($candidateUserId, 'job_invitation_received', 'application_id', $recordId);
+
+        AppNotification::send(
+            $candidateUserId,
+            'job_invite_withdrawn',
+            'Job Invitation Withdrawn',
+            "{$companyName} withdrew their invitation for \"{$job->title}\".",
+            ['job_id' => $job->id]
+        );
 
         return response()->json([
             'success' => true,

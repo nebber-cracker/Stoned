@@ -1251,7 +1251,7 @@ export default async function OjtManagementPage(container) {
     const milestoneDefs = [
       { key: '0-25%', phase: 'Phase 1', range: '0–150 hrs', label: 'Early Stage', desc: 'Workplace onboarding & initial orientation logging' },
       { key: '25-50%', phase: 'Phase 2', range: '151–300 hrs', label: 'In Progress', desc: 'Core operational duties & daily supervisor verification' },
-      { key: '50-75%', phase: 'Phase 3', range: '301–450 hrs', label: 'Advanced', desc: 'Midterm competency evaluation & technical synthesis' },
+      { key: '50-75%', phase: 'Phase 3', range: '301–450 hrs', label: 'Advanced', desc: 'Ongoing monthly competency evaluations & technical synthesis' },
       { key: '75-100%', phase: 'Phase 4', range: '451–600 hrs', label: 'Near Completion', desc: 'Final deliverables, exit clearance & certificate signoff' },
     ];
     const totalWithHours = Object.values(hh).reduce((a, b) => a + b, 0) || 1;

@@ -60,10 +60,21 @@ class GraduatePromotionService
 
         $hasPending = $evals->where('status', 'pending')->isNotEmpty();
         $submittedEvals = $evals->where('status', 'submitted');
+        $scoredSubmitted = $submittedEvals->whereNotNull('overall_score');
         $submittedCount = $submittedEvals->count();
         $evalStatus = $hasPending ? 'pending' : ($submittedCount > 0 ? 'submitted' : 'none');
-        $compositeScore = $submittedCount > 0 ? round((float) $submittedEvals->avg('overall_score'), 2) : null;
-        $latestSubmittedEval = $submittedEvals->sortByDesc('submitted_at')->first();
+        $compositeScore = $scoredSubmitted->count() > 0 ? round((float) $scoredSubmitted->avg('overall_score'), 2) : null;
+        $latestSubmittedEval = $submittedEvals->sortByDesc(function ($ev) {
+            return ($ev->submitted_at?->timestamp ?? 0) . '-' . str_pad((string) ($ev->id ?? 0), 10, '0', STR_PAD_LEFT);
+        })->first();
+        $latestEvalLabel = null;
+        if ($latestSubmittedEval) {
+            $latestEvalLabel = $latestSubmittedEval->month_label ?: match ($latestSubmittedEval->term) {
+                'endterm' => 'Final Appraisal (Legacy)',
+                'midterm' => 'Midterm Appraisal',
+                default   => 'Monthly Appraisal',
+            };
+        }
 
         $base = [
             'eligible'               => false,
@@ -74,7 +85,10 @@ class GraduatePromotionService
             'required_hours'         => $requiredHours,
             'evaluation_status'      => $evalStatus,
             'evaluation_score'       => $compositeScore,
+            'has_scored_eval'        => $scoredSubmitted->isNotEmpty(),
             'submitted_eval_count'   => $submittedCount,
+            'latest_eval_label'      => $latestEvalLabel,
+            'latest_eval_date'       => $latestSubmittedEval?->submitted_at?->format('M d, Y'),
             'has_pending_evaluation' => $hasPending,
             'latest_submitted_eval'  => $latestSubmittedEval,
             'reason'                 => null,
@@ -107,7 +121,7 @@ class GraduatePromotionService
         }
 
         if ($submittedCount === 0) {
-            $base['reason'] = 'No host company evaluation has been submitted yet';
+            $base['reason'] = 'No host company monthly evaluation has been submitted yet';
             return $base;
         }
 
@@ -253,7 +267,7 @@ class GraduatePromotionService
                     $user->id,
                     'graduation_promotion',
                     'Congratulations on your Graduation!',
-                    'You have successfully completed your OJT requirement (' . round($totalCurriculumRendered) . 'h) and your host company evaluations have been verified' . $evalScoreText . '. Your account has been promoted to Alumni/Graduate. Welcome to the CHMSU Alumni & Career Network!',
+                    'You have successfully completed your OJT requirement (' . round($totalCurriculumRendered) . 'h) and your host company monthly evaluation(s) have been verified' . $evalScoreText . '. Your account has been promoted to Alumni/Graduate. Welcome to the CHMSU Alumni & Career Network!',
                     [
                         'year_graduated'   => $batchYear,
                         'completed_hours'  => $totalCurriculumRendered,

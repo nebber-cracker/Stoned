@@ -2161,9 +2161,9 @@ async function openCompanyEvaluationModal(evalId, onComplete) {
     };
 
     const isFinalTerm = ev.term === 'endterm';
-    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : isFinalTerm ? 'Final OJT Evaluation' : 'Monthly Performance Appraisal');
-    const termTitle = isFinalTerm ? `Final OJT Evaluation` : `Performance Appraisal — ${appraisalLabel}`;
-    const termBadge = `<span class="badge badge--success" style="font-size:0.7rem;font-weight:700;padding:2px 8px;margin-left:8px;text-transform:uppercase;">${isFinalTerm ? 'POST-OJT FINAL EVALUATION' : (ev.month_label ? `${escapeHtml(ev.month_label)} APPRAISAL` : 'MONTHLY APPRAISAL')}</span>`;
+    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : isFinalTerm ? 'Final Appraisal (Legacy)' : 'Monthly Performance Appraisal');
+    const termTitle = isFinalTerm ? `${appraisalLabel}` : `Performance Appraisal — ${appraisalLabel}`;
+    const termBadge = `<span class="badge badge--success" style="font-size:0.7rem;font-weight:700;padding:2px 8px;margin-left:8px;text-transform:uppercase;">${isFinalTerm ? 'LEGACY FINAL EVALUATION' : (ev.month_label ? `${escapeHtml(ev.month_label)} APPRAISAL` : 'MONTHLY APPRAISAL')}</span>`;
 
     backdrop.innerHTML = `
       <div class="modal modal--visible co-eval-modal" style="max-width:780px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);max-height:90vh;display:flex;flex-direction:column;">
@@ -2495,7 +2495,7 @@ async function openCompanyViewSubmittedModal(evalId) {
     const ansMap = {};
     answers.forEach(a => { ansMap[a.evaluation_question_id] = a; });
 
-    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : ev.term === 'endterm' ? 'Final Appraisal' : 'Monthly Appraisal');
+    const appraisalLabel = ev.month_label || (ev.term === 'midterm' ? 'Midterm Appraisal' : ev.term === 'endterm' ? 'Final Appraisal (Legacy)' : 'Monthly Appraisal');
     const termTitle = `Official Performance Scorecard — ${appraisalLabel}`;
     const termBadge = `<span class="badge badge--success" style="font-size:0.7rem;font-weight:700;padding:2px 8px;margin-left:8px;text-transform:uppercase;">${ev.month_label ? `${ev.month_label}` : 'MONTHLY APPRAISAL'}</span>`;
 

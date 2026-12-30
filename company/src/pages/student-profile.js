@@ -795,7 +795,9 @@ function renderProfile(d, params) {
       eduList = [{
         school: school,
         degree: program,
-        period: yearLevel ? `${yearLevel} &middot; Expected Graduation` : 'Undergraduate',
+        period: yearLevel
+          ? `${yearLevel} &middot; Expected Graduation`
+          : (role === 'graduate' ? 'Graduate / Alumni' : (role === 'jobseeker' ? 'Jobseeker' : 'Undergraduate')),
         gpa: '',
         description: '',
       }];

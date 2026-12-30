@@ -151,7 +151,8 @@ class SupervisorPromoteGraduatesTest extends TestCase
         Schema::create('student_evaluations', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('template_id')->default(1);
-            $table->string('term', 20)->default('endterm');
+            $table->string('term', 20)->default('monthly');
+            $table->string('month_label', 100)->nullable();
             $table->foreignId('student_user_id');
             $table->foreignId('company_user_id');
             $table->unsignedBigInteger('ojt_record_id')->nullable();
@@ -327,7 +328,8 @@ class SupervisorPromoteGraduatesTest extends TestCase
         if ($evalStatus !== null) {
             StudentEvaluation::create([
                 'template_id'     => 1,
-                'term'            => 'endterm',
+                'term'            => 'monthly',
+                'month_label'     => 'December 2026',
                 'student_user_id' => $student->id,
                 'company_user_id' => 999,
                 'ojt_record_id'   => $ojt->id,
@@ -368,6 +370,8 @@ class SupervisorPromoteGraduatesTest extends TestCase
         $this->assertTrue($row['can_promote']);
         $this->assertSame('submitted', $row['evaluation_status']);
         $this->assertEquals(4.8, $row['evaluation_score']);
+        $this->assertSame(1, $row['submitted_eval_count']);
+        $this->assertSame('December 2026', $row['latest_eval_label']);
 
         // Promote student
         $res = $this->postJson('/api/supervisor/students/promote-graduates', [

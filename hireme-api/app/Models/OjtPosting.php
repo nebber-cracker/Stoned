@@ -55,14 +55,27 @@ class OjtPosting extends Model
     }
 
     /**
-     * Count how many slots are occupied in this posting.
-     * Trainees who are company_accepted, coordinator-approved (accepted),
-     * confirmed with schedule (ojt_confirmed), or active (ojt_started) occupy a slot.
+     * Statuses that reserve or occupy a training slot on an OJT posting.
+     * Including endorsement_requested and endorsed prevents double-booking a slot
+     * once a student has accepted an invite or a company requested endorsement.
+     */
+    public const OCCUPYING_STATUSES = [
+        'endorsement_requested',
+        'endorsed',
+        'interview_scheduled',
+        'company_accepted',
+        'accepted',
+        'ojt_confirmed',
+        'ojt_started',
+    ];
+
+    /**
+     * Count how many slots are occupied or reserved in this posting.
      */
     public function getOccupiedSlotsCount(): int
     {
         return $this->interests()
-            ->whereIn('status', ['company_accepted', 'accepted', 'ojt_confirmed', 'ojt_started'])
+            ->whereIn('status', self::OCCUPYING_STATUSES)
             ->count();
     }
 
