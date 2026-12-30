@@ -34,13 +34,12 @@ http {
         root /var/www/html/public;
         index index.php;
 
-        # Serve cached /storage/* files directly from disk; if missing after
-        # ephemeral container restart, fall back to Laravel StorageController
-        # to restore from PostgreSQL stored_files.
+        # Always route /storage/* through Laravel StorageController so private
+        # documents (MOAs, medical/emergency docs, pull-out letters, resumes,
+        # onboarding docs, endorsement letters, attendance proofs) enforce auth
+        # and ownership checks, and public assets are restored if disk is wiped.
         location ^~ /storage/ {
-            add_header Cache-Control "public, max-age=86400";
-            add_header X-Content-Type-Options "nosniff";
-            try_files $uri /index.php?$query_string;
+            try_files /index.php?$query_string;
         }
 
         location / {

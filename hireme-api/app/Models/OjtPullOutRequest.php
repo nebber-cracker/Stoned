@@ -56,7 +56,7 @@ class OjtPullOutRequest extends Model
         if (!$this->student_letter_path) {
             return null;
         }
-        return url(Storage::disk('public')->url($this->student_letter_path));
+        return '/storage/' . ltrim($this->student_letter_path, '/');
     }
 
     public function student()

@@ -253,7 +253,7 @@ Route::middleware('auth:sanctum')->prefix('company')->group(function () {
 });
 
 // ── Supervisor routes ─────────────────────────────────────────────────────────
-Route::middleware('auth:sanctum')->prefix('supervisor')->group(function () {
+Route::middleware(['auth:sanctum', 'role:supervisor'])->prefix('supervisor')->group(function () {
     Route::get('dashboard',            [SupervisorController::class, 'dashboard']);
     Route::get('interests',            [SupervisorController::class, 'interests']);
     Route::get('interests/count',      [SupervisorController::class, 'interestCount']);

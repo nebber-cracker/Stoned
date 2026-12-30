@@ -24,15 +24,19 @@ class OnboardingController extends Controller
             return response()->json(['message' => 'Onboarding already completed'], 409);
         }
 
+        if (!in_array($user->role, ['student', 'graduate', 'jobseeker'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden. Privileged or company accounts cannot use self-service onboarding.',
+            ], 403);
+        }
+
         $isPending = false;
 
         match ($user->role) {
             'student'   => $isPending = $this->saveStudentProfile($user, $request),
             'graduate'  => $isPending = $this->saveGraduateProfile($user, $request),
-            'company'   => $this->saveCompanyProfile($user, $request),
-            'supervisor'=> $this->saveSupervisorProfile($user, $request),
             'jobseeker' => $this->saveJobseekerProfile($user, $request),
-            default     => null,
         };
 
         $user->update(['onboarding_completed' => true]);

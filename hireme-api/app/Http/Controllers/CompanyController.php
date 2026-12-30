@@ -400,7 +400,7 @@ class CompanyController extends Controller
                     'supervisor'   => $primarySup,
                     'coordinators' => $coordinators,
                     'endorsement_letter_url' => $i->endorsement_letter
-                        ? url(\Illuminate\Support\Facades\Storage::disk('public')->url($i->endorsement_letter))
+                        ? ('/storage/' . ltrim($i->endorsement_letter, '/'))
                         : null,
                     'endorsed_at'      => $i->endorsed_at?->format('M d, Y'),
                     'ojt_start_date'     => $i->ojt_start_date?->format('M d, Y'),
@@ -2029,7 +2029,7 @@ class CompanyController extends Controller
                 'profile_completed' => (bool) ($cp?->profile_completed),
                 'status'            => $cp?->status ?? 'Pending',
                 'moa_status'        => $cp?->moa_status ?? 'Pending',
-                'moa_file_url'      => $cp?->moa_file_path ? url(Storage::url($cp->moa_file_path)) : null,
+                'moa_file_url'      => $cp?->moa_file_path ? ('/storage/' . ltrim($cp->moa_file_path, '/')) : null,
                 'moa_start_date'    => $cp?->moa_start_date,
                 'moa_end_date'      => $cp?->moa_end_date,
                 'contact_person'    => $cp?->contact_person,
@@ -2647,7 +2647,7 @@ class CompanyController extends Controller
                 'interview_type'         => $interest->interview_type,
                 'interview_location'     => $interest->interview_location,
                 'endorsement_letter_url' => $interest->endorsement_letter
-                    ? url(\Illuminate\Support\Facades\Storage::disk('public')->url($interest->endorsement_letter))
+                    ? ('/storage/' . ltrim($interest->endorsement_letter, '/'))
                     : null,
                 'endorsed_at'            => $interest->endorsed_at?->format('M d, Y'),
                 'endorsed_by'            => $interest->endorsed_by,

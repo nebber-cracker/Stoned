@@ -21,7 +21,7 @@ class RegisterController extends Controller
             'middle_initial' => ['nullable', 'string', 'max:10'],
             'email'          => ['required', 'email', 'max:255', 'unique:users'],
             'password'       => ['required', Password::min(8)],
-            'role'           => ['required', 'in:student,graduate,jobseeker,company,supervisor,admin'],
+            'role'           => ['required', 'in:student,graduate,jobseeker'],
             'terms_accepted' => ['required', 'accepted'],
         ], [
             'terms_accepted.accepted' => 'You must read and agree to the Terms of Service and Privacy Policy to register an account.',

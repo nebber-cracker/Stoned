@@ -61,7 +61,7 @@ class OjtEmergencyRequest extends Model
         if (!$this->supporting_document_path) {
             return null;
         }
-        return url(Storage::disk('public')->url($this->supporting_document_path));
+        return '/storage/' . ltrim($this->supporting_document_path, '/');
     }
 
     public function getFitToWorkUrlAttribute(): ?string
@@ -69,7 +69,7 @@ class OjtEmergencyRequest extends Model
         if (!$this->fit_to_work_document_path) {
             return null;
         }
-        return url(Storage::disk('public')->url($this->fit_to_work_document_path));
+        return '/storage/' . ltrim($this->fit_to_work_document_path, '/');
     }
 
     public function student()

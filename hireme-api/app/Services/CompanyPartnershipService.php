@@ -69,7 +69,7 @@ class CompanyPartnershipService
                 'moaStatus'          => $moaStatus,
                 'moaStartDate'       => $p->moa_start_date,
                 'moaExpiry'          => $p->moa_end_date,
-                'moaFileUrl'         => $p->moa_file_path ? url(Storage::url($p->moa_file_path)) : null,
+                'moaFileUrl'         => $p->moa_file_path ? ('/storage/' . ltrim($p->moa_file_path, '/')) : null,
                 'contactPerson'      => $p->contact_person ?? $p->user?->name,
                 'email'              => $p->contact_email ?? $p->user?->email,
                 'phone'              => $p->contact_phone ?? '',
@@ -194,7 +194,7 @@ class CompanyPartnershipService
                 'moaStatus'          => $moaStatus,
                 'moaStartDate'       => $moaStartDate?->toDateString(),
                 'moaExpiry'          => $moaEndDate?->toDateString(),
-                'moaFileUrl'         => $moaFilePath ? url(Storage::url($moaFilePath)) : null,
+                'moaFileUrl'         => $moaFilePath ? ('/storage/' . ltrim($moaFilePath, '/')) : null,
                 'contactPerson'      => $data['contact_person'],
                 'email'              => $data['email'],
                 'phone'              => $data['phone'] ?? '',
@@ -203,7 +203,7 @@ class CompanyPartnershipService
                 'ojtSlots'           => 0,
                 'activePostings'     => 0,
                 'rating'             => 0.0,
-                'moa_file_url'       => $moaFilePath ? url(Storage::url($moaFilePath)) : null,
+                'moa_file_url'       => $moaFilePath ? ('/storage/' . ltrim($moaFilePath, '/')) : null,
             ],
         ];
     }
@@ -324,7 +324,7 @@ class CompanyPartnershipService
                     [
                         'moa_start_date' => $profile->moa_start_date,
                         'moa_end_date'   => $profile->moa_end_date,
-                        'moa_file_url'   => $profile->moa_file_path ? url(Storage::url($profile->moa_file_path)) : null,
+                        'moa_file_url'   => $profile->moa_file_path ? ('/storage/' . ltrim($profile->moa_file_path, '/')) : null,
                     ]
                 );
             } else {
@@ -336,7 +336,7 @@ class CompanyPartnershipService
                     [
                         'moa_start_date' => $profile->moa_start_date,
                         'moa_end_date'   => $profile->moa_end_date,
-                        'moa_file_url'   => $profile->moa_file_path ? url(Storage::url($profile->moa_file_path)) : null,
+                        'moa_file_url'   => $profile->moa_file_path ? ('/storage/' . ltrim($profile->moa_file_path, '/')) : null,
                     ]
                 );
             }
@@ -354,7 +354,7 @@ class CompanyPartnershipService
                 'moaStatus'      => $profile->effective_moa_status,
                 'moaExpiry'      => $profile->moa_end_date,
                 'moaStartDate'   => $profile->moa_start_date,
-                'moaFileUrl'     => $profile->moa_file_path ? url(Storage::url($profile->moa_file_path)) : null,
+                'moaFileUrl'     => $profile->moa_file_path ? ('/storage/' . ltrim($profile->moa_file_path, '/')) : null,
                 'status'         => $profile->status,
                 'activeTrainees' => $profile->getActiveTraineeCount(),
             ],

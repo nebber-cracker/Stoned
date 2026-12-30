@@ -54,20 +54,21 @@ class SupervisorController extends Controller
      */
     private function applySupervisorScope($query, ?string $course, ?string $campus, string $relation = 'student.studentProfile')
     {
-        if ($course) {
-            $aliases = \App\Services\CourseNormalizer::getAliases($course);
-            $query->whereHas($relation, function ($q) use ($aliases, $campus) {
-                $q->whereIn('program', $aliases);
-                if ($campus) {
-                    $q->where(function ($sub) use ($campus) {
-                        $sub->where('campus', $campus);
-                        if (in_array(strtolower($campus), ['talisay campus', 'main campus'])) {
-                            $sub->orWhere('campus', 'Main Campus')->orWhere('campus', 'Talisay Campus');
-                        }
-                    });
-                }
-            });
+        if (!$course) {
+            return $query->whereRaw('1 = 0');
         }
+        $aliases = \App\Services\CourseNormalizer::getAliases($course);
+        $query->whereHas($relation, function ($q) use ($aliases, $campus) {
+            $q->whereIn('program', $aliases);
+            if ($campus) {
+                $q->where(function ($sub) use ($campus) {
+                    $sub->where('campus', $campus);
+                    if (in_array(strtolower($campus), ['talisay campus', 'main campus'])) {
+                        $sub->orWhere('campus', 'Main Campus')->orWhere('campus', 'Talisay Campus');
+                    }
+                });
+            }
+        });
         return $query;
     }
 
@@ -76,11 +77,12 @@ class SupervisorController extends Controller
      */
     private function authorizeStudentScope(?string $course, ?string $campus, $studentProfile, bool $strictCampus = false): ?string
     {
-        if ($course) {
-            $aliases = \App\Services\CourseNormalizer::getAliases($course);
-            if (!in_array($studentProfile?->program, $aliases, true)) {
-                return 'Unauthorized: This student does not belong to your assigned course program.';
-            }
+        if (!$course) {
+            return 'Unauthorized: No assigned program configured on your coordinator profile.';
+        }
+        $aliases = \App\Services\CourseNormalizer::getAliases($course);
+        if (!in_array($studentProfile?->program, $aliases, true)) {
+            return 'Unauthorized: This student does not belong to your assigned course program.';
         }
 
         if ($campus) {
@@ -136,16 +138,12 @@ class SupervisorController extends Controller
 
         // Pending endorsement letter requests
         $pendingInterestsQuery = StudentOjtInterest::where('status', 'endorsement_requested');
-        if ($course) {
-            $this->applySupervisorScope($pendingInterestsQuery, $course, $campus);
-        }
+        $this->applySupervisorScope($pendingInterestsQuery, $course, $campus);
         $pendingInterests = $pendingInterestsQuery->count();
 
         // Pending final approvals (company accepted student after interview, awaiting coordinator approval)
         $pendingApprovalsQuery = StudentOjtInterest::where('status', 'company_accepted');
-        if ($course) {
-            $this->applySupervisorScope($pendingApprovalsQuery, $course, $campus);
-        }
+        $this->applySupervisorScope($pendingApprovalsQuery, $course, $campus);
         $pendingApprovals = $pendingApprovalsQuery->count();
 
         // Endorsed students waiting for company to start OJT
@@ -326,9 +324,7 @@ class SupervisorController extends Controller
                 'ojt_started',
             ]);
 
-        if ($course) {
-            $this->applySupervisorScope($query, $course, $campus);
-        }
+        $this->applySupervisorScope($query, $course, $campus);
 
         $interests = $query
             ->latest()
@@ -394,9 +390,7 @@ class SupervisorController extends Controller
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
         $query = StudentOjtInterest::whereIn('status', ['endorsement_requested', 'company_accepted']);
-        if ($course) {
-            $this->applySupervisorScope($query, $course, $campus);
-        }
+        $this->applySupervisorScope($query, $course, $campus);
         $count = $query->count();
         return response()->json(['success' => true, 'count' => $count]);
     }
@@ -841,9 +835,7 @@ class SupervisorController extends Controller
         ])
             ->where('ojt_posting_id', $id);
 
-        if ($course) {
-            $this->applySupervisorScope($query, $course, $campus);
-        }
+        $this->applySupervisorScope($query, $course, $campus);
 
         $interestsCollection = $query
             ->orderByRaw("CASE status
@@ -902,7 +894,7 @@ class SupervisorController extends Controller
                     'interview_scheduled_at_raw' => $i->interview_scheduled_at?->toISOString(),
                     'interview_type'             => $i->interview_type,
                     'interview_location'         => $i->interview_location,
-                    'endorsement_letter_url'     => $i->endorsement_letter ? url(\Illuminate\Support\Facades\Storage::disk('public')->url($i->endorsement_letter)) : null,
+                    'endorsement_letter_url'     => $i->endorsement_letter ? ('/storage/' . ltrim($i->endorsement_letter, '/')) : null,
                     'ojt_start_date'             => $i->ojt_start_date?->format('M d, Y'),
                     'ojt_instructions'           => $i->ojt_instructions,
                     'schedule_days'              => $i->schedule_days,
@@ -977,9 +969,7 @@ class SupervisorController extends Controller
             ->with(['studentProfile', 'ojtRecord', 'ojtInterests.posting', 'ojtRequirements', 'studentEvaluations'])
             ->orderBy('name');
 
-        if ($course) {
-            $this->applySupervisorScope($studentsQuery, $course, $campus, 'studentProfile');
-        }
+        $this->applySupervisorScope($studentsQuery, $course, $campus, 'studentProfile');
 
         $students = $studentsQuery->get();
 
@@ -1435,7 +1425,9 @@ class SupervisorController extends Controller
             ])
             ->orderBy('name');
 
-        if ($course) {
+        if (!$course) {
+            $graduatesQuery->whereRaw('1 = 0');
+        } else {
             $aliases = CourseNormalizer::getAliases($course);
             $graduatesQuery->where(function ($topQ) use ($aliases, $campus) {
                 $topQ->whereHas('studentProfile', function ($q) use ($aliases, $campus) {
@@ -1606,6 +1598,9 @@ class SupervisorController extends Controller
     {
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
+        if (!$course) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized: No assigned program configured on your coordinator profile.'], 403);
+        }
 
         $user = User::with([
             'studentProfile',
@@ -1624,11 +1619,9 @@ class SupervisorController extends Controller
         // Verify scope authorization
         $studentProgram = $sp?->program ?: $gp?->course;
         $studentCampus = $sp?->campus ?: $gp?->campus;
-        if ($course) {
-            $aliases = CourseNormalizer::getAliases($course);
-            if (!in_array($studentProgram, $aliases, true)) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized: Student is not under your assigned program.'], 403);
-            }
+        $aliases = CourseNormalizer::getAliases($course);
+        if (!in_array($studentProgram, $aliases, true)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized: Student is not under your assigned program.'], 403);
         }
 
         // Get time logs summary & recent logs
@@ -1761,9 +1754,7 @@ class SupervisorController extends Controller
                 'posting',
             ]);
 
-        if ($course) {
-            $this->applySupervisorScope($interestsQuery, $course, $campus);
-        }
+        $this->applySupervisorScope($interestsQuery, $course, $campus);
 
         $interests = $interestsQuery->get();
 
@@ -1861,11 +1852,9 @@ class SupervisorController extends Controller
     {
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
-        if ($course) {
-            $student = User::with('studentProfile')->find($userId);
-            if ($err = $this->authorizeStudentScope($course, $campus, $student?->studentProfile)) {
-                return response()->json(['error' => $err], 403);
-            }
+        $student = User::with('studentProfile')->find($userId);
+        if ($err = $this->authorizeStudentScope($course, $campus, $student?->studentProfile)) {
+            return response()->json(['error' => $err], 403);
         }
 
         $record = OjtRecord::where('user_id', $userId)->first();
@@ -2003,9 +1992,7 @@ class SupervisorController extends Controller
         // ── Endorsement funnel ─────────────────────────────────────────────────
         $allByThisSv = $allEndorsed->count();
         $pendingQuery = StudentOjtInterest::where('status', 'endorsement_requested');
-        if ($course) {
-            $this->applySupervisorScope($pendingQuery, $course, $campus);
-        }
+        $this->applySupervisorScope($pendingQuery, $course, $campus);
         $pendingCount = $pendingQuery->count();
 
         $funnel = [
@@ -2481,9 +2468,7 @@ class SupervisorController extends Controller
                   });
             });
 
-        if ($course) {
-            $this->applySupervisorScope($baseQuery, $course, $campus, 'studentProfile');
-        }
+        $this->applySupervisorScope($baseQuery, $course, $campus, 'studentProfile');
 
         if (!empty($validated['section'])) {
             $sec = trim($validated['section']);
@@ -3272,9 +3257,7 @@ class SupervisorController extends Controller
             'coordinator:id,name',
         ])->latest();
 
-        if ($course) {
-            $this->applySupervisorScope($query, $course, $campus);
-        }
+        $this->applySupervisorScope($query, $course, $campus);
 
         $requests = $query->get()->map(function ($em) {
             return [
@@ -3520,9 +3503,7 @@ class SupervisorController extends Controller
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
         $studentQuery = User::where('role', 'student')->where('id', $id);
-        if ($course) {
-            $this->applySupervisorScope($studentQuery, $course, $campus, 'studentProfile');
-        }
+        $this->applySupervisorScope($studentQuery, $course, $campus, 'studentProfile');
         $student = $studentQuery->firstOrFail();
         $profile = $student->studentProfile;
         if (!$profile) {
@@ -3630,9 +3611,7 @@ class SupervisorController extends Controller
         $course = $this->getSupervisorCourse($request);
         $campus = $this->getSupervisorCampus($request);
         $studentQuery = User::where('role', 'student')->where('id', $id);
-        if ($course) {
-            $this->applySupervisorScope($studentQuery, $course, $campus, 'studentProfile');
-        }
+        $this->applySupervisorScope($studentQuery, $course, $campus, 'studentProfile');
         $student = $studentQuery->firstOrFail();
         $profile = $student->studentProfile;
         if (!$profile) {
@@ -3686,9 +3665,7 @@ class SupervisorController extends Controller
             'company.companyProfile:id,user_id,company_name',
         ])->orderByDesc('id');
 
-        if ($course) {
-            $this->applySupervisorScope($query, $course, $campus);
-        }
+        $this->applySupervisorScope($query, $course, $campus);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);

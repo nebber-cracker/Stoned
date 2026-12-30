@@ -80,7 +80,7 @@ class StudentOjtInterest extends Model
             return null;
         }
 
-        return url(\Illuminate\Support\Facades\Storage::disk('public')->url($this->endorsement_letter));
+        return '/storage/' . ltrim($this->endorsement_letter, '/');
     }
 
     public function student()

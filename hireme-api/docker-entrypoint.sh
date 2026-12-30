@@ -6,9 +6,9 @@ echo "==> Preparing CHMSU HireMe Laravel backend (Nginx + PHP-FPM)..."
 # Ensure runtime storage directories exist and are writable by www-data
 mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
-# Recreate public/storage symlink cleanly so Nginx can serve restored files directly
+# Ensure public/storage symlink is removed so all /storage/* requests flow
+# through StorageController for authorization and DB-backed restoration.
 rm -rf /var/www/html/public/storage
-php artisan storage:link || true
 
 # Cache Laravel config, routes, and views for fast PHP-FPM worker execution
 php artisan config:cache || true
